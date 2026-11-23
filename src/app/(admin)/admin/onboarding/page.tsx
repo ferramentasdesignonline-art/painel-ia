@@ -81,7 +81,7 @@ export default function AdminOnboardingPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          onboarding_id: selectedOnboarding.Id || selectedOnboarding.id,
+          onboarding_id: selectedOnboarding.token || selectedOnboarding.Id || selectedOnboarding.id,
           tabela_estoque: importTabela.trim(),
         }),
       })
@@ -268,7 +268,7 @@ export default function AdminOnboardingPage() {
                   const isDone = item.status === "concluido"
 
                   return (
-                    <tr key={item.Id || item.id} className="hover:bg-gray-50/60 transition-colors">
+                    <tr key={item.token || item.Id || item.id} className="hover:bg-gray-50/60 transition-colors">
                       <td className="py-4 px-5 font-semibold text-gray-900">
                         <div className="flex items-center gap-2">
                           <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs uppercase">
@@ -292,11 +292,11 @@ export default function AdminOnboardingPage() {
                             className="bg-gray-50 border border-gray-200 text-xs text-gray-600 rounded-lg px-2 py-1 truncate flex-1 font-mono"
                           />
                           <button
-                            onClick={() => copyToClipboard(link, `link-${item.id}`)}
+                            onClick={() => copyToClipboard(link, `link-${item.token || item.id}`)}
                             className="p-1.5 hover:bg-gray-100 text-gray-500 rounded-lg transition-colors cursor-pointer"
                             title="Copiar Link"
                           >
-                            {copiedId === `link-${item.id}` ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                            {copiedId === `link-${item.token || item.id}` ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                           </button>
                           <a
                             href={link}
@@ -360,7 +360,7 @@ export default function AdminOnboardingPage() {
                           </button>
                         ) : (
                           <button
-                            onClick={() => copyToClipboard(link, `link-${item.id}`)}
+                            onClick={() => copyToClipboard(link, `link-${item.token || item.id}`)}
                             className="inline-flex items-center gap-1 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-medium transition-colors cursor-pointer"
                           >
                             <Copy className="w-3.5 h-3.5" />

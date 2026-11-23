@@ -38,6 +38,10 @@ export function normalizeRecord<T = any>(record: any): T {
   if (copy.Id !== undefined && copy.id === undefined) {
     copy.id = copy.Id;
   }
+  if (copy.Id === undefined && copy.id === undefined && copy.token !== undefined) {
+    copy.id = copy.token;
+    copy.Id = copy.token;
+  }
   if (copy["sistema-dash-ia_clientes_id"] !== undefined && copy.cliente_id === undefined) {
     copy.cliente_id = copy["sistema-dash-ia_clientes_id"];
   }
@@ -1033,11 +1037,17 @@ export async function createNocoDBOnboarding(data: { nome_cliente: string; token
   return normalizeRecord(result);
 }
 
-export async function updateNocoDBOnboarding(id: number | string, data: any): Promise<any> {
-  const payload = {
-    Id: Number(id),
-    ...data,
-  };
+export async function updateNocoDBOnboarding(tokenOrId: number | string, data: any): Promise<any> {
+  const payload: any = { ...data };
+  // Na tabela sistema_onboardings, a chave primária (PK) é o campo 'token'
+  if (typeof tokenOrId === "string" && isNaN(Number(tokenOrId))) {
+    payload.token = tokenOrId;
+  } else if (data.token) {
+    payload.token = data.token;
+  } else if (tokenOrId !== undefined && tokenOrId !== null) {
+    payload.token = String(tokenOrId);
+  }
+
   const result = await nocoRequest(`/api/v2/tables/${SISTEMA_TABLES.ONBOARDINGS}/records`, {
     method: "PATCH",
     body: JSON.stringify(payload),

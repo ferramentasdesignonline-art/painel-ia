@@ -59,7 +59,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
         }
       }
 
-      await updateNocoDBOnboarding(onboarding.Id || onboarding.id, {
+      await updateNocoDBOnboarding(onboarding.token || params.token, {
         instancia_whatsapp: nome_instancia.trim(),
       })
 
@@ -85,7 +85,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
       const connected = Boolean(data?.status?.connected)
 
       if (connected) {
-        await updateNocoDBOnboarding(onboarding.Id || onboarding.id, {
+        await updateNocoDBOnboarding(onboarding.token || params.token, {
           whatsapp_conectado: true,
         })
       }
@@ -155,7 +155,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
         instancia_whatsapp,
       }
 
-      const updated = await updateNocoDBOnboarding(onboarding.Id || onboarding.id, {
+      const updated = await updateNocoDBOnboarding(onboarding.token || params.token, {
         status: "concluido",
         nome_ia: nome_ia || null,
         whatsapp_avisos: whatsapp_avisos || null,

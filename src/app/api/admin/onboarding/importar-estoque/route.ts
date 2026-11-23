@@ -16,7 +16,10 @@ export async function POST(request: Request) {
     }
 
     const allOnboardings = await getNocoDBOnboardings()
-    const onboarding = allOnboardings.find((o: any) => String(o.Id || o.id) === String(onboarding_id))
+    const onboarding = allOnboardings.find((o: any) => 
+      String(o.token) === String(onboarding_id) || 
+      String(o.Id || o.id) === String(onboarding_id)
+    )
 
     if (!onboarding) {
       return NextResponse.json({ error: "Onboarding não encontrado" }, { status: 404 })
