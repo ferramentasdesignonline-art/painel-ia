@@ -51,6 +51,13 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       modulo_bancos_habilitado,
       credere_store_id,
       config_simulacao,
+      ia_nome,
+      ia_horarios,
+      ia_instagram,
+      ia_endereco,
+      notificacao_modo,
+      notificacao_whatsapp,
+      notificacao_vendedores,
     } = body
 
     const updatePayload: any = {
@@ -71,6 +78,13 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     if (body.whatsapp_api_url !== undefined) updatePayload.whatsapp_api_url = body.whatsapp_api_url
     if (modulo_bancos_habilitado !== undefined) updatePayload.modulo_bancos_habilitado = Boolean(modulo_bancos_habilitado)
     if (credere_store_id !== undefined) updatePayload.credere_store_id = credere_store_id ? String(credere_store_id) : null
+    if (ia_nome !== undefined) updatePayload.ia_nome = ia_nome
+    if (ia_horarios !== undefined) updatePayload.ia_horarios = typeof ia_horarios === 'object' ? JSON.stringify(ia_horarios) : ia_horarios
+    if (ia_instagram !== undefined) updatePayload.ia_instagram = ia_instagram
+    if (ia_endereco !== undefined) updatePayload.ia_endereco = typeof ia_endereco === 'object' ? JSON.stringify(ia_endereco) : ia_endereco
+    if (notificacao_modo !== undefined) updatePayload.notificacao_modo = notificacao_modo
+    if (notificacao_whatsapp !== undefined) updatePayload.notificacao_whatsapp = notificacao_whatsapp
+    if (notificacao_vendedores !== undefined) updatePayload.notificacao_vendedores = typeof notificacao_vendedores === 'object' ? JSON.stringify(notificacao_vendedores) : notificacao_vendedores
     if (config_simulacao !== undefined) {
       let finalJsonStr: string | null = null;
       if (config_simulacao) {

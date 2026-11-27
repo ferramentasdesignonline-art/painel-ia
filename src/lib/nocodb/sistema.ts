@@ -21,6 +21,7 @@ export const SISTEMA_TABLES = {
   LEAD_TAGS: "mwmil2suropx22w",
   ANALISES: "mhpfeq6riok04jb",
   ONBOARDINGS: "m5b8egpou3vhuas",
+  VEICULOS_ESTOQUE: "mnu9ele2q9f1j2v",
 };
 
 // Cache de mapeamento de UUID antigo -> NocoDB Id para evitar chamadas redundantes
@@ -217,6 +218,28 @@ export async function createNocoDBCliente(data: any): Promise<any> {
     config_simulacao: data.config_simulacao ? (typeof data.config_simulacao === 'object' ? JSON.stringify(data.config_simulacao) : String(data.config_simulacao)) : null,
   };
 
+  if (data.ia_configurada !== undefined) payload.ia_configurada = Boolean(data.ia_configurada);
+  if (data.ia_nome !== undefined) payload.ia_nome = data.ia_nome;
+  if (data.ia_tom_voz !== undefined) payload.ia_tom_voz = data.ia_tom_voz;
+  if (data.ia_regras_prompt !== undefined) payload.ia_regras_prompt = data.ia_regras_prompt;
+  if (data.ia_endereco !== undefined) payload.ia_endereco = typeof data.ia_endereco === 'object' ? JSON.stringify(data.ia_endereco) : data.ia_endereco;
+  if (data.ia_horarios !== undefined) payload.ia_horarios = typeof data.ia_horarios === 'object' ? JSON.stringify(data.ia_horarios) : data.ia_horarios;
+  if (data.ia_instagram !== undefined) payload.ia_instagram = data.ia_instagram;
+  if (data.credere_token !== undefined) payload.credere_token = data.credere_token;
+  if (data.credere_bancos !== undefined) payload.credere_bancos = typeof data.credere_bancos === 'object' ? JSON.stringify(data.credere_bancos) : data.credere_bancos;
+  if (data.notificacao_modo !== undefined) payload.notificacao_modo = data.notificacao_modo;
+  if (data.notificacao_whatsapp !== undefined) payload.notificacao_whatsapp = data.notificacao_whatsapp;
+  if (data.notificacao_vendedores !== undefined) payload.notificacao_vendedores = typeof data.notificacao_vendedores === 'object' ? JSON.stringify(data.notificacao_vendedores) : data.notificacao_vendedores;
+  if (data.comportamento_envio !== undefined) payload.comportamento_envio = typeof data.comportamento_envio === 'object' ? JSON.stringify(data.comportamento_envio) : data.comportamento_envio;
+  if (data.followup_config !== undefined) payload.followup_config = typeof data.followup_config === 'object' ? JSON.stringify(data.followup_config) : data.followup_config;
+  if (data.llm_provider !== undefined) payload.llm_provider = data.llm_provider;
+  if (data.llm_model !== undefined) payload.llm_model = data.llm_model;
+  if (data.llm_temperature !== undefined) payload.llm_temperature = Number(data.llm_temperature);
+  if (data.llm_api_key !== undefined) payload.llm_api_key = data.llm_api_key;
+  if (data.canais_config !== undefined) payload.canais_config = typeof data.canais_config === 'object' ? JSON.stringify(data.canais_config) : data.canais_config;
+  if (data.followup_modo !== undefined) payload.followup_modo = data.followup_modo;
+  if (data.fluxo_atendimento !== undefined) payload.fluxo_atendimento = typeof data.fluxo_atendimento === 'object' ? JSON.stringify(data.fluxo_atendimento) : data.fluxo_atendimento;
+
   if (data.uuid_antigo) {
     payload.uuid_antigo = data.uuid_antigo;
   }
@@ -273,6 +296,27 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
   if (data.modulo_bancos_habilitado !== undefined) payload.modulo_bancos_habilitado = Boolean(data.modulo_bancos_habilitado);
   if (data.credere_store_id !== undefined) payload.credere_store_id = data.credere_store_id ? String(data.credere_store_id) : null;
   if (data.config_simulacao !== undefined) payload.config_simulacao = data.config_simulacao ? (typeof data.config_simulacao === 'object' ? JSON.stringify(data.config_simulacao) : String(data.config_simulacao)) : null;
+  if (data.ia_nome !== undefined) payload.ia_nome = data.ia_nome;
+  if (data.ia_tom_voz !== undefined) payload.ia_tom_voz = data.ia_tom_voz;
+  if (data.ia_regras_prompt !== undefined) payload.ia_regras_prompt = data.ia_regras_prompt;
+  if (data.ia_endereco !== undefined) payload.ia_endereco = typeof data.ia_endereco === 'object' ? JSON.stringify(data.ia_endereco) : data.ia_endereco;
+  if (data.ia_horarios !== undefined) payload.ia_horarios = typeof data.ia_horarios === 'object' ? JSON.stringify(data.ia_horarios) : data.ia_horarios;
+  if (data.ia_instagram !== undefined) payload.ia_instagram = data.ia_instagram;
+  if (data.credere_token !== undefined) payload.credere_token = data.credere_token;
+  if (data.credere_bancos !== undefined) payload.credere_bancos = typeof data.credere_bancos === 'object' ? JSON.stringify(data.credere_bancos) : data.credere_bancos;
+  if (data.notificacao_modo !== undefined) payload.notificacao_modo = data.notificacao_modo;
+  if (data.notificacao_whatsapp !== undefined) payload.notificacao_whatsapp = data.notificacao_whatsapp;
+  if (data.notificacao_vendedores !== undefined) payload.notificacao_vendedores = typeof data.notificacao_vendedores === 'object' ? JSON.stringify(data.notificacao_vendedores) : data.notificacao_vendedores;
+  if (data.comportamento_envio !== undefined) payload.comportamento_envio = typeof data.comportamento_envio === 'object' ? JSON.stringify(data.comportamento_envio) : data.comportamento_envio;
+  if (data.followup_config !== undefined) payload.followup_config = typeof data.followup_config === 'object' ? JSON.stringify(data.followup_config) : data.followup_config;
+  if (data.llm_provider !== undefined) payload.llm_provider = data.llm_provider;
+  if (data.llm_model !== undefined) payload.llm_model = data.llm_model;
+  if (data.llm_temperature !== undefined) payload.llm_temperature = Number(data.llm_temperature);
+  if (data.llm_api_key !== undefined) payload.llm_api_key = data.llm_api_key;
+  if (data.canais_config !== undefined) payload.canais_config = typeof data.canais_config === 'object' ? JSON.stringify(data.canais_config) : data.canais_config;
+  if (data.followup_modo !== undefined) payload.followup_modo = data.followup_modo;
+  if (data.fluxo_atendimento !== undefined) payload.fluxo_atendimento = typeof data.fluxo_atendimento === 'object' ? JSON.stringify(data.fluxo_atendimento) : data.fluxo_atendimento;
+  if (data.ia_configurada !== undefined) payload.ia_configurada = Boolean(data.ia_configurada);
 
   await nocoRequest(`/api/v2/tables/${SISTEMA_TABLES.CLIENTES}/records`, {
     method: "PATCH",

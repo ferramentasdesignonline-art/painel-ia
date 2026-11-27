@@ -2,8 +2,18 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronDown, RefreshCw, AlertCircle, Bot, UserCheck, Sparkles, MessageCircle, Info, Car, Landmark } from "lucide-react"
+import { ChevronDown, RefreshCw, AlertCircle, Bot, UserCheck, Sparkles, MessageCircle, Info, Car, Landmark, Clock, MapPin, Phone, Users, Trash2, Plus } from "lucide-react"
 import { SimulacaoConfigCard } from "@/components/admin/SimulacaoConfigCard"
+
+function formatWhatsApp(val: string): string {
+  if (!val) return ""
+  const clean = String(val).replace(/\D/g, "").slice(0, 11)
+  if (clean.length === 0) return ""
+  if (clean.length <= 2) return `(${clean}`
+  if (clean.length <= 6) return `(${clean.slice(0, 2)}) ${clean.slice(2)}`
+  if (clean.length <= 10) return `(${clean.slice(0, 2)}) ${clean.slice(2, 6)}-${clean.slice(6)}`
+  return `(${clean.slice(0, 2)}) ${clean.slice(2, 7)}-${clean.slice(7, 11)}`
+}
 
 function TableSelect({
   label,
@@ -101,6 +111,81 @@ export default function NovoClientePage() {
   const [credereStores, setCredereStores] = useState<any[]>([])
   const [loadingCredereStores, setLoadingCredereStores] = useState(false)
   const [isManualCredereStore, setIsManualCredereStore] = useState(false)
+
+  // Estados para Configurações de IA do Cliente
+  const [iaNome, setIaNome] = useState("Sofia")
+  const [iaInstagram, setIaInstagram] = useState("")
+  const [iaEndereco, setIaEndereco] = useState({
+    cep: "",
+    rua: "",
+    numero: "",
+    complemento: "",
+    bairro: "",
+    cidade: "",
+    estado: "SP",
+  })
+  const [iaHorarios, setIaHorarios] = useState({
+    seg_sex: "08:00 às 18:00",
+    sabado: "08:00 às 13:00",
+    domingo: "Fechado",
+  })
+  const [notificacaoModo, setNotificacaoModo] = useState<"loja_fixo" | "roleta">("loja_fixo")
+  const [notificacaoWhatsapp, setNotificacaoWhatsapp] = useState("")
+  const [notificacaoVendedores, setNotificacaoVendedores] = useState<Array<{ nome: string; telefone: string }>>([])
+  const [buscandoCep, setBuscandoCep] = useState(false)
+  const [cepErro, setCepErro] = useState("")
+
+  const handleCepChange = async (val: string) => {
+    const cleaned = val.replace(/\D/g, "").slice(0, 8)
+    let formatted = cleaned
+    if (cleaned.length > 5) {
+      formatted = `${cleaned.slice(0, 5)}-${cleaned.slice(5, 8)}`
+    }
+    setIaEndereco(prev => ({ ...prev, cep: formatted }))
+
+    if (cleaned.length === 8) {
+      try {
+        setBuscandoCep(true)
+        setCepErro("")
+        const res = await fetch(`https://viacep.com.br/ws/${cleaned}/json/`)
+        const data = await res.json()
+        if (data.erro) {
+          setCepErro("CEP não localizado")
+        } else {
+          setIaEndereco(prev => ({
+            ...prev,
+            cep: formatted,
+            rua: data.logradouro || prev.rua || "",
+            bairro: data.bairro || prev.bairro || "",
+            cidade: data.localidade || prev.cidade || "",
+            estado: data.uf || prev.estado || "SP",
+          }))
+        }
+      } catch {
+        setCepErro("Erro ao consultar CEP")
+      } finally {
+        setBuscandoCep(false)
+      }
+    } else {
+      setCepErro("")
+    }
+  }
+
+  const addVendedor = () => {
+    setNotificacaoVendedores(prev => [...prev, { nome: "", telefone: "" }])
+  }
+
+  const removeVendedor = (idx: number) => {
+    setNotificacaoVendedores(prev => prev.filter((_, i) => i !== idx))
+  }
+
+  const updateVendedor = (idx: number, field: "nome" | "telefone", val: string) => {
+    setNotificacaoVendedores(prev => {
+      const list = [...prev]
+      list[idx] = { ...list[idx], [field]: val }
+      return list
+    })
+  }
 
   // Configuração da Simulação n8n
   const [simWebhookUrl, setSimWebhookUrl] = useState("")
@@ -270,6 +355,13 @@ export default function NovoClientePage() {
           max_return: simMaxReturn,
           bank_febraban_codes: simBankCodes,
         } : null,
+        ia_nome: tipoAtendimento === 'com_ia' ? (iaNome || "Sofia") : null,
+        ia_instagram: tipoAtendimento === 'com_ia' ? iaInstagram : null,
+        ia_endereco: tipoAtendimento === 'com_ia' ? iaEndereco : null,
+        ia_horarios: tipoAtendimento === 'com_ia' ? iaHorarios : null,
+        notificacao_modo: tipoAtendimento === 'com_ia' ? notificacaoModo : null,
+        notificacao_whatsapp: tipoAtendimento === 'com_ia' ? notificacaoWhatsapp : null,
+        notificacao_vendedores: tipoAtendimento === 'com_ia' ? notificacaoVendedores : null,
       }
 
       const res = await fetch("/api/admin/clientes", {
@@ -502,6 +594,314 @@ export default function NovoClientePage() {
         {/* Tabelas e Configurações (Apenas para Com IA) */}
         {tipoAtendimento === 'com_ia' && (
           <>
+            {/* CONFIGURAÇÕES DO AGENTE DE IA (EXCLUSIVO PARA CLIENTES COM IA) */}
+            <div className="rounded-xl border border-indigo-100 bg-indigo-50/25 p-5 space-y-6">
+              <div className="flex items-center gap-3 pb-3 border-b border-indigo-100/70">
+                <div className="p-2 bg-indigo-600 text-white rounded-lg shadow-xs">
+                  <Bot className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-gray-900">Configurações do Agente de IA</h3>
+                  <p className="text-xs text-gray-500">Parâmetros de identidade, horários, localização e alertas da concessionária.</p>
+                </div>
+              </div>
+
+              {/* 1 & 3: Nome da IA e Instagram */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    1. Nome da IA (Atendente Virtual)
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={iaNome}
+                      onChange={(e) => setIaNome(e.target.value)}
+                      placeholder="Ex: Sofia"
+                      className="block w-full rounded-lg border-gray-300 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 sm:text-xs p-2.5 border bg-white"
+                    />
+                    <Sparkles className="w-4 h-4 text-indigo-400 absolute right-3 top-2.5 pointer-events-none" />
+                  </div>
+                  <p className="text-[11px] text-gray-400 mt-1">Nome com o qual a IA se apresenta aos leads no WhatsApp.</p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    3. Instagram Oficial da Loja
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400 text-xs font-semibold">
+                      @
+                    </div>
+                    <input
+                      type="text"
+                      value={iaInstagram.replace(/^@/, '')}
+                      onChange={(e) => setIaInstagram(e.target.value ? `@${e.target.value.replace(/^@/, '')}` : '')}
+                      placeholder="concessionaria"
+                      className="block w-full rounded-lg border-gray-300 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 sm:text-xs p-2.5 pl-7 border bg-white"
+                    />
+                  </div>
+                  <p className="text-[11px] text-gray-400 mt-1">Perfil oficial utilizado pela IA para referenciar e divulgar a loja.</p>
+                </div>
+              </div>
+
+              {/* 2: Horário de Funcionamento */}
+              <div className="bg-white rounded-lg p-4 border border-gray-200/80 shadow-2xs">
+                <div className="flex items-center gap-2 mb-3">
+                  <Clock className="w-4 h-4 text-indigo-600" />
+                  <label className="text-xs font-semibold text-gray-800">
+                    2. Horário de Funcionamento da Loja (Para agendamento de visitas)
+                  </label>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <span className="text-[11px] font-medium text-gray-500 block mb-1">Segunda a Sexta</span>
+                    <input
+                      type="text"
+                      value={iaHorarios.seg_sex}
+                      onChange={(e) => setIaHorarios({ ...iaHorarios, seg_sex: e.target.value })}
+                      placeholder="08:00 às 18:00"
+                      className="block w-full rounded-md border-gray-300 sm:text-xs p-2 border bg-gray-50/50"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-medium text-gray-500 block mb-1">Sábado</span>
+                    <input
+                      type="text"
+                      value={iaHorarios.sabado}
+                      onChange={(e) => setIaHorarios({ ...iaHorarios, sabado: e.target.value })}
+                      placeholder="08:00 às 13:00"
+                      className="block w-full rounded-md border-gray-300 sm:text-xs p-2 border bg-gray-50/50"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-medium text-gray-500 block mb-1">Domingo e Feriados</span>
+                    <input
+                      type="text"
+                      value={iaHorarios.domingo}
+                      onChange={(e) => setIaHorarios({ ...iaHorarios, domingo: e.target.value })}
+                      placeholder="Fechado"
+                      className="block w-full rounded-md border-gray-300 sm:text-xs p-2 border bg-gray-50/50"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 4: Endereço da Loja com Busca Automática de CEP e Complemento */}
+              <div className="bg-white rounded-lg p-4 border border-gray-200/80 shadow-2xs">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <MapPin className="w-4 h-4 text-indigo-600" />
+                    <label className="text-xs font-semibold text-gray-800">
+                      4. Endereço Físico da Concessionária (Para localização e visitas)
+                    </label>
+                  </div>
+                  {buscandoCep && (
+                    <span className="text-[11px] text-indigo-600 flex items-center gap-1 font-medium">
+                      <RefreshCw className="w-3 h-3 animate-spin" /> Buscando CEP...
+                    </span>
+                  )}
+                  {cepErro && (
+                    <span className="text-[11px] text-red-500 font-medium">
+                      {cepErro}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-3">
+                    <span className="text-[11px] font-medium text-gray-500 block mb-1">CEP (Auto)</span>
+                    <input
+                      type="text"
+                      value={iaEndereco.cep}
+                      onChange={(e) => handleCepChange(e.target.value)}
+                      placeholder="00000-000"
+                      maxLength={9}
+                      className="block w-full rounded-md border-gray-300 sm:text-xs p-2 border font-mono bg-indigo-50/20"
+                    />
+                  </div>
+                  <div className="sm:col-span-6">
+                    <span className="text-[11px] font-medium text-gray-500 block mb-1">Rua / Avenida</span>
+                    <input
+                      type="text"
+                      value={iaEndereco.rua}
+                      onChange={(e) => setIaEndereco({ ...iaEndereco, rua: e.target.value })}
+                      placeholder="Av. dos Automóveis"
+                      className="block w-full rounded-md border-gray-300 sm:text-xs p-2 border"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <span className="text-[11px] font-medium text-gray-500 block mb-1">Número</span>
+                    <input
+                      type="text"
+                      value={iaEndereco.numero}
+                      onChange={(e) => setIaEndereco({ ...iaEndereco, numero: e.target.value })}
+                      placeholder="123"
+                      className="block w-full rounded-md border-gray-300 sm:text-xs p-2 border"
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <span className="text-[11px] font-medium text-gray-500 block mb-1">Complemento</span>
+                    <input
+                      type="text"
+                      value={iaEndereco.complemento}
+                      onChange={(e) => setIaEndereco({ ...iaEndereco, complemento: e.target.value })}
+                      placeholder="Ex: Sala 2 / Loja B"
+                      className="block w-full rounded-md border-gray-300 sm:text-xs p-2 border"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <span className="text-[11px] font-medium text-gray-500 block mb-1">Bairro</span>
+                    <input
+                      type="text"
+                      value={iaEndereco.bairro}
+                      onChange={(e) => setIaEndereco({ ...iaEndereco, bairro: e.target.value })}
+                      placeholder="Centro"
+                      className="block w-full rounded-md border-gray-300 sm:text-xs p-2 border"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <span className="text-[11px] font-medium text-gray-500 block mb-1">Cidade</span>
+                    <input
+                      type="text"
+                      value={iaEndereco.cidade}
+                      onChange={(e) => setIaEndereco({ ...iaEndereco, cidade: e.target.value })}
+                      placeholder="São Paulo"
+                      className="block w-full rounded-md border-gray-300 sm:text-xs p-2 border"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <span className="text-[11px] font-medium text-gray-500 block mb-1">Estado (UF)</span>
+                    <input
+                      type="text"
+                      value={iaEndereco.estado}
+                      onChange={(e) => setIaEndereco({ ...iaEndereco, estado: e.target.value.toUpperCase().slice(0, 2) })}
+                      placeholder="SP"
+                      maxLength={2}
+                      className="block w-full rounded-md border-gray-300 sm:text-xs p-2 border uppercase text-center font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 5: Número para Avisar sobre os Leads (Fixo ou Roleta de Vendedores) */}
+              <div className="bg-white rounded-lg p-4 border border-gray-200/80 shadow-2xs">
+                <div className="flex items-center gap-2 mb-3">
+                  <Phone className="w-4 h-4 text-indigo-600" />
+                  <div>
+                    <label className="text-xs font-semibold text-gray-800">
+                      5. Número para Avisar sobre os Leads (Visitas Agendadas e Simulações)
+                    </label>
+                    <p className="text-[11px] text-gray-400">Escolha se os alertas vão para um número fixo central ou distribuídos na roleta de vendedores.</p>
+                  </div>
+                </div>
+
+                {/* Modo de Envio */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                  <div
+                    onClick={() => setNotificacaoModo('loja_fixo')}
+                    className={`cursor-pointer rounded-lg p-3 border-2 transition-all ${
+                      notificacaoModo === 'loja_fixo'
+                        ? 'border-indigo-600 bg-indigo-50/40 text-indigo-900 shadow-2xs'
+                        : 'border-gray-200 hover:border-gray-300 text-gray-700 bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Phone className="w-4 h-4 text-indigo-600" />
+                      <span className="text-xs font-semibold">WhatsApp Fixo da Loja</span>
+                    </div>
+                    <p className="text-[11px] text-gray-500 mt-1">Envia todos os alertas para um único número central (ex: Gerente de Vendas).</p>
+                  </div>
+
+                  <div
+                    onClick={() => setNotificacaoModo('roleta')}
+                    className={`cursor-pointer rounded-lg p-3 border-2 transition-all ${
+                      notificacaoModo === 'roleta'
+                        ? 'border-indigo-600 bg-indigo-50/40 text-indigo-900 shadow-2xs'
+                        : 'border-gray-200 hover:border-gray-300 text-gray-700 bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Users className="w-4 h-4 text-indigo-600" />
+                      <span className="text-xs font-semibold">Roleta de Vendedores</span>
+                    </div>
+                    <p className="text-[11px] text-gray-500 mt-1">Distribui os alertas em rodízio entre a equipe de vendedores cadastrada.</p>
+                  </div>
+                </div>
+
+                {/* Campo para WhatsApp Fixo */}
+                {notificacaoModo === 'loja_fixo' && (
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                      WhatsApp do Gerente / Loja (com DDD)
+                    </label>
+                    <input
+                      type="text"
+                      value={notificacaoWhatsapp}
+                      onChange={(e) => setNotificacaoWhatsapp(formatWhatsApp(e.target.value))}
+                      placeholder="(11) 99999-9999"
+                      maxLength={15}
+                      className="block w-full max-w-sm rounded-md border-gray-300 sm:text-xs p-2.5 border font-medium font-mono"
+                    />
+                    <p className="text-[11px] text-gray-400 mt-1">Formato automático com máscara: (DDD) 9XXXX-XXXX</p>
+                  </div>
+                )}
+
+                {/* Lista para Roleta de Vendedores */}
+                {notificacaoModo === 'roleta' && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-gray-700">Equipe de Vendedores da Loja</span>
+                      <button
+                        type="button"
+                        onClick={addVendedor}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1.5 rounded-md transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Adicionar Vendedor
+                      </button>
+                    </div>
+
+                    {notificacaoVendedores.length === 0 ? (
+                      <div className="text-center py-4 bg-gray-50 rounded-lg border border-dashed border-gray-200 text-xs text-gray-500">
+                        Nenhum vendedor cadastrado na roleta. Clique em <strong>Adicionar Vendedor</strong> acima.
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {notificacaoVendedores.map((v, idx) => (
+                          <div key={idx} className="flex items-center gap-2 p-2 rounded-lg bg-gray-50 border border-gray-200">
+                            <span className="text-xs font-bold text-gray-400 px-1.5">#{idx + 1}</span>
+                            <input
+                              type="text"
+                              value={v.nome}
+                              onChange={(e) => updateVendedor(idx, "nome", e.target.value)}
+                              placeholder="Nome do Vendedor (ex: Carlos)"
+                              className="block flex-1 rounded-md border-gray-300 sm:text-xs p-1.5 border bg-white"
+                            />
+                            <input
+                              type="text"
+                              value={v.telefone}
+                              onChange={(e) => updateVendedor(idx, "telefone", formatWhatsApp(e.target.value))}
+                              placeholder="(11) 99999-9999"
+                              maxLength={15}
+                              className="block w-40 rounded-md border-gray-300 sm:text-xs p-1.5 border bg-white font-mono"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeVendedor(idx)}
+                              className="p-1.5 text-gray-400 hover:text-red-600 transition-colors rounded hover:bg-red-50 cursor-pointer"
+                              title="Remover vendedor"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <p className="text-[11px] text-gray-400">Todos os telefones contam com máscara automática brasileira (DDD) 9XXXX-XXXX.</p>
+                  </div>
+                )}
+              </div>
+            </div>
             <div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-gray-100 mb-4 gap-2">
                 <div>

@@ -63,6 +63,13 @@ export async function POST(request: Request) {
         modulo_bancos_habilitado: Boolean(modulo_bancos_habilitado),
         credere_store_id: credere_store_id ? String(credere_store_id) : null,
         config_simulacao: finalConfigJson,
+        ia_nome: isSemIA ? null : (body.ia_nome || "Sofia"),
+        ia_horarios: isSemIA ? null : body.ia_horarios,
+        ia_instagram: isSemIA ? null : body.ia_instagram,
+        ia_endereco: isSemIA ? null : body.ia_endereco,
+        notificacao_modo: isSemIA ? null : (body.notificacao_modo || "loja_fixo"),
+        notificacao_whatsapp: isSemIA ? null : body.notificacao_whatsapp,
+        notificacao_vendedores: isSemIA ? null : body.notificacao_vendedores,
       })
 
       if (nocoClient?.Id) {
