@@ -219,6 +219,11 @@ export async function createNocoDBCliente(data: any): Promise<any> {
   };
 
   if (data.ia_configurada !== undefined) payload.ia_configurada = Boolean(data.ia_configurada);
+  if (data.ia_ativa !== undefined) payload.ia_ativa = Boolean(data.ia_ativa);
+  if (data.ia_numeros_teste !== undefined || data.numeros_teste !== undefined) {
+    const rawNum = data.ia_numeros_teste !== undefined ? data.ia_numeros_teste : data.numeros_teste;
+    payload.ia_numeros_teste = typeof rawNum === 'object' ? JSON.stringify(rawNum) : (rawNum ? String(rawNum) : null);
+  }
   if (data.ia_nome !== undefined) payload.ia_nome = data.ia_nome;
   if (data.ia_tom_voz !== undefined) payload.ia_tom_voz = data.ia_tom_voz;
   if (data.ia_regras_prompt !== undefined) payload.ia_regras_prompt = data.ia_regras_prompt;
@@ -235,7 +240,11 @@ export async function createNocoDBCliente(data: any): Promise<any> {
   if (data.llm_provider !== undefined) payload.llm_provider = data.llm_provider;
   if (data.llm_model !== undefined) payload.llm_model = data.llm_model;
   if (data.llm_temperature !== undefined) payload.llm_temperature = Number(data.llm_temperature);
-  if (data.llm_api_key !== undefined) payload.llm_api_key = data.llm_api_key;
+  if (data.openai_token !== undefined || data.llm_api_key !== undefined) {
+    const tokenVal = data.openai_token !== undefined ? data.openai_token : data.llm_api_key;
+    payload.openai_token = tokenVal;
+    payload.llm_api_key = tokenVal;
+  }
   if (data.canais_config !== undefined) payload.canais_config = typeof data.canais_config === 'object' ? JSON.stringify(data.canais_config) : data.canais_config;
   if (data.followup_modo !== undefined) payload.followup_modo = data.followup_modo;
   if (data.fluxo_atendimento !== undefined) payload.fluxo_atendimento = typeof data.fluxo_atendimento === 'object' ? JSON.stringify(data.fluxo_atendimento) : data.fluxo_atendimento;
@@ -312,11 +321,20 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
   if (data.llm_provider !== undefined) payload.llm_provider = data.llm_provider;
   if (data.llm_model !== undefined) payload.llm_model = data.llm_model;
   if (data.llm_temperature !== undefined) payload.llm_temperature = Number(data.llm_temperature);
-  if (data.llm_api_key !== undefined) payload.llm_api_key = data.llm_api_key;
+  if (data.openai_token !== undefined || data.llm_api_key !== undefined) {
+    const tokenVal = data.openai_token !== undefined ? data.openai_token : data.llm_api_key;
+    payload.openai_token = tokenVal;
+    payload.llm_api_key = tokenVal;
+  }
   if (data.canais_config !== undefined) payload.canais_config = typeof data.canais_config === 'object' ? JSON.stringify(data.canais_config) : data.canais_config;
   if (data.followup_modo !== undefined) payload.followup_modo = data.followup_modo;
   if (data.fluxo_atendimento !== undefined) payload.fluxo_atendimento = typeof data.fluxo_atendimento === 'object' ? JSON.stringify(data.fluxo_atendimento) : data.fluxo_atendimento;
   if (data.ia_configurada !== undefined) payload.ia_configurada = Boolean(data.ia_configurada);
+  if (data.ia_ativa !== undefined) payload.ia_ativa = Boolean(data.ia_ativa);
+  if (data.ia_numeros_teste !== undefined || data.numeros_teste !== undefined) {
+    const rawNum = data.ia_numeros_teste !== undefined ? data.ia_numeros_teste : data.numeros_teste;
+    payload.ia_numeros_teste = typeof rawNum === 'object' ? JSON.stringify(rawNum) : (rawNum ? String(rawNum) : null);
+  }
 
   await nocoRequest(`/api/v2/tables/${SISTEMA_TABLES.CLIENTES}/records`, {
     method: "PATCH",

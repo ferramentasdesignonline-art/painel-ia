@@ -58,6 +58,11 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       notificacao_modo,
       notificacao_whatsapp,
       notificacao_vendedores,
+      ia_ativa,
+      ia_numeros_teste,
+      numeros_teste,
+      openai_token,
+      llm_api_key,
     } = body
 
     const updatePayload: any = {
@@ -85,6 +90,16 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     if (notificacao_modo !== undefined) updatePayload.notificacao_modo = notificacao_modo
     if (notificacao_whatsapp !== undefined) updatePayload.notificacao_whatsapp = notificacao_whatsapp
     if (notificacao_vendedores !== undefined) updatePayload.notificacao_vendedores = typeof notificacao_vendedores === 'object' ? JSON.stringify(notificacao_vendedores) : notificacao_vendedores
+    if (ia_ativa !== undefined) updatePayload.ia_ativa = Boolean(ia_ativa)
+    if (ia_numeros_teste !== undefined || numeros_teste !== undefined) {
+      const rawNum = ia_numeros_teste !== undefined ? ia_numeros_teste : numeros_teste
+      updatePayload.ia_numeros_teste = typeof rawNum === 'object' ? JSON.stringify(rawNum) : (rawNum ? String(rawNum) : null)
+    }
+    if (openai_token !== undefined || llm_api_key !== undefined) {
+      const tokenVal = openai_token !== undefined ? openai_token : llm_api_key
+      updatePayload.openai_token = tokenVal
+      updatePayload.llm_api_key = tokenVal
+    }
     if (config_simulacao !== undefined) {
       let finalJsonStr: string | null = null;
       if (config_simulacao) {

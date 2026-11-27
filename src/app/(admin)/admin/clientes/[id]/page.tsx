@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useRouter, useParams } from "next/navigation"
-import { ChevronDown, RefreshCw, AlertCircle, Car, UserCheck, Bot, Info, Landmark, Instagram, Clock, MapPin, Phone, Users, Trash2, Plus, Sparkles } from "lucide-react"
+import { ChevronDown, RefreshCw, AlertCircle, Car, UserCheck, Bot, Info, Landmark, Instagram, Clock, MapPin, Phone, Users, Trash2, Plus, Sparkles, ShieldCheck, X, Eye, EyeOff, KeyRound } from "lucide-react"
 import { SimulacaoConfigCard } from "@/components/admin/SimulacaoConfigCard"
 import { parseSimulationConfigFromJson } from "@/lib/credere/simulation-template"
 
@@ -113,6 +113,11 @@ export default function EditarClientePage() {
   const [isManualCredereStore, setIsManualCredereStore] = useState(false)
 
   // Estados para Configurações de IA do Cliente
+  const [iaAtiva, setIaAtiva] = useState(true)
+  const [iaNumerosTeste, setIaNumerosTeste] = useState<string[]>([])
+  const [novoNumeroTeste, setNovoNumeroTeste] = useState("")
+  const [openaiToken, setOpenaiToken] = useState("")
+  const [showOpenaiToken, setShowOpenaiToken] = useState(false)
   const [iaNome, setIaNome] = useState("Sofia")
   const [iaInstagram, setIaInstagram] = useState("")
   const [iaEndereco, setIaEndereco] = useState({
@@ -185,6 +190,19 @@ export default function EditarClientePage() {
       list[idx] = { ...list[idx], [field]: val }
       return list
     })
+  }
+
+  const addNumeroTeste = () => {
+    if (!novoNumeroTeste.trim()) return
+    const formatted = formatWhatsApp(novoNumeroTeste)
+    if (formatted && !iaNumerosTeste.includes(formatted)) {
+      setIaNumerosTeste(prev => [...prev, formatted])
+    }
+    setNovoNumeroTeste("")
+  }
+
+  const removeNumeroTeste = (numToRemove: string) => {
+    setIaNumerosTeste(prev => prev.filter(n => n !== numToRemove))
   }
 
   // Configuração da Simulação n8n
@@ -333,6 +351,28 @@ export default function EditarClientePage() {
             fetchStoreBanksAndAutoFill(data.credere_store_id)
           }
 
+          if (data.ia_ativa !== undefined) {
+            setIaAtiva(data.ia_ativa === true || data.ia_ativa === 'true' || data.ia_ativa === 1)
+          }
+          if (data.ia_numeros_teste || data.numeros_teste) {
+            const raw = data.ia_numeros_teste || data.numeros_teste
+            try {
+              const parsed = typeof raw === "string" ? JSON.parse(raw) : raw
+              if (Array.isArray(parsed)) {
+                setIaNumerosTeste(parsed.map((n: any) => formatWhatsApp(String(n))).filter(Boolean))
+              } else if (typeof parsed === "string") {
+                setIaNumerosTeste(parsed.split(/[\n,;]+/).map((n: string) => formatWhatsApp(n.trim())).filter(Boolean))
+              }
+            } catch {
+              if (typeof raw === "string") {
+                setIaNumerosTeste(raw.split(/[\n,;]+/).map((n: string) => formatWhatsApp(n.trim())).filter(Boolean))
+              }
+            }
+          }
+
+          if (data.openai_token || data.llm_api_key) {
+            setOpenaiToken(data.openai_token || data.llm_api_key)
+          }
           if (data.ia_nome) setIaNome(data.ia_nome)
           if (data.ia_instagram) setIaInstagram(data.ia_instagram)
           if (data.ia_horarios) {
@@ -430,6 +470,10 @@ export default function EditarClientePage() {
         notificacao_modo: tipoAtendimento === 'com_ia' ? notificacaoModo : null,
         notificacao_whatsapp: tipoAtendimento === 'com_ia' ? notificacaoWhatsapp : null,
         notificacao_vendedores: tipoAtendimento === 'com_ia' ? notificacaoVendedores : null,
+        ia_ativa: tipoAtendimento === 'com_ia' ? iaAtiva : false,
+        ia_numeros_teste: tipoAtendimento === 'com_ia' ? iaNumerosTeste : null,
+        openai_token: tipoAtendimento === 'com_ia' ? (openaiToken || null) : null,
+        llm_api_key: tipoAtendimento === 'com_ia' ? (openaiToken || null) : null,
       }
 
       const res = await fetch(`/api/admin/clientes/${id}`, {
@@ -645,13 +689,36 @@ export default function EditarClientePage() {
         {/* 3. CONFIGURAÇÕES DO AGENTE DE IA (EXCLUSIVO PARA CLIENTES COM IA) */}
         {tipoAtendimento === 'com_ia' && (
           <div className="rounded-xl border border-indigo-100 bg-indigo-50/25 p-5 space-y-6">
-            <div className="flex items-center gap-3 pb-3 border-b border-indigo-100/70">
-              <div className="p-2 bg-indigo-600 text-white rounded-lg shadow-xs">
-                <Bot className="w-5 h-5" />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-indigo-100/70 gap-3">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-indigo-600 text-white rounded-lg shadow-xs">
+                  <Bot className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-gray-900">Configurações do Agente de IA</h3>
+                  <p className="text-xs text-gray-500">Parâmetros de identidade, horários, localização e alertas da concessionária.</p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-base font-semibold text-gray-900">Configurações do Agente de IA</h3>
-                <p className="text-xs text-gray-500">Parâmetros de identidade, horários, localização e alertas da concessionária.</p>
+
+              {/* IA Ativa (Toggle Switch) */}
+              <div className="flex items-center gap-3 bg-white px-3.5 py-2 rounded-xl border border-gray-200/80 shadow-2xs self-start sm:self-auto">
+                <div className="text-right">
+                  <span className={`text-xs font-bold block ${iaAtiva ? 'text-emerald-700' : 'text-gray-500'}`}>
+                    {iaAtiva ? 'IA Ativa' : 'IA Pausada'}
+                  </span>
+                  <span className="text-[10px] text-gray-400">
+                    {iaAtiva ? 'Respondendo WhatsApp' : 'Respostas desativadas'}
+                  </span>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={iaAtiva}
+                    onChange={(e) => setIaAtiva(e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                </label>
               </div>
             </div>
 
@@ -692,6 +759,39 @@ export default function EditarClientePage() {
                 </div>
                 <p className="text-[11px] text-gray-400 mt-1">Perfil oficial utilizado pela IA para referenciar e divulgar a loja.</p>
               </div>
+            </div>
+
+            {/* Token OpenAI */}
+            <div className="bg-white rounded-lg p-4 border border-gray-200/80 shadow-2xs">
+              <div className="flex items-center justify-between mb-1.5">
+                <div className="flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-indigo-600" />
+                  <label className="text-xs font-semibold text-gray-800">
+                    Token OpenAI (Chave de API)
+                  </label>
+                </div>
+                <span className="text-[10px] text-gray-400 font-medium">Opcional (se vazio, usa chave global)</span>
+              </div>
+              <div className="relative">
+                <input
+                  type={showOpenaiToken ? "text" : "password"}
+                  value={openaiToken}
+                  onChange={(e) => setOpenaiToken(e.target.value.trim())}
+                  placeholder="sk-proj-..."
+                  className="block w-full rounded-md border-gray-300 sm:text-xs p-2.5 pr-10 border font-mono bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowOpenaiToken(!showOpenaiToken)}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 cursor-pointer"
+                  title={showOpenaiToken ? "Ocultar token" : "Visualizar token"}
+                >
+                  {showOpenaiToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              <p className="text-[11px] text-gray-400 mt-1">
+                Chave da API da OpenAI da concessionária para o processamento de respostas do agente de IA.
+              </p>
             </div>
 
             {/* 2: Horário de Funcionamento */}
@@ -948,6 +1048,86 @@ export default function EditarClientePage() {
                   )}
                   <p className="text-[11px] text-gray-400">Todos os telefones contam com máscara automática brasileira (DDD) 9XXXX-XXXX.</p>
                 </div>
+              )}
+            </div>
+
+            {/* 6. Números autorizados para teste da IA (Whitelist) */}
+            <div className="bg-white rounded-lg p-4 border border-gray-200/80 shadow-2xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                  <div>
+                    <label className="text-xs font-semibold text-gray-800">
+                      6. Números Autorizados para Teste da IA (Whitelist de Homologação)
+                    </label>
+                    <p className="text-[11px] text-gray-400">
+                      Restrinja as respostas da IA apenas para números específicos durante a fase de testes. Se deixar vazio, responderá normalmente a todos os clientes.
+                    </p>
+                  </div>
+                </div>
+                {iaNumerosTeste.length > 0 ? (
+                  <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full self-start sm:self-auto">
+                    🔒 Modo Teste Ativo ({iaNumerosTeste.length} {iaNumerosTeste.length === 1 ? 'número' : 'números'})
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full self-start sm:self-auto">
+                    🌐 Modo Público (Todos os leads)
+                  </span>
+                )}
+              </div>
+
+              {/* Input com máscara e botão adicionar */}
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 max-w-sm">
+                  <input
+                    type="text"
+                    value={novoNumeroTeste}
+                    onChange={(e) => setNovoNumeroTeste(formatWhatsApp(e.target.value))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        addNumeroTeste()
+                      }
+                    }}
+                    placeholder="(DDD) 9XXXX-XXXX"
+                    maxLength={15}
+                    className="block w-full rounded-md border-gray-300 sm:text-xs p-2.5 border font-mono bg-gray-50/40"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={addNumeroTeste}
+                  disabled={!novoNumeroTeste.trim()}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-50 px-3.5 py-2.5 rounded-md transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Adicionar Número
+                </button>
+              </div>
+
+              {/* Lista dos números autorizados */}
+              {iaNumerosTeste.length > 0 ? (
+                <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-gray-100">
+                  {iaNumerosTeste.map((num, i) => (
+                    <span
+                      key={i}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/80 font-mono shadow-2xs"
+                    >
+                      <span>{num}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeNumeroTeste(num)}
+                        className="text-indigo-400 hover:text-red-600 transition-colors cursor-pointer ml-1"
+                        title="Remover número autorizado"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-gray-400 mt-2 italic">
+                  Nenhum número restrito cadastrado. A IA está liberada para responder a todos os contatos no WhatsApp.
+                </p>
               )}
             </div>
           </div>

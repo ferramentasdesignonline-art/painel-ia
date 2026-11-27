@@ -70,6 +70,10 @@ export async function POST(request: Request) {
         notificacao_modo: isSemIA ? null : (body.notificacao_modo || "loja_fixo"),
         notificacao_whatsapp: isSemIA ? null : body.notificacao_whatsapp,
         notificacao_vendedores: isSemIA ? null : body.notificacao_vendedores,
+        ia_ativa: isSemIA ? false : (body.ia_ativa !== undefined ? Boolean(body.ia_ativa) : true),
+        ia_numeros_teste: isSemIA ? null : (body.ia_numeros_teste || body.numeros_teste || null),
+        openai_token: isSemIA ? null : (body.openai_token || body.llm_api_key || null),
+        llm_api_key: isSemIA ? null : (body.openai_token || body.llm_api_key || null),
       })
 
       if (nocoClient?.Id) {
