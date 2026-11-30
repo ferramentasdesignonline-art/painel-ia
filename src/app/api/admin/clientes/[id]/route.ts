@@ -102,6 +102,21 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       updatePayload.openai_token = tokenVal
       updatePayload.llm_api_key = tokenVal
     }
+    if (body['gpt-4o-mini'] !== undefined || body.gpt_4o_mini !== undefined) {
+      updatePayload['gpt-4o-mini'] = body['gpt-4o-mini'] !== undefined ? body['gpt-4o-mini'] : body.gpt_4o_mini
+    }
+    if (body['gpt-4.1-mini'] !== undefined || body.gpt_4_1_mini !== undefined) {
+      updatePayload['gpt-4.1-mini'] = body['gpt-4.1-mini'] !== undefined ? body['gpt-4.1-mini'] : body.gpt_4_1_mini
+    }
+    if (body['gpt-4o'] !== undefined || body.gpt_4o !== undefined) {
+      updatePayload['gpt-4o'] = body['gpt-4o'] !== undefined ? body['gpt-4o'] : body.gpt_4o
+    }
+    if (body['gpt-5.4'] !== undefined || body.gpt_5_4 !== undefined) {
+      updatePayload['gpt-5.4'] = body['gpt-5.4'] !== undefined ? body['gpt-5.4'] : body.gpt_5_4
+    }
+    if (body['gpt-5.4-mini'] !== undefined || body.gpt_5_4_mini !== undefined) {
+      updatePayload['gpt-5.4-mini'] = body['gpt-5.4-mini'] !== undefined ? body['gpt-5.4-mini'] : body.gpt_5_4_mini
+    }
     if (config_simulacao !== undefined) {
       let finalJsonStr: string | null = null;
       if (config_simulacao) {

@@ -146,6 +146,19 @@ export default function NovoClientePage() {
   const [novoNumeroTeste, setNovoNumeroTeste] = useState("")
   const [openaiToken, setOpenaiToken] = useState("")
   const [showOpenaiToken, setShowOpenaiToken] = useState(false)
+  const [modelosOpenai, setModelosOpenai] = useState<{
+    'gpt-4o-mini': string
+    'gpt-4.1-mini': string
+    'gpt-4o': string
+    'gpt-5.4': string
+    'gpt-5.4-mini': string
+  }>({
+    'gpt-4o-mini': '',
+    'gpt-4.1-mini': '',
+    'gpt-4o': '',
+    'gpt-5.4': '',
+    'gpt-5.4-mini': '',
+  })
   const [iaNome, setIaNome] = useState("Sofia")
   const [iaInstagram, setIaInstagram] = useState("")
   const [iaEndereco, setIaEndereco] = useState({
@@ -414,6 +427,11 @@ export default function NovoClientePage() {
         ia_numeros_teste: tipoAtendimento === 'com_ia' ? iaNumerosTeste : null,
         openai_token: tipoAtendimento === 'com_ia' ? (openaiToken || null) : null,
         llm_api_key: tipoAtendimento === 'com_ia' ? (openaiToken || null) : null,
+        'gpt-4o-mini': tipoAtendimento === 'com_ia' ? (modelosOpenai['gpt-4o-mini'] || null) : null,
+        'gpt-4.1-mini': tipoAtendimento === 'com_ia' ? (modelosOpenai['gpt-4.1-mini'] || null) : null,
+        'gpt-4o': tipoAtendimento === 'com_ia' ? (modelosOpenai['gpt-4o'] || null) : null,
+        'gpt-5.4': tipoAtendimento === 'com_ia' ? (modelosOpenai['gpt-5.4'] || null) : null,
+        'gpt-5.4-mini': tipoAtendimento === 'com_ia' ? (modelosOpenai['gpt-5.4-mini'] || null) : null,
       }
 
       const res = await fetch("/api/admin/clientes", {
@@ -720,37 +738,121 @@ export default function NovoClientePage() {
                 </div>
               </div>
 
-              {/* Token OpenAI */}
-              <div className="bg-white rounded-lg p-4 border border-gray-200/80 shadow-2xs">
-                <div className="flex items-center justify-between mb-1.5">
-                  <div className="flex items-center gap-2">
-                    <KeyRound className="w-4 h-4 text-indigo-600" />
-                    <label className="text-xs font-semibold text-gray-800">
-                      Token OpenAI (Chave de API)
-                    </label>
+              {/* Token OpenAI e Modelos */}
+              <div className="bg-white rounded-lg p-4 border border-gray-200/80 shadow-2xs space-y-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center gap-2">
+                      <KeyRound className="w-4 h-4 text-indigo-600" />
+                      <label className="text-xs font-semibold text-gray-800">
+                        Token OpenAI (Chave de API)
+                      </label>
+                    </div>
+                    <span className="text-[10px] text-gray-400 font-medium">Opcional (se vazio, usa chave global)</span>
                   </div>
-                  <span className="text-[10px] text-gray-400 font-medium">Opcional (se vazio, usa chave global)</span>
+                  <div className="relative">
+                    <input
+                      type={showOpenaiToken ? "text" : "password"}
+                      value={openaiToken}
+                      onChange={(e) => setOpenaiToken(e.target.value.trim())}
+                      placeholder="sk-proj-..."
+                      className="block w-full rounded-md border-gray-300 sm:text-xs p-2.5 pr-10 border font-mono bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowOpenaiToken(!showOpenaiToken)}
+                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 cursor-pointer"
+                      title={showOpenaiToken ? "Ocultar token" : "Visualizar token"}
+                    >
+                      {showOpenaiToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-gray-400 mt-1">
+                    Chave da API da OpenAI da concessionária para o processamento de respostas do agente de IA.
+                  </p>
                 </div>
-                <div className="relative">
-                  <input
-                    type={showOpenaiToken ? "text" : "password"}
-                    value={openaiToken}
-                    onChange={(e) => setOpenaiToken(e.target.value.trim())}
-                    placeholder="sk-proj-..."
-                    className="block w-full rounded-md border-gray-300 sm:text-xs p-2.5 pr-10 border font-mono bg-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowOpenaiToken(!showOpenaiToken)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 cursor-pointer"
-                    title={showOpenaiToken ? "Ocultar token" : "Visualizar token"}
-                  >
-                    {showOpenaiToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+
+                {/* Modelos OpenAI */}
+                <div className="pt-3 border-t border-gray-100">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Bot className="w-4 h-4 text-indigo-600" />
+                    <div>
+                      <label className="text-xs font-bold text-gray-800 block">
+                        Campos de Modelos OpenAI
+                      </label>
+                      <p className="text-[11px] text-gray-400">
+                        Preencha os textos e parâmetros específicos para cada modelo da OpenAI.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 font-mono mb-1">
+                        gpt-4o-mini:
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={modelosOpenai['gpt-4o-mini']}
+                        onChange={(e) => setModelosOpenai({ ...modelosOpenai, 'gpt-4o-mini': e.target.value })}
+                        placeholder="Digite o texto aqui..."
+                        className="block w-full rounded-md border-gray-300 sm:text-xs p-2.5 border bg-white focus:ring-1 focus:ring-indigo-500 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 font-mono mb-1">
+                        gpt-4.1-mini:
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={modelosOpenai['gpt-4.1-mini']}
+                        onChange={(e) => setModelosOpenai({ ...modelosOpenai, 'gpt-4.1-mini': e.target.value })}
+                        placeholder="Digite o texto aqui..."
+                        className="block w-full rounded-md border-gray-300 sm:text-xs p-2.5 border bg-white focus:ring-1 focus:ring-indigo-500 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 font-mono mb-1">
+                        gpt-4o:
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={modelosOpenai['gpt-4o']}
+                        onChange={(e) => setModelosOpenai({ ...modelosOpenai, 'gpt-4o': e.target.value })}
+                        placeholder="Digite o texto aqui..."
+                        className="block w-full rounded-md border-gray-300 sm:text-xs p-2.5 border bg-white focus:ring-1 focus:ring-indigo-500 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 font-mono mb-1">
+                        gpt-5.4:
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={modelosOpenai['gpt-5.4']}
+                        onChange={(e) => setModelosOpenai({ ...modelosOpenai, 'gpt-5.4': e.target.value })}
+                        placeholder="Digite o texto aqui..."
+                        className="block w-full rounded-md border-gray-300 sm:text-xs p-2.5 border bg-white focus:ring-1 focus:ring-indigo-500 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 font-mono mb-1">
+                        gpt-5.4-mini:
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={modelosOpenai['gpt-5.4-mini']}
+                        onChange={(e) => setModelosOpenai({ ...modelosOpenai, 'gpt-5.4-mini': e.target.value })}
+                        placeholder="Digite o texto aqui..."
+                        className="block w-full rounded-md border-gray-300 sm:text-xs p-2.5 border bg-white focus:ring-1 focus:ring-indigo-500 font-mono"
+                      />
+                    </div>
+                  </div>
                 </div>
-                <p className="text-[11px] text-gray-400 mt-1">
-                  Chave da API da OpenAI da concessionária para o processamento de respostas do agente de IA.
-                </p>
               </div>
 
               {/* 2: Horário de Funcionamento */}

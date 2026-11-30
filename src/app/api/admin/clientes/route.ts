@@ -75,6 +75,11 @@ export async function POST(request: Request) {
         ia_numeros_teste: isSemIA ? null : (body.ia_numeros_teste || body.numeros_teste || null),
         openai_token: isSemIA ? null : (body.openai_token || body.llm_api_key || null),
         llm_api_key: isSemIA ? null : (body.openai_token || body.llm_api_key || null),
+        'gpt-4o-mini': isSemIA ? null : (body['gpt-4o-mini'] !== undefined ? body['gpt-4o-mini'] : (body.gpt_4o_mini || null)),
+        'gpt-4.1-mini': isSemIA ? null : (body['gpt-4.1-mini'] !== undefined ? body['gpt-4.1-mini'] : (body.gpt_4_1_mini || null)),
+        'gpt-4o': isSemIA ? null : (body['gpt-4o'] !== undefined ? body['gpt-4o'] : (body.gpt_4o || null)),
+        'gpt-5.4': isSemIA ? null : (body['gpt-5.4'] !== undefined ? body['gpt-5.4'] : (body.gpt_5_4 || null)),
+        'gpt-5.4-mini': isSemIA ? null : (body['gpt-5.4-mini'] !== undefined ? body['gpt-5.4-mini'] : (body.gpt_5_4_mini || null)),
       })
 
       if (nocoClient?.Id) {

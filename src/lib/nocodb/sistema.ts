@@ -61,6 +61,11 @@ export function normalizeRecord<T = any>(record: any): T {
   if (copy.UpdatedAt !== undefined && copy.updated_at === undefined) {
     copy.updated_at = copy.UpdatedAt;
   }
+  if (copy['gpt-4o-mini'] !== undefined && copy.gpt_4o_mini === undefined) copy.gpt_4o_mini = copy['gpt-4o-mini'];
+  if (copy['gpt-4.1-mini'] !== undefined && copy.gpt_4_1_mini === undefined) copy.gpt_4_1_mini = copy['gpt-4.1-mini'];
+  if (copy['gpt-4o'] !== undefined && copy.gpt_4o === undefined) copy.gpt_4o = copy['gpt-4o'];
+  if (copy['gpt-5.4'] !== undefined && copy.gpt_5_4 === undefined) copy.gpt_5_4 = copy['gpt-5.4'];
+  if (copy['gpt-5.4-mini'] !== undefined && copy.gpt_5_4_mini === undefined) copy.gpt_5_4_mini = copy['gpt-5.4-mini'];
 
   return copy as T;
 }
@@ -246,6 +251,11 @@ export async function createNocoDBCliente(data: any): Promise<any> {
     payload.openai_token = tokenVal;
     payload.llm_api_key = tokenVal;
   }
+  if (data['gpt-4o-mini'] !== undefined || data.gpt_4o_mini !== undefined) payload['gpt-4o-mini'] = data['gpt-4o-mini'] !== undefined ? data['gpt-4o-mini'] : data.gpt_4o_mini;
+  if (data['gpt-4.1-mini'] !== undefined || data.gpt_4_1_mini !== undefined) payload['gpt-4.1-mini'] = data['gpt-4.1-mini'] !== undefined ? data['gpt-4.1-mini'] : data.gpt_4_1_mini;
+  if (data['gpt-4o'] !== undefined || data.gpt_4o !== undefined) payload['gpt-4o'] = data['gpt-4o'] !== undefined ? data['gpt-4o'] : data.gpt_4o;
+  if (data['gpt-5.4'] !== undefined || data.gpt_5_4 !== undefined) payload['gpt-5.4'] = data['gpt-5.4'] !== undefined ? data['gpt-5.4'] : data.gpt_5_4;
+  if (data['gpt-5.4-mini'] !== undefined || data.gpt_5_4_mini !== undefined) payload['gpt-5.4-mini'] = data['gpt-5.4-mini'] !== undefined ? data['gpt-5.4-mini'] : data.gpt_5_4_mini;
   if (data.canais_config !== undefined) payload.canais_config = typeof data.canais_config === 'object' ? JSON.stringify(data.canais_config) : data.canais_config;
   if (data.followup_modo !== undefined) payload.followup_modo = data.followup_modo;
   if (data.fluxo_atendimento !== undefined) payload.fluxo_atendimento = typeof data.fluxo_atendimento === 'object' ? JSON.stringify(data.fluxo_atendimento) : data.fluxo_atendimento;
@@ -328,6 +338,11 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
     payload.openai_token = tokenVal;
     payload.llm_api_key = tokenVal;
   }
+  if (data['gpt-4o-mini'] !== undefined || data.gpt_4o_mini !== undefined) payload['gpt-4o-mini'] = data['gpt-4o-mini'] !== undefined ? data['gpt-4o-mini'] : data.gpt_4o_mini;
+  if (data['gpt-4.1-mini'] !== undefined || data.gpt_4_1_mini !== undefined) payload['gpt-4.1-mini'] = data['gpt-4.1-mini'] !== undefined ? data['gpt-4.1-mini'] : data.gpt_4_1_mini;
+  if (data['gpt-4o'] !== undefined || data.gpt_4o !== undefined) payload['gpt-4o'] = data['gpt-4o'] !== undefined ? data['gpt-4o'] : data.gpt_4o;
+  if (data['gpt-5.4'] !== undefined || data.gpt_5_4 !== undefined) payload['gpt-5.4'] = data['gpt-5.4'] !== undefined ? data['gpt-5.4'] : data.gpt_5_4;
+  if (data['gpt-5.4-mini'] !== undefined || data.gpt_5_4_mini !== undefined) payload['gpt-5.4-mini'] = data['gpt-5.4-mini'] !== undefined ? data['gpt-5.4-mini'] : data.gpt_5_4_mini;
   if (data.canais_config !== undefined) payload.canais_config = typeof data.canais_config === 'object' ? JSON.stringify(data.canais_config) : data.canais_config;
   if (data.followup_modo !== undefined) payload.followup_modo = data.followup_modo;
   if (data.fluxo_atendimento !== undefined) payload.fluxo_atendimento = typeof data.fluxo_atendimento === 'object' ? JSON.stringify(data.fluxo_atendimento) : data.fluxo_atendimento;
