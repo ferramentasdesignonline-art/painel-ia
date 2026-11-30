@@ -44,6 +44,55 @@ const DEFAULT_DIAS_RESPOSTA: Record<DiaChave, DiaConfig> = {
   domingo: { modo: '24h', inicio: '00:00', fim: '08:00' },
 }
 
+export interface FollowupEtapa {
+  id: string
+  ordem: number
+  tempo_valor: number
+  tempo_unidade: 'minutos' | 'horas' | 'dias'
+  tipo_mensagem: 'ia_contextual' | 'fixo'
+  instrucao_ia: string
+  mensagem_fixa: string
+}
+
+export const DEFAULT_FOLLOWUP_ETAPAS: FollowupEtapa[] = [
+  {
+    id: "fu-1",
+    ordem: 1,
+    tempo_valor: 1,
+    tempo_unidade: "horas",
+    tipo_mensagem: "ia_contextual",
+    instrucao_ia: "Reengajamento suave e amigável perguntando se conseguiu ver as informações anteriores e se restou alguma dúvida sobre o veículo.",
+    mensagem_fixa: "Olá {nome}! Tudo bem? Conseguiu dar uma olhadinha no que te enviei sobre o veículo? Ficou alguma dúvida?",
+  },
+  {
+    id: "fu-2",
+    ordem: 2,
+    tempo_valor: 4,
+    tempo_unidade: "horas",
+    tipo_mensagem: "ia_contextual",
+    instrucao_ia: "Gatilho de oportunidade e escassez, lembrando que o veículo tem alta procura e convidando para conhecer ou fazer um test-drive.",
+    mensagem_fixa: "{nome}, passando para te avisar que esse modelo tem bastante procura na loja. Gostaria de agendar um horário para ver de perto ou fazer um test-drive?",
+  },
+  {
+    id: "fu-3",
+    ordem: 3,
+    tempo_valor: 24,
+    tempo_unidade: "horas",
+    tipo_mensagem: "ia_contextual",
+    instrucao_ia: "Condições facilitadas de entrada/financiamento ou oferta de opções semelhantes no estoque da loja.",
+    mensagem_fixa: "Oi {nome}, temos condições especiais de entrada e taxas diferenciadas nesta semana. Se quiser, posso rodar uma simulação rápida sem compromisso!",
+  },
+  {
+    id: "fu-4",
+    ordem: 4,
+    tempo_valor: 48,
+    tempo_unidade: "horas",
+    tipo_mensagem: "ia_contextual",
+    instrucao_ia: "Fechamento respeitoso, avisando que vai pausar o contato para não incomodar, mas permanecendo à disposição.",
+    mensagem_fixa: "{nome}, para não te incomodar, vou pausar as mensagens por aqui. Se ainda tiver interesse no veículo, é só me dar um toque que retomo seu atendimento!",
+  },
+]
+
 function TableSelect({
   label,
   value,
@@ -181,6 +230,45 @@ export default function EditarClientePage() {
   const [notificacaoVendedores, setNotificacaoVendedores] = useState<Array<{ nome: string; telefone: string }>>([])
   const [notificacaoInstanciaNome, setNotificacaoInstanciaNome] = useState("")
   const [notificacaoInstanciaToken, setNotificacaoInstanciaToken] = useState("")
+
+  // Follow-up Dinâmico
+  const [followupAtivo, setFollowupAtivo] = useState(false)
+  const [followupRespeitarHorario, setFollowupRespeitarHorario] = useState(true)
+  const [followupCancelarAoResponder, setFollowupCancelarAoResponder] = useState(true)
+  const [followupAcaoAoEsgotar, setFollowupAcaoAoEsgotar] = useState<'nenhuma' | 'mover_perdido' | 'notificar_vendedor'>('nenhuma')
+  const [followupEtapas, setFollowupEtapas] = useState<FollowupEtapa[]>(DEFAULT_FOLLOWUP_ETAPAS)
+
+  const addFollowupEtapa = () => {
+    setFollowupEtapas(prev => {
+      const proximaOrdem = prev.length + 1
+      const defaultDelay = proximaOrdem === 1 ? 1 : proximaOrdem === 2 ? 4 : proximaOrdem === 3 ? 24 : 48
+      return [
+        ...prev,
+        {
+          id: `fu-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          ordem: proximaOrdem,
+          tempo_valor: defaultDelay,
+          tempo_unidade: 'horas',
+          tipo_mensagem: 'ia_contextual',
+          instrucao_ia: `Reengajamento da etapa ${proximaOrdem} com abordagem consultiva e convidando para conhecer a loja ou simular entrada.`,
+          mensagem_fixa: `Olá {nome}! Tudo bem? Gostaria de saber se ainda tem interesse nas condições do veículo?`,
+        }
+      ]
+    })
+  }
+
+  const removeFollowupEtapa = (id: string) => {
+    setFollowupEtapas(prev => prev.filter(e => e.id !== id).map((e, idx) => ({ ...e, ordem: idx + 1 })))
+  }
+
+  const updateFollowupEtapa = (id: string, updates: Partial<FollowupEtapa>) => {
+    setFollowupEtapas(prev => prev.map(e => e.id === id ? { ...e, ...updates } : e))
+  }
+
+  const resetToDefaultFollowup = () => {
+    setFollowupEtapas(DEFAULT_FOLLOWUP_ETAPAS)
+  }
+
   const [buscandoCep, setBuscandoCep] = useState(false)
   const [cepErro, setCepErro] = useState("")
 
@@ -483,6 +571,28 @@ export default function EditarClientePage() {
             setNotificacaoWhatsapp(data.notificacao_whatsapp ? formatWhatsApp(data.notificacao_whatsapp) : "")
           }
 
+          if (data.followup_config) {
+            try {
+              const parsed = typeof data.followup_config === "string" ? JSON.parse(data.followup_config) : data.followup_config
+              if (parsed && typeof parsed === "object") {
+                if (Array.isArray(parsed)) {
+                  if (parsed.length > 0) {
+                    setFollowupEtapas(parsed)
+                    setFollowupAtivo(true)
+                  }
+                } else {
+                  if (parsed.ativo !== undefined) setFollowupAtivo(Boolean(parsed.ativo))
+                  if (parsed.respeitar_horario_comercial !== undefined) setFollowupRespeitarHorario(Boolean(parsed.respeitar_horario_comercial))
+                  if (parsed.cancelar_ao_responder !== undefined) setFollowupCancelarAoResponder(Boolean(parsed.cancelar_ao_responder))
+                  if (parsed.acao_ao_esgotar) setFollowupAcaoAoEsgotar(parsed.acao_ao_esgotar)
+                  if (Array.isArray(parsed.etapas) && parsed.etapas.length > 0) {
+                    setFollowupEtapas(parsed.etapas)
+                  }
+                }
+              }
+            } catch {}
+          }
+
           const detectedTipo: 'com_ia' | 'sem_ia' = data.tipo_atendimento || (data.tabela_leads ? 'com_ia' : 'sem_ia')
           setTipoAtendimento(detectedTipo)
 
@@ -558,6 +668,14 @@ export default function EditarClientePage() {
         'gpt-4o': tipoAtendimento === 'com_ia' ? (modelosOpenai['gpt-4o'] || null) : null,
         'gpt-5.4': tipoAtendimento === 'com_ia' ? (modelosOpenai['gpt-5.4'] || null) : null,
         'gpt-5.4-mini': tipoAtendimento === 'com_ia' ? (modelosOpenai['gpt-5.4-mini'] || null) : null,
+        followup_config: tipoAtendimento === 'com_ia' ? {
+          ativo: followupAtivo,
+          respeitar_horario_comercial: followupRespeitarHorario,
+          cancelar_ao_responder: followupCancelarAoResponder,
+          acao_ao_esgotar: followupAcaoAoEsgotar,
+          etapas: followupEtapas,
+        } : null,
+        followup_modo: tipoAtendimento === 'com_ia' ? 'ia_contextual' : null,
       }
 
       const res = await fetch(`/api/admin/clientes/${id}`, {
@@ -1521,14 +1639,257 @@ export default function EditarClientePage() {
               )}
             </div>
 
-            {/* 6. Números autorizados para teste da IA (Whitelist) */}
+            {/* 6. Régua de Follow-up Inteligente (Reengajamento de Leads Silenciosos) */}
+            <div className="bg-white rounded-lg p-4 border border-gray-200/80 shadow-2xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-800 block">
+                      6. Régua de Follow-up Inteligente (Reengajamento de Leads Silenciosos)
+                    </label>
+                    <p className="text-[11px] text-gray-400">
+                      Configure os intervalos e a abordagem da IA para recontatar leads que pararam de responder no WhatsApp.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Switch de Ativação do Follow-up */}
+                <div className="flex items-center gap-2 self-start sm:self-auto bg-gray-50 border border-gray-200/80 px-3 py-1.5 rounded-lg">
+                  <span className={`text-[11px] font-semibold ${followupAtivo ? 'text-emerald-700' : 'text-gray-500'}`}>
+                    {followupAtivo ? 'Follow-up Ativo' : 'Follow-up Pausado'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setFollowupAtivo(!followupAtivo)}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                      followupAtivo ? 'bg-emerald-600' : 'bg-gray-300'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                        followupAtivo ? 'translate-x-4' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {followupAtivo ? (
+                <div className="space-y-4">
+                  {/* Parâmetros Globais de Segurança */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-indigo-50/30 p-3 rounded-lg border border-indigo-100/70 text-xs">
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={followupRespeitarHorario}
+                        onChange={(e) => setFollowupRespeitarHorario(e.target.checked)}
+                        className="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
+                      />
+                      <div>
+                        <span className="font-semibold text-gray-800 text-[11px] block">Respeitar Horários da Loja</span>
+                        <span className="text-[10px] text-gray-500 block leading-tight">Não envia de madrugada; agenda para o próximo horário de atendimento.</span>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={followupCancelarAoResponder}
+                        onChange={(e) => setFollowupCancelarAoResponder(e.target.checked)}
+                        className="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
+                      />
+                      <div>
+                        <span className="font-semibold text-gray-800 text-[11px] block">Cancelar ao Responder</span>
+                        <span className="text-[10px] text-gray-500 block leading-tight">Pausa a régua assim que o lead responder ou vendedor assumir.</span>
+                      </div>
+                    </label>
+
+                    <div>
+                      <span className="font-semibold text-gray-800 text-[11px] block mb-1">Ação após última tentativa</span>
+                      <select
+                        value={followupAcaoAoEsgotar}
+                        onChange={(e) => setFollowupAcaoAoEsgotar(e.target.value as any)}
+                        className="w-full rounded border-gray-300 sm:text-[11px] p-1.5 border bg-white focus:ring-1 focus:ring-indigo-500"
+                      >
+                        <option value="nenhuma">Nenhuma (apenas silenciar)</option>
+                        <option value="mover_perdido">Mover lead para &quot;Sem Retorno / Perdido&quot;</option>
+                        <option value="notificar_vendedor">Avisar vendedor sobre lead inativo</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Lista de Etapas Dinâmicas */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                        Régua de Disparos Sequenciais ({followupEtapas.length} {followupEtapas.length === 1 ? 'etapa' : 'etapas'})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={resetToDefaultFollowup}
+                        className="text-[11px] text-indigo-600 hover:text-indigo-800 font-medium cursor-pointer"
+                        title="Restaurar sugestão recomendada (1h, 4h, 24h, 48h)"
+                      >
+                        Restaurar Padrão Recomendado
+                      </button>
+                    </div>
+
+                    {followupEtapas.length === 0 ? (
+                      <div className="text-center py-6 bg-gray-50 rounded-lg border border-dashed border-gray-200 text-xs text-gray-500">
+                        Nenhuma etapa de follow-up cadastrada. Clique no botão abaixo para adicionar.
+                      </div>
+                    ) : (
+                      <div className="space-y-3 relative before:absolute before:top-4 before:bottom-4 before:left-4 before:w-0.5 before:bg-indigo-100">
+                        {followupEtapas.map((etapa, idx) => (
+                          <div
+                            key={etapa.id}
+                            className="relative pl-10 pr-3 py-3 rounded-xl bg-white border border-gray-200 shadow-2xs hover:border-indigo-200 transition-colors"
+                          >
+                            {/* Número da Etapa na Linha do Tempo */}
+                            <div className="absolute left-2.5 top-3.5 w-6 h-6 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center shadow-xs">
+                              {idx + 1}
+                            </div>
+
+                            <div className="space-y-2.5">
+                              {/* Cabeçalho da Etapa: Tempo e Modo */}
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-xs font-bold text-gray-800">
+                                    {idx === 0 ? "1º Follow-up" : `${idx + 1}º Follow-up`}
+                                  </span>
+                                  <span className="text-gray-400 text-xs">após</span>
+                                  <div className="inline-flex items-center gap-1">
+                                    <input
+                                      type="number"
+                                      min={1}
+                                      max={365}
+                                      value={etapa.tempo_valor}
+                                      onChange={(e) => updateFollowupEtapa(etapa.id, { tempo_valor: Math.max(1, Number(e.target.value) || 1) })}
+                                      className="w-16 rounded border-gray-300 sm:text-xs p-1 border text-center font-bold text-indigo-700 bg-indigo-50/30"
+                                    />
+                                    <select
+                                      value={etapa.tempo_unidade}
+                                      onChange={(e) => updateFollowupEtapa(etapa.id, { tempo_unidade: e.target.value as any })}
+                                      className="rounded border-gray-300 sm:text-xs p-1 border bg-white font-medium"
+                                    >
+                                      <option value="minutos">Minutos</option>
+                                      <option value="horas">Horas</option>
+                                      <option value="dias">Dias</option>
+                                    </select>
+                                  </div>
+                                  <span className="text-[11px] text-gray-400">
+                                    {idx === 0 ? "do silêncio do lead" : "da etapa anterior"}
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-2 self-end sm:self-auto">
+                                  {/* Seletor IA Contextual vs Fixo */}
+                                  <div className="inline-flex rounded-md p-0.5 bg-gray-100 text-[11px]">
+                                    <button
+                                      type="button"
+                                      onClick={() => updateFollowupEtapa(etapa.id, { tipo_mensagem: 'ia_contextual' })}
+                                      className={`px-2 py-0.5 rounded font-medium transition-all ${
+                                        etapa.tipo_mensagem === 'ia_contextual'
+                                          ? 'bg-white text-indigo-700 shadow-2xs font-semibold'
+                                          : 'text-gray-500 hover:text-gray-700'
+                                      }`}
+                                    >
+                                      🤖 IA Contextual
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => updateFollowupEtapa(etapa.id, { tipo_mensagem: 'fixo' })}
+                                      className={`px-2 py-0.5 rounded font-medium transition-all ${
+                                        etapa.tipo_mensagem === 'fixo'
+                                          ? 'bg-white text-indigo-700 shadow-2xs font-semibold'
+                                          : 'text-gray-500 hover:text-gray-700'
+                                      }`}
+                                    >
+                                      📝 Texto Fixo
+                                    </button>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => removeFollowupEtapa(etapa.id)}
+                                    className="p-1 text-gray-400 hover:text-red-600 transition-colors rounded hover:bg-red-50 cursor-pointer"
+                                    title="Remover esta etapa"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              {/* Conteúdo da Mensagem ou Prompt */}
+                              {etapa.tipo_mensagem === 'ia_contextual' ? (
+                                <div>
+                                  <label className="block text-[11px] font-medium text-gray-600 mb-1">
+                                    Diretriz para a IA gerar a mensagem (Contextualizada com a conversa):
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={etapa.instrucao_ia || ""}
+                                    onChange={(e) => updateFollowupEtapa(etapa.id, { instrucao_ia: e.target.value })}
+                                    placeholder="Ex: Reengajamento suave perguntando se restou alguma dúvida sobre o veículo..."
+                                    className="w-full rounded-md border-gray-300 sm:text-xs p-2 border focus:ring-1 focus:ring-indigo-500 bg-gray-50/50"
+                                  />
+                                </div>
+                              ) : (
+                                <div>
+                                  <div className="flex items-center justify-between mb-1">
+                                    <label className="block text-[11px] font-medium text-gray-600">
+                                      Mensagem Fixa Pré-definida:
+                                    </label>
+                                    <span className="text-[10px] text-gray-400 font-mono">
+                                      Tags: &#123;nome&#125;, &#123;veiculo&#125;, &#123;atendente&#125;
+                                    </span>
+                                  </div>
+                                  <textarea
+                                    rows={2}
+                                    value={etapa.mensagem_fixa || ""}
+                                    onChange={(e) => updateFollowupEtapa(etapa.id, { mensagem_fixa: e.target.value })}
+                                    placeholder="Olá {nome}, tudo bem? Gostaria de saber se ficou alguma dúvida..."
+                                    className="w-full rounded-md border-gray-300 sm:text-xs p-2 border focus:ring-1 focus:ring-indigo-500 font-mono text-xs"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={addFollowupEtapa}
+                      className="w-full py-2.5 px-3 border border-dashed border-indigo-200 hover:border-indigo-400 rounded-lg text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50/30 hover:bg-indigo-50/60 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Adicionar Próxima Etapa de Follow-up
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-gray-50 border border-gray-200/80 rounded-lg p-3 text-xs text-gray-500 flex items-center gap-2">
+                  <Info className="w-4 h-4 text-gray-400 shrink-0" />
+                  <span>
+                    O follow-up automático está <strong>pausado</strong> para este cliente. A IA responderá apenas quando o lead enviar mensagem.
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* 7. Números autorizados para teste da IA (Whitelist) */}
             <div className="bg-white rounded-lg p-4 border border-gray-200/80 shadow-2xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-indigo-600" />
                   <div>
                     <label className="text-xs font-semibold text-gray-800">
-                      6. Números Autorizados para Teste da IA (Whitelist de Homologação)
+                      7. Números Autorizados para Teste da IA (Whitelist de Homologação)
                     </label>
                     <p className="text-[11px] text-gray-400">
                       Restrinja as respostas da IA apenas para números específicos durante a fase de testes. Se deixar vazio, responderá normalmente a todos os clientes.

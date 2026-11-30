@@ -82,6 +82,8 @@ export async function POST(request: Request) {
         'gpt-4o': isSemIA ? null : (body['gpt-4o'] !== undefined ? body['gpt-4o'] : (body.gpt_4o || null)),
         'gpt-5.4': isSemIA ? null : (body['gpt-5.4'] !== undefined ? body['gpt-5.4'] : (body.gpt_5_4 || null)),
         'gpt-5.4-mini': isSemIA ? null : (body['gpt-5.4-mini'] !== undefined ? body['gpt-5.4-mini'] : (body.gpt_5_4_mini || null)),
+        followup_config: isSemIA ? null : (body.followup_config !== undefined ? (typeof body.followup_config === 'object' && body.followup_config !== null ? JSON.stringify(body.followup_config) : body.followup_config) : null),
+        followup_modo: isSemIA ? null : (body.followup_modo || 'ia_contextual'),
       })
 
       if (nocoClient?.Id) {

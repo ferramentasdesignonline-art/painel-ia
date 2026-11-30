@@ -66,6 +66,8 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       openai_token,
       llm_api_key,
       ia_dias_resposta,
+      followup_config,
+      followup_modo,
     } = body
 
     const updatePayload: any = {
@@ -181,6 +183,15 @@ export async function PUT(request: Request, { params }: { params: { id: string }
         }
       }
       updatePayload.config_simulacao = finalJsonStr;
+    }
+
+    if (followup_config !== undefined) {
+      updatePayload.followup_config = typeof followup_config === 'object' && followup_config !== null
+        ? JSON.stringify(followup_config)
+        : (followup_config || null)
+    }
+    if (followup_modo !== undefined) {
+      updatePayload.followup_modo = followup_modo || 'ia_contextual'
     }
 
     // 1. Atualizar no NocoDB
