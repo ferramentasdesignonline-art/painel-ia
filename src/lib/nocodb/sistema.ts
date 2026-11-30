@@ -238,9 +238,32 @@ export async function createNocoDBCliente(data: any): Promise<any> {
   if (data.ia_instagram !== undefined) payload.ia_instagram = data.ia_instagram;
   if (data.credere_token !== undefined) payload.credere_token = data.credere_token;
   if (data.credere_bancos !== undefined) payload.credere_bancos = typeof data.credere_bancos === 'object' ? JSON.stringify(data.credere_bancos) : data.credere_bancos;
-  if (data.notificacao_modo !== undefined) payload.notificacao_modo = data.notificacao_modo;
-  if (data.notificacao_whatsapp !== undefined) payload.notificacao_whatsapp = data.notificacao_whatsapp;
-  if (data.notificacao_vendedores !== undefined) payload.notificacao_vendedores = typeof data.notificacao_vendedores === 'object' ? JSON.stringify(data.notificacao_vendedores) : data.notificacao_vendedores;
+  if (data.notificacao_modo !== undefined) {
+    payload.notificacao_modo = data.notificacao_modo;
+    if (data.notificacao_modo === 'roleta') {
+      payload.notificacao_whatsapp = null;
+      payload.notificacao_instancia_nome = null;
+      payload.notificacao_instancia_token = null;
+      if (data.notificacao_vendedores !== undefined) {
+        payload.notificacao_vendedores = typeof data.notificacao_vendedores === 'object' ? JSON.stringify(data.notificacao_vendedores) : data.notificacao_vendedores;
+      }
+    } else if (data.notificacao_modo === 'loja_fixo') {
+      payload.notificacao_whatsapp = data.notificacao_whatsapp || null;
+      payload.notificacao_vendedores = null;
+      payload.notificacao_instancia_nome = null;
+      payload.notificacao_instancia_token = null;
+    } else if (data.notificacao_modo === 'instancia_fixa') {
+      payload.notificacao_whatsapp = data.notificacao_whatsapp || null;
+      payload.notificacao_vendedores = null;
+      payload.notificacao_instancia_nome = data.notificacao_instancia_nome || null;
+      payload.notificacao_instancia_token = data.notificacao_instancia_token || null;
+    }
+  } else {
+    if (data.notificacao_whatsapp !== undefined) payload.notificacao_whatsapp = data.notificacao_whatsapp;
+    if (data.notificacao_vendedores !== undefined) payload.notificacao_vendedores = typeof data.notificacao_vendedores === 'object' ? JSON.stringify(data.notificacao_vendedores) : data.notificacao_vendedores;
+    if (data.notificacao_instancia_nome !== undefined) payload.notificacao_instancia_nome = data.notificacao_instancia_nome;
+    if (data.notificacao_instancia_token !== undefined) payload.notificacao_instancia_token = data.notificacao_instancia_token;
+  }
   if (data.comportamento_envio !== undefined) payload.comportamento_envio = typeof data.comportamento_envio === 'object' ? JSON.stringify(data.comportamento_envio) : data.comportamento_envio;
   if (data.followup_config !== undefined) payload.followup_config = typeof data.followup_config === 'object' ? JSON.stringify(data.followup_config) : data.followup_config;
   if (data.llm_provider !== undefined) payload.llm_provider = data.llm_provider;
@@ -325,9 +348,32 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
   if (data.ia_instagram !== undefined) payload.ia_instagram = data.ia_instagram;
   if (data.credere_token !== undefined) payload.credere_token = data.credere_token;
   if (data.credere_bancos !== undefined) payload.credere_bancos = typeof data.credere_bancos === 'object' ? JSON.stringify(data.credere_bancos) : data.credere_bancos;
-  if (data.notificacao_modo !== undefined) payload.notificacao_modo = data.notificacao_modo;
-  if (data.notificacao_whatsapp !== undefined) payload.notificacao_whatsapp = data.notificacao_whatsapp;
-  if (data.notificacao_vendedores !== undefined) payload.notificacao_vendedores = typeof data.notificacao_vendedores === 'object' ? JSON.stringify(data.notificacao_vendedores) : data.notificacao_vendedores;
+  if (data.notificacao_modo !== undefined) {
+    payload.notificacao_modo = data.notificacao_modo;
+    if (data.notificacao_modo === 'roleta') {
+      payload.notificacao_whatsapp = null;
+      payload.notificacao_instancia_nome = null;
+      payload.notificacao_instancia_token = null;
+      if (data.notificacao_vendedores !== undefined) {
+        payload.notificacao_vendedores = typeof data.notificacao_vendedores === 'object' ? JSON.stringify(data.notificacao_vendedores) : data.notificacao_vendedores;
+      }
+    } else if (data.notificacao_modo === 'loja_fixo') {
+      payload.notificacao_whatsapp = data.notificacao_whatsapp || null;
+      payload.notificacao_vendedores = null;
+      payload.notificacao_instancia_nome = null;
+      payload.notificacao_instancia_token = null;
+    } else if (data.notificacao_modo === 'instancia_fixa') {
+      payload.notificacao_whatsapp = data.notificacao_whatsapp || null;
+      payload.notificacao_vendedores = null;
+      payload.notificacao_instancia_nome = data.notificacao_instancia_nome || null;
+      payload.notificacao_instancia_token = data.notificacao_instancia_token || null;
+    }
+  } else {
+    if (data.notificacao_whatsapp !== undefined) payload.notificacao_whatsapp = data.notificacao_whatsapp;
+    if (data.notificacao_vendedores !== undefined) payload.notificacao_vendedores = typeof data.notificacao_vendedores === 'object' ? JSON.stringify(data.notificacao_vendedores) : data.notificacao_vendedores;
+    if (data.notificacao_instancia_nome !== undefined) payload.notificacao_instancia_nome = data.notificacao_instancia_nome;
+    if (data.notificacao_instancia_token !== undefined) payload.notificacao_instancia_token = data.notificacao_instancia_token;
+  }
   if (data.comportamento_envio !== undefined) payload.comportamento_envio = typeof data.comportamento_envio === 'object' ? JSON.stringify(data.comportamento_envio) : data.comportamento_envio;
   if (data.followup_config !== undefined) payload.followup_config = typeof data.followup_config === 'object' ? JSON.stringify(data.followup_config) : data.followup_config;
   if (data.llm_provider !== undefined) payload.llm_provider = data.llm_provider;

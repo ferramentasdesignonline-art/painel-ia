@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronDown, RefreshCw, AlertCircle, Bot, UserCheck, Sparkles, MessageCircle, Info, Car, Landmark, Clock, MapPin, Phone, Users, Trash2, Plus, ShieldCheck, X, Eye, EyeOff, KeyRound, Calendar, Moon, Sun, Zap } from "lucide-react"
+import { ChevronDown, RefreshCw, AlertCircle, Bot, UserCheck, Sparkles, MessageCircle, Info, Car, Landmark, Clock, MapPin, Phone, Users, Trash2, Plus, ShieldCheck, X, Eye, EyeOff, KeyRound, Calendar, Moon, Sun, Zap, Send } from "lucide-react"
 import { SimulacaoConfigCard } from "@/components/admin/SimulacaoConfigCard"
 
 function formatWhatsApp(val: string): string {
@@ -176,9 +176,11 @@ export default function NovoClientePage() {
     domingo: "Fechado",
   })
   const [iaDiasResposta, setIaDiasResposta] = useState<Record<DiaChave, DiaConfig>>(DEFAULT_DIAS_RESPOSTA)
-  const [notificacaoModo, setNotificacaoModo] = useState<"loja_fixo" | "roleta">("loja_fixo")
+  const [notificacaoModo, setNotificacaoModo] = useState<"loja_fixo" | "roleta" | "instancia_fixa">("loja_fixo")
   const [notificacaoWhatsapp, setNotificacaoWhatsapp] = useState("")
   const [notificacaoVendedores, setNotificacaoVendedores] = useState<Array<{ nome: string; telefone: string }>>([])
+  const [notificacaoInstanciaNome, setNotificacaoInstanciaNome] = useState("")
+  const [notificacaoInstanciaToken, setNotificacaoInstanciaToken] = useState("")
   const [buscandoCep, setBuscandoCep] = useState(false)
   const [cepErro, setCepErro] = useState("")
 
@@ -421,8 +423,10 @@ export default function NovoClientePage() {
         ia_horarios: tipoAtendimento === 'com_ia' ? iaHorarios : null,
         ia_dias_resposta: tipoAtendimento === 'com_ia' ? iaDiasResposta : null,
         notificacao_modo: tipoAtendimento === 'com_ia' ? notificacaoModo : null,
-        notificacao_whatsapp: tipoAtendimento === 'com_ia' ? notificacaoWhatsapp : null,
-        notificacao_vendedores: tipoAtendimento === 'com_ia' ? notificacaoVendedores : null,
+        notificacao_whatsapp: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'roleta' ? null : notificacaoWhatsapp) : null,
+        notificacao_vendedores: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'roleta' ? notificacaoVendedores : null) : null,
+        notificacao_instancia_nome: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'instancia_fixa' ? notificacaoInstanciaNome : null) : null,
+        notificacao_instancia_token: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'instancia_fixa' ? notificacaoInstanciaToken : null) : null,
         ia_ativa: tipoAtendimento === 'com_ia' ? iaAtiva : false,
         ia_numeros_teste: tipoAtendimento === 'com_ia' ? iaNumerosTeste : null,
         openai_token: tipoAtendimento === 'com_ia' ? (openaiToken || null) : null,
@@ -1190,9 +1194,14 @@ export default function NovoClientePage() {
                 </div>
 
                 {/* Modo de Envio */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
                   <div
-                    onClick={() => setNotificacaoModo('loja_fixo')}
+                    onClick={() => {
+                      setNotificacaoModo('loja_fixo')
+                      setNotificacaoVendedores([])
+                      setNotificacaoInstanciaNome('')
+                      setNotificacaoInstanciaToken('')
+                    }}
                     className={`cursor-pointer rounded-lg p-3 border-2 transition-all ${
                       notificacaoModo === 'loja_fixo'
                         ? 'border-indigo-600 bg-indigo-50/40 text-indigo-900 shadow-2xs'
@@ -1207,7 +1216,12 @@ export default function NovoClientePage() {
                   </div>
 
                   <div
-                    onClick={() => setNotificacaoModo('roleta')}
+                    onClick={() => {
+                      setNotificacaoModo('roleta')
+                      setNotificacaoWhatsapp('')
+                      setNotificacaoInstanciaNome('')
+                      setNotificacaoInstanciaToken('')
+                    }}
                     className={`cursor-pointer rounded-lg p-3 border-2 transition-all ${
                       notificacaoModo === 'roleta'
                         ? 'border-indigo-600 bg-indigo-50/40 text-indigo-900 shadow-2xs'
@@ -1219,6 +1233,37 @@ export default function NovoClientePage() {
                       <span className="text-xs font-semibold">Roleta de Vendedores</span>
                     </div>
                     <p className="text-[11px] text-gray-500 mt-1">Distribui os alertas em rodízio entre a equipe de vendedores cadastrada.</p>
+                  </div>
+
+                  <div
+                    onClick={() => {
+                      setNotificacaoModo('instancia_fixa')
+                      setNotificacaoVendedores([])
+                      if (!notificacaoWhatsapp && formData.nome_instancia) {
+                        const currentInst = instancias.find(i => i.nome_instancia === formData.nome_instancia)
+                        if (currentInst?.owner) {
+                          setNotificacaoWhatsapp(formatWhatsApp(currentInst.owner))
+                        }
+                      }
+                      if (!notificacaoInstanciaNome) {
+                        const davi = instancias.find(i => i.nome_instancia?.toLowerCase() === 'davi')
+                        if (davi) {
+                          setNotificacaoInstanciaNome(davi.nome_instancia)
+                          setNotificacaoInstanciaToken(davi.token || '')
+                        }
+                      }
+                    }}
+                    className={`cursor-pointer rounded-lg p-3 border-2 transition-all ${
+                      notificacaoModo === 'instancia_fixa'
+                        ? 'border-indigo-600 bg-indigo-50/40 text-indigo-900 shadow-2xs'
+                        : 'border-gray-200 hover:border-gray-300 text-gray-700 bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Send className="w-4 h-4 text-indigo-600" />
+                      <span className="text-xs font-semibold">Instância Fixa (Avisar a Loja)</span>
+                    </div>
+                    <p className="text-[11px] text-gray-500 mt-1">Usa outra instância (ex: Davi) para avisar diretamente no WhatsApp conectado da loja.</p>
                   </div>
                 </div>
 
@@ -1237,6 +1282,84 @@ export default function NovoClientePage() {
                       className="block w-full max-w-sm rounded-md border-gray-300 sm:text-xs p-2.5 border font-medium font-mono"
                     />
                     <p className="text-[11px] text-gray-400 mt-1">Formato automático com máscara: (DDD) 9XXXX-XXXX</p>
+                  </div>
+                )}
+
+                {/* Configuração para Modo Instância Fixa (Avisar a Loja via outra instância) */}
+                {notificacaoModo === 'instancia_fixa' && (
+                  <div className="space-y-3 bg-indigo-50/30 p-3.5 rounded-lg border border-indigo-100">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-800 mb-1">
+                          Instância Notificadora (Quem envia o alerta)
+                        </label>
+                        <select
+                          value={notificacaoInstanciaNome}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            setNotificacaoInstanciaNome(val)
+                            const found = instancias.find((i) => i.nome_instancia === val)
+                            if (found) {
+                              setNotificacaoInstanciaToken(found.token || '')
+                            }
+                          }}
+                          className="block w-full rounded-md border-gray-300 sm:text-xs p-2.5 border bg-white focus:ring-1 focus:ring-indigo-500"
+                        >
+                          <option value="">-- Selecione a instância externa (ex: Davi) --</option>
+                          {instancias.map((inst) => (
+                            <option key={inst.nome_instancia} value={inst.nome_instancia}>
+                              {inst.nome_instancia} {inst.is_connected ? "🟢 Conectada" : "⚪ Desconectada"} {inst.owner ? `(${inst.owner})` : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-800 mb-1">
+                          Token da Instância Notificadora
+                        </label>
+                        <input
+                          type="text"
+                          value={notificacaoInstanciaToken}
+                          onChange={(e) => setNotificacaoInstanciaToken(e.target.value.trim())}
+                          placeholder="Token da Uazapi da instância notificadora..."
+                          className="block w-full rounded-md border-gray-300 sm:text-xs p-2.5 border font-mono bg-white focus:ring-1 focus:ring-indigo-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-xs font-semibold text-gray-800">
+                          WhatsApp Conectado da Loja / IA (Quem recebe o alerta)
+                        </label>
+                        {formData.nome_instancia && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const currentInst = instancias.find(i => i.nome_instancia === formData.nome_instancia)
+                              if (currentInst?.owner) {
+                                setNotificacaoWhatsapp(formatWhatsApp(currentInst.owner))
+                              }
+                            }}
+                            className="text-[11px] text-indigo-600 hover:text-indigo-800 font-medium cursor-pointer"
+                          >
+                            Puxar WhatsApp da Instância ({formData.nome_instancia})
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        value={notificacaoWhatsapp}
+                        onChange={(e) => setNotificacaoWhatsapp(formatWhatsApp(e.target.value))}
+                        placeholder="(11) 99999-9999"
+                        maxLength={15}
+                        className="block w-full max-w-sm rounded-md border-gray-300 sm:text-xs p-2.5 border font-medium font-mono bg-white"
+                      />
+                      <p className="text-[11px] text-gray-400 mt-1">
+                        Número de WhatsApp oficial da loja que receberá o aviso do lead como se a instância externa (ex: Davi) tivesse enviado.
+                      </p>
+                    </div>
                   </div>
                 )}
 

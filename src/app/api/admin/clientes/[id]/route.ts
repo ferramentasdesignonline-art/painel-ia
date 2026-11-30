@@ -89,9 +89,32 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     if (ia_dias_resposta !== undefined) updatePayload.ia_dias_resposta = typeof ia_dias_resposta === 'object' ? JSON.stringify(ia_dias_resposta) : ia_dias_resposta
     if (ia_instagram !== undefined) updatePayload.ia_instagram = ia_instagram
     if (ia_endereco !== undefined) updatePayload.ia_endereco = typeof ia_endereco === 'object' ? JSON.stringify(ia_endereco) : ia_endereco
-    if (notificacao_modo !== undefined) updatePayload.notificacao_modo = notificacao_modo
-    if (notificacao_whatsapp !== undefined) updatePayload.notificacao_whatsapp = notificacao_whatsapp
-    if (notificacao_vendedores !== undefined) updatePayload.notificacao_vendedores = typeof notificacao_vendedores === 'object' ? JSON.stringify(notificacao_vendedores) : notificacao_vendedores
+    if (notificacao_modo !== undefined) {
+      updatePayload.notificacao_modo = notificacao_modo
+      if (notificacao_modo === 'roleta') {
+        updatePayload.notificacao_whatsapp = null
+        updatePayload.notificacao_instancia_nome = null
+        updatePayload.notificacao_instancia_token = null
+        if (notificacao_vendedores !== undefined) {
+          updatePayload.notificacao_vendedores = typeof notificacao_vendedores === 'object' ? JSON.stringify(notificacao_vendedores) : notificacao_vendedores
+        }
+      } else if (notificacao_modo === 'loja_fixo') {
+        updatePayload.notificacao_whatsapp = notificacao_whatsapp || null
+        updatePayload.notificacao_vendedores = null
+        updatePayload.notificacao_instancia_nome = null
+        updatePayload.notificacao_instancia_token = null
+      } else if (notificacao_modo === 'instancia_fixa') {
+        updatePayload.notificacao_whatsapp = notificacao_whatsapp || null
+        updatePayload.notificacao_vendedores = null
+        updatePayload.notificacao_instancia_nome = body.notificacao_instancia_nome || null
+        updatePayload.notificacao_instancia_token = body.notificacao_instancia_token || null
+      }
+    } else {
+      if (notificacao_whatsapp !== undefined) updatePayload.notificacao_whatsapp = notificacao_whatsapp
+      if (notificacao_vendedores !== undefined) updatePayload.notificacao_vendedores = typeof notificacao_vendedores === 'object' ? JSON.stringify(notificacao_vendedores) : notificacao_vendedores
+      if (body.notificacao_instancia_nome !== undefined) updatePayload.notificacao_instancia_nome = body.notificacao_instancia_nome
+      if (body.notificacao_instancia_token !== undefined) updatePayload.notificacao_instancia_token = body.notificacao_instancia_token
+    }
     if (ia_ativa !== undefined) updatePayload.ia_ativa = Boolean(ia_ativa)
     if (ia_numeros_teste !== undefined || numeros_teste !== undefined) {
       const rawNum = ia_numeros_teste !== undefined ? ia_numeros_teste : numeros_teste
