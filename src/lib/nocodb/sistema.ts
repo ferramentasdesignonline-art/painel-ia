@@ -239,28 +239,48 @@ export async function createNocoDBCliente(data: any): Promise<any> {
   if (data.credere_token !== undefined) payload.credere_token = data.credere_token;
   if (data.credere_bancos !== undefined) payload.credere_bancos = typeof data.credere_bancos === 'object' ? JSON.stringify(data.credere_bancos) : data.credere_bancos;
   if (data.notificacao_modo !== undefined) {
-    payload.notificacao_modo = data.notificacao_modo;
     if (data.notificacao_modo === 'roleta') {
+      payload.notificacao_modo = 'roleta';
       payload.notificacao_whatsapp = null;
       payload.notificacao_instancia_nome = null;
       payload.notificacao_instancia_token = null;
-      if (data.notificacao_vendedores !== undefined) {
-        payload.notificacao_vendedores = typeof data.notificacao_vendedores === 'object' ? JSON.stringify(data.notificacao_vendedores) : data.notificacao_vendedores;
+      if (Array.isArray(data.notificacao_vendedores) && data.notificacao_vendedores.length > 0) {
+        payload.notificacao_vendedores = JSON.stringify(data.notificacao_vendedores);
+      } else if (typeof data.notificacao_vendedores === 'string' && data.notificacao_vendedores.trim() !== '' && data.notificacao_vendedores !== '[]' && data.notificacao_vendedores !== 'null') {
+        payload.notificacao_vendedores = data.notificacao_vendedores;
+      } else {
+        payload.notificacao_vendedores = null;
       }
     } else if (data.notificacao_modo === 'loja_fixo') {
-      payload.notificacao_whatsapp = data.notificacao_whatsapp || null;
+      payload.notificacao_modo = 'loja_fixo';
+      payload.notificacao_whatsapp = data.notificacao_whatsapp ? String(data.notificacao_whatsapp).trim() : null;
       payload.notificacao_vendedores = null;
       payload.notificacao_instancia_nome = null;
       payload.notificacao_instancia_token = null;
     } else if (data.notificacao_modo === 'instancia_fixa') {
-      payload.notificacao_whatsapp = data.notificacao_whatsapp || null;
+      payload.notificacao_modo = 'instancia_fixa';
+      payload.notificacao_whatsapp = data.notificacao_whatsapp ? String(data.notificacao_whatsapp).trim() : null;
       payload.notificacao_vendedores = null;
-      payload.notificacao_instancia_nome = data.notificacao_instancia_nome || null;
-      payload.notificacao_instancia_token = data.notificacao_instancia_token || null;
+      payload.notificacao_instancia_nome = data.notificacao_instancia_nome ? String(data.notificacao_instancia_nome).trim() : null;
+      payload.notificacao_instancia_token = data.notificacao_instancia_token ? String(data.notificacao_instancia_token).trim() : null;
+    } else {
+      payload.notificacao_modo = null;
+      payload.notificacao_whatsapp = null;
+      payload.notificacao_vendedores = null;
+      payload.notificacao_instancia_nome = null;
+      payload.notificacao_instancia_token = null;
     }
   } else {
     if (data.notificacao_whatsapp !== undefined) payload.notificacao_whatsapp = data.notificacao_whatsapp;
-    if (data.notificacao_vendedores !== undefined) payload.notificacao_vendedores = typeof data.notificacao_vendedores === 'object' ? JSON.stringify(data.notificacao_vendedores) : data.notificacao_vendedores;
+    if (data.notificacao_vendedores !== undefined) {
+      if (Array.isArray(data.notificacao_vendedores) && data.notificacao_vendedores.length > 0) {
+        payload.notificacao_vendedores = JSON.stringify(data.notificacao_vendedores);
+      } else if (typeof data.notificacao_vendedores === 'string' && data.notificacao_vendedores.trim() !== '' && data.notificacao_vendedores !== '[]' && data.notificacao_vendedores !== 'null') {
+        payload.notificacao_vendedores = data.notificacao_vendedores;
+      } else {
+        payload.notificacao_vendedores = null;
+      }
+    }
     if (data.notificacao_instancia_nome !== undefined) payload.notificacao_instancia_nome = data.notificacao_instancia_nome;
     if (data.notificacao_instancia_token !== undefined) payload.notificacao_instancia_token = data.notificacao_instancia_token;
   }
@@ -349,28 +369,48 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
   if (data.credere_token !== undefined) payload.credere_token = data.credere_token;
   if (data.credere_bancos !== undefined) payload.credere_bancos = typeof data.credere_bancos === 'object' ? JSON.stringify(data.credere_bancos) : data.credere_bancos;
   if (data.notificacao_modo !== undefined) {
-    payload.notificacao_modo = data.notificacao_modo;
     if (data.notificacao_modo === 'roleta') {
+      payload.notificacao_modo = 'roleta';
       payload.notificacao_whatsapp = null;
       payload.notificacao_instancia_nome = null;
       payload.notificacao_instancia_token = null;
-      if (data.notificacao_vendedores !== undefined) {
-        payload.notificacao_vendedores = typeof data.notificacao_vendedores === 'object' ? JSON.stringify(data.notificacao_vendedores) : data.notificacao_vendedores;
+      if (Array.isArray(data.notificacao_vendedores) && data.notificacao_vendedores.length > 0) {
+        payload.notificacao_vendedores = JSON.stringify(data.notificacao_vendedores);
+      } else if (typeof data.notificacao_vendedores === 'string' && data.notificacao_vendedores.trim() !== '' && data.notificacao_vendedores !== '[]' && data.notificacao_vendedores !== 'null') {
+        payload.notificacao_vendedores = data.notificacao_vendedores;
+      } else {
+        payload.notificacao_vendedores = null;
       }
     } else if (data.notificacao_modo === 'loja_fixo') {
-      payload.notificacao_whatsapp = data.notificacao_whatsapp || null;
+      payload.notificacao_modo = 'loja_fixo';
+      payload.notificacao_whatsapp = data.notificacao_whatsapp ? String(data.notificacao_whatsapp).trim() : null;
       payload.notificacao_vendedores = null;
       payload.notificacao_instancia_nome = null;
       payload.notificacao_instancia_token = null;
     } else if (data.notificacao_modo === 'instancia_fixa') {
-      payload.notificacao_whatsapp = data.notificacao_whatsapp || null;
+      payload.notificacao_modo = 'instancia_fixa';
+      payload.notificacao_whatsapp = data.notificacao_whatsapp ? String(data.notificacao_whatsapp).trim() : null;
       payload.notificacao_vendedores = null;
-      payload.notificacao_instancia_nome = data.notificacao_instancia_nome || null;
-      payload.notificacao_instancia_token = data.notificacao_instancia_token || null;
+      payload.notificacao_instancia_nome = data.notificacao_instancia_nome ? String(data.notificacao_instancia_nome).trim() : null;
+      payload.notificacao_instancia_token = data.notificacao_instancia_token ? String(data.notificacao_instancia_token).trim() : null;
+    } else {
+      payload.notificacao_modo = null;
+      payload.notificacao_whatsapp = null;
+      payload.notificacao_vendedores = null;
+      payload.notificacao_instancia_nome = null;
+      payload.notificacao_instancia_token = null;
     }
   } else {
     if (data.notificacao_whatsapp !== undefined) payload.notificacao_whatsapp = data.notificacao_whatsapp;
-    if (data.notificacao_vendedores !== undefined) payload.notificacao_vendedores = typeof data.notificacao_vendedores === 'object' ? JSON.stringify(data.notificacao_vendedores) : data.notificacao_vendedores;
+    if (data.notificacao_vendedores !== undefined) {
+      if (Array.isArray(data.notificacao_vendedores) && data.notificacao_vendedores.length > 0) {
+        payload.notificacao_vendedores = JSON.stringify(data.notificacao_vendedores);
+      } else if (typeof data.notificacao_vendedores === 'string' && data.notificacao_vendedores.trim() !== '' && data.notificacao_vendedores !== '[]' && data.notificacao_vendedores !== 'null') {
+        payload.notificacao_vendedores = data.notificacao_vendedores;
+      } else {
+        payload.notificacao_vendedores = null;
+      }
+    }
     if (data.notificacao_instancia_nome !== undefined) payload.notificacao_instancia_nome = data.notificacao_instancia_nome;
     if (data.notificacao_instancia_token !== undefined) payload.notificacao_instancia_token = data.notificacao_instancia_token;
   }

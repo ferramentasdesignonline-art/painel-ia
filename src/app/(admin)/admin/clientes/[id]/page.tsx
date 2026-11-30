@@ -444,30 +444,43 @@ export default function EditarClientePage() {
               if (parsed && typeof parsed === "object") setIaEndereco(prev => ({ ...prev, ...parsed }))
             } catch {}
           }
-          if (data.notificacao_modo) {
-            setNotificacaoModo(data.notificacao_modo as any)
-          }
-          if (data.notificacao_instancia_nome) {
-            setNotificacaoInstanciaNome(data.notificacao_instancia_nome)
-          }
-          if (data.notificacao_instancia_token) {
-            setNotificacaoInstanciaToken(data.notificacao_instancia_token)
-          }
-          if (data.notificacao_whatsapp) {
-            setNotificacaoWhatsapp(formatWhatsApp(data.notificacao_whatsapp))
-          }
-          if (data.notificacao_vendedores) {
-            try {
-              const parsed = typeof data.notificacao_vendedores === "string" ? JSON.parse(data.notificacao_vendedores) : data.notificacao_vendedores
-              if (Array.isArray(parsed)) {
-                setNotificacaoVendedores(
-                  parsed.map((v: any) => ({
-                    nome: v.nome || "",
-                    telefone: formatWhatsApp(v.telefone || v.whatsapp || ""),
-                  }))
-                )
+          const modoNotif = data.notificacao_modo || "loja_fixo"
+          setNotificacaoModo(modoNotif as any)
+
+          if (modoNotif === 'roleta') {
+            setNotificacaoWhatsapp("")
+            setNotificacaoInstanciaNome("")
+            setNotificacaoInstanciaToken("")
+            if (data.notificacao_vendedores) {
+              try {
+                const parsed = typeof data.notificacao_vendedores === "string" ? JSON.parse(data.notificacao_vendedores) : data.notificacao_vendedores
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                  setNotificacaoVendedores(
+                    parsed.map((v: any) => ({
+                      nome: v.nome || "",
+                      telefone: formatWhatsApp(v.telefone || v.whatsapp || ""),
+                    }))
+                  )
+                } else {
+                  setNotificacaoVendedores([])
+                }
+              } catch {
+                setNotificacaoVendedores([])
               }
-            } catch {}
+            } else {
+              setNotificacaoVendedores([])
+            }
+          } else if (modoNotif === 'instancia_fixa') {
+            setNotificacaoVendedores([])
+            setNotificacaoWhatsapp(data.notificacao_whatsapp ? formatWhatsApp(data.notificacao_whatsapp) : "")
+            setNotificacaoInstanciaNome(data.notificacao_instancia_nome || "")
+            setNotificacaoInstanciaToken(data.notificacao_instancia_token || "")
+          } else {
+            // loja_fixo
+            setNotificacaoVendedores([])
+            setNotificacaoInstanciaNome("")
+            setNotificacaoInstanciaToken("")
+            setNotificacaoWhatsapp(data.notificacao_whatsapp ? formatWhatsApp(data.notificacao_whatsapp) : "")
           }
 
           const detectedTipo: 'com_ia' | 'sem_ia' = data.tipo_atendimento || (data.tabela_leads ? 'com_ia' : 'sem_ia')
@@ -532,10 +545,10 @@ export default function EditarClientePage() {
         ia_horarios: tipoAtendimento === 'com_ia' ? iaHorarios : null,
         ia_dias_resposta: tipoAtendimento === 'com_ia' ? iaDiasResposta : null,
         notificacao_modo: tipoAtendimento === 'com_ia' ? notificacaoModo : null,
-        notificacao_whatsapp: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'roleta' ? null : notificacaoWhatsapp) : null,
-        notificacao_vendedores: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'roleta' ? notificacaoVendedores : null) : null,
-        notificacao_instancia_nome: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'instancia_fixa' ? notificacaoInstanciaNome : null) : null,
-        notificacao_instancia_token: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'instancia_fixa' ? notificacaoInstanciaToken : null) : null,
+        notificacao_whatsapp: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'roleta' ? null : (notificacaoWhatsapp.trim() || null)) : null,
+        notificacao_vendedores: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'roleta' ? (notificacaoVendedores.filter(v => v.nome.trim() || v.telefone.trim()).length > 0 ? notificacaoVendedores.filter(v => v.nome.trim() || v.telefone.trim()) : null) : null) : null,
+        notificacao_instancia_nome: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'instancia_fixa' ? (notificacaoInstanciaNome.trim() || null) : null) : null,
+        notificacao_instancia_token: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'instancia_fixa' ? (notificacaoInstanciaToken.trim() || null) : null) : null,
         ia_ativa: tipoAtendimento === 'com_ia' ? iaAtiva : false,
         ia_numeros_teste: tipoAtendimento === 'com_ia' ? iaNumerosTeste : null,
         openai_token: tipoAtendimento === 'com_ia' ? (openaiToken || null) : null,

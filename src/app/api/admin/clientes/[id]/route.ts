@@ -58,6 +58,8 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       notificacao_modo,
       notificacao_whatsapp,
       notificacao_vendedores,
+      notificacao_instancia_nome,
+      notificacao_instancia_token,
       ia_ativa,
       ia_numeros_teste,
       numeros_teste,
@@ -90,30 +92,58 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     if (ia_instagram !== undefined) updatePayload.ia_instagram = ia_instagram
     if (ia_endereco !== undefined) updatePayload.ia_endereco = typeof ia_endereco === 'object' ? JSON.stringify(ia_endereco) : ia_endereco
     if (notificacao_modo !== undefined) {
-      updatePayload.notificacao_modo = notificacao_modo
       if (notificacao_modo === 'roleta') {
+        updatePayload.notificacao_modo = 'roleta'
         updatePayload.notificacao_whatsapp = null
         updatePayload.notificacao_instancia_nome = null
         updatePayload.notificacao_instancia_token = null
-        if (notificacao_vendedores !== undefined) {
-          updatePayload.notificacao_vendedores = typeof notificacao_vendedores === 'object' ? JSON.stringify(notificacao_vendedores) : notificacao_vendedores
+        if (Array.isArray(notificacao_vendedores) && notificacao_vendedores.length > 0) {
+          updatePayload.notificacao_vendedores = JSON.stringify(notificacao_vendedores)
+        } else if (typeof notificacao_vendedores === 'string' && notificacao_vendedores.trim() !== '' && notificacao_vendedores !== '[]' && notificacao_vendedores !== 'null') {
+          updatePayload.notificacao_vendedores = notificacao_vendedores
+        } else {
+          updatePayload.notificacao_vendedores = null
         }
       } else if (notificacao_modo === 'loja_fixo') {
-        updatePayload.notificacao_whatsapp = notificacao_whatsapp || null
+        updatePayload.notificacao_modo = 'loja_fixo'
+        updatePayload.notificacao_whatsapp = notificacao_whatsapp ? String(notificacao_whatsapp).trim() : null
         updatePayload.notificacao_vendedores = null
         updatePayload.notificacao_instancia_nome = null
         updatePayload.notificacao_instancia_token = null
       } else if (notificacao_modo === 'instancia_fixa') {
-        updatePayload.notificacao_whatsapp = notificacao_whatsapp || null
+        updatePayload.notificacao_modo = 'instancia_fixa'
+        updatePayload.notificacao_whatsapp = notificacao_whatsapp ? String(notificacao_whatsapp).trim() : null
         updatePayload.notificacao_vendedores = null
-        updatePayload.notificacao_instancia_nome = body.notificacao_instancia_nome || null
-        updatePayload.notificacao_instancia_token = body.notificacao_instancia_token || null
+        const instNome = (body.notificacao_instancia_nome !== undefined ? body.notificacao_instancia_nome : notificacao_instancia_nome)
+        const instToken = (body.notificacao_instancia_token !== undefined ? body.notificacao_instancia_token : notificacao_instancia_token)
+        updatePayload.notificacao_instancia_nome = instNome ? String(instNome).trim() : null
+        updatePayload.notificacao_instancia_token = instToken ? String(instToken).trim() : null
+      } else {
+        updatePayload.notificacao_modo = null
+        updatePayload.notificacao_whatsapp = null
+        updatePayload.notificacao_vendedores = null
+        updatePayload.notificacao_instancia_nome = null
+        updatePayload.notificacao_instancia_token = null
       }
     } else {
-      if (notificacao_whatsapp !== undefined) updatePayload.notificacao_whatsapp = notificacao_whatsapp
-      if (notificacao_vendedores !== undefined) updatePayload.notificacao_vendedores = typeof notificacao_vendedores === 'object' ? JSON.stringify(notificacao_vendedores) : notificacao_vendedores
-      if (body.notificacao_instancia_nome !== undefined) updatePayload.notificacao_instancia_nome = body.notificacao_instancia_nome
-      if (body.notificacao_instancia_token !== undefined) updatePayload.notificacao_instancia_token = body.notificacao_instancia_token
+      if (notificacao_whatsapp !== undefined) updatePayload.notificacao_whatsapp = notificacao_whatsapp ? String(notificacao_whatsapp).trim() : null
+      if (notificacao_vendedores !== undefined) {
+        if (Array.isArray(notificacao_vendedores) && notificacao_vendedores.length > 0) {
+          updatePayload.notificacao_vendedores = JSON.stringify(notificacao_vendedores)
+        } else if (typeof notificacao_vendedores === 'string' && notificacao_vendedores.trim() !== '' && notificacao_vendedores !== '[]' && notificacao_vendedores !== 'null') {
+          updatePayload.notificacao_vendedores = notificacao_vendedores
+        } else {
+          updatePayload.notificacao_vendedores = null
+        }
+      }
+      if (body.notificacao_instancia_nome !== undefined || notificacao_instancia_nome !== undefined) {
+        const instNome = body.notificacao_instancia_nome !== undefined ? body.notificacao_instancia_nome : notificacao_instancia_nome
+        updatePayload.notificacao_instancia_nome = instNome ? String(instNome).trim() : null
+      }
+      if (body.notificacao_instancia_token !== undefined || notificacao_instancia_token !== undefined) {
+        const instToken = body.notificacao_instancia_token !== undefined ? body.notificacao_instancia_token : notificacao_instancia_token
+        updatePayload.notificacao_instancia_token = instToken ? String(instToken).trim() : null
+      }
     }
     if (ia_ativa !== undefined) updatePayload.ia_ativa = Boolean(ia_ativa)
     if (ia_numeros_teste !== undefined || numeros_teste !== undefined) {
