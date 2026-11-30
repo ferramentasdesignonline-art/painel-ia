@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronDown, RefreshCw, AlertCircle, Bot, UserCheck, Sparkles, MessageCircle, Info, Car, Landmark, Clock, MapPin, Phone, Users, Trash2, Plus, ShieldCheck, X, Eye, EyeOff, KeyRound } from "lucide-react"
+import { ChevronDown, RefreshCw, AlertCircle, Bot, UserCheck, Sparkles, MessageCircle, Info, Car, Landmark, Clock, MapPin, Phone, Users, Trash2, Plus, ShieldCheck, X, Eye, EyeOff, KeyRound, Calendar, Moon, Sun, Zap } from "lucide-react"
 import { SimulacaoConfigCard } from "@/components/admin/SimulacaoConfigCard"
 
 function formatWhatsApp(val: string): string {
@@ -13,6 +13,34 @@ function formatWhatsApp(val: string): string {
   if (clean.length <= 6) return `(${clean.slice(0, 2)}) ${clean.slice(2)}`
   if (clean.length <= 10) return `(${clean.slice(0, 2)}) ${clean.slice(2, 6)}-${clean.slice(6)}`
   return `(${clean.slice(0, 2)}) ${clean.slice(2, 7)}-${clean.slice(7, 11)}`
+}
+
+type DiaChave = 'segunda' | 'terca' | 'quarta' | 'quinta' | 'sexta' | 'sabado' | 'domingo'
+
+interface DiaConfig {
+  modo: '24h' | 'horario' | 'desativado'
+  inicio: string
+  fim: string
+}
+
+const DIAS_SEMANA: { chave: DiaChave; label: string; abreviacao: string }[] = [
+  { chave: 'segunda', label: 'Segunda-feira', abreviacao: 'Seg' },
+  { chave: 'terca', label: 'Terça-feira', abreviacao: 'Ter' },
+  { chave: 'quarta', label: 'Quarta-feira', abreviacao: 'Qua' },
+  { chave: 'quinta', label: 'Quinta-feira', abreviacao: 'Qui' },
+  { chave: 'sexta', label: 'Sexta-feira', abreviacao: 'Sex' },
+  { chave: 'sabado', label: 'Sábado', abreviacao: 'Sáb' },
+  { chave: 'domingo', label: 'Domingo', abreviacao: 'Dom' },
+]
+
+const DEFAULT_DIAS_RESPOSTA: Record<DiaChave, DiaConfig> = {
+  segunda: { modo: 'horario', inicio: '18:00', fim: '08:00' },
+  terca: { modo: 'horario', inicio: '18:00', fim: '08:00' },
+  quarta: { modo: 'horario', inicio: '18:00', fim: '08:00' },
+  quinta: { modo: 'horario', inicio: '18:00', fim: '08:00' },
+  sexta: { modo: 'horario', inicio: '18:00', fim: '08:00' },
+  sabado: { modo: 'horario', inicio: '14:00', fim: '23:59' },
+  domingo: { modo: '24h', inicio: '00:00', fim: '08:00' },
 }
 
 function TableSelect({
@@ -134,6 +162,7 @@ export default function NovoClientePage() {
     sabado: "08:00 às 13:00",
     domingo: "Fechado",
   })
+  const [iaDiasResposta, setIaDiasResposta] = useState<Record<DiaChave, DiaConfig>>(DEFAULT_DIAS_RESPOSTA)
   const [notificacaoModo, setNotificacaoModo] = useState<"loja_fixo" | "roleta">("loja_fixo")
   const [notificacaoWhatsapp, setNotificacaoWhatsapp] = useState("")
   const [notificacaoVendedores, setNotificacaoVendedores] = useState<Array<{ nome: string; telefone: string }>>([])
@@ -377,6 +406,7 @@ export default function NovoClientePage() {
         ia_instagram: tipoAtendimento === 'com_ia' ? iaInstagram : null,
         ia_endereco: tipoAtendimento === 'com_ia' ? iaEndereco : null,
         ia_horarios: tipoAtendimento === 'com_ia' ? iaHorarios : null,
+        ia_dias_resposta: tipoAtendimento === 'com_ia' ? iaDiasResposta : null,
         notificacao_modo: tipoAtendimento === 'com_ia' ? notificacaoModo : null,
         notificacao_whatsapp: tipoAtendimento === 'com_ia' ? notificacaoWhatsapp : null,
         notificacao_vendedores: tipoAtendimento === 'com_ia' ? notificacaoVendedores : null,
@@ -762,6 +792,189 @@ export default function NovoClientePage() {
                       className="block w-full rounded-md border-gray-300 sm:text-xs p-2 border bg-gray-50/50"
                     />
                   </div>
+                </div>
+              </div>
+
+              {/* Dias e Horários que a IA pode Responder no WhatsApp */}
+              <div className="bg-white rounded-xl p-5 border border-gray-200/90 shadow-2xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg">
+                      <Calendar className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-gray-900 block">
+                        Dias e Horários que a IA pode Responder no WhatsApp
+                      </label>
+                      <p className="text-[11px] text-gray-500">
+                        Defina para cada dia se a IA responde 24h, apenas em horários específicos (ex: das 18h às 08h do dia seguinte) ou fica pausada.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Atalhos Rápidos */}
+                  <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
+                    <span className="text-[10px] text-gray-400 font-medium mr-1">Atalhos:</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIaDiasResposta({
+                          segunda: { modo: 'horario', inicio: '18:00', fim: '08:00' },
+                          terca: { modo: 'horario', inicio: '18:00', fim: '08:00' },
+                          quarta: { modo: 'horario', inicio: '18:00', fim: '08:00' },
+                          quinta: { modo: 'horario', inicio: '18:00', fim: '08:00' },
+                          sexta: { modo: 'horario', inicio: '18:00', fim: '08:00' },
+                          sabado: { modo: 'horario', inicio: '14:00', fim: '23:59' },
+                          domingo: { modo: '24h', inicio: '00:00', fim: '08:00' },
+                        })
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+                    >
+                      <Moon className="w-3 h-3" /> Fora do Expediente
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIaDiasResposta({
+                          segunda: { modo: '24h', inicio: '00:00', fim: '23:59' },
+                          terca: { modo: '24h', inicio: '00:00', fim: '23:59' },
+                          quarta: { modo: '24h', inicio: '00:00', fim: '23:59' },
+                          quinta: { modo: '24h', inicio: '00:00', fim: '23:59' },
+                          sexta: { modo: '24h', inicio: '00:00', fim: '23:59' },
+                          sabado: { modo: '24h', inicio: '00:00', fim: '23:59' },
+                          domingo: { modo: '24h', inicio: '00:00', fim: '23:59' },
+                        })
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+                    >
+                      <Zap className="w-3 h-3" /> Sempre 24 Horas
+                    </button>
+                  </div>
+                </div>
+
+                {/* Lista dos 7 dias da semana */}
+                <div className="divide-y divide-gray-100">
+                  {DIAS_SEMANA.map((dia) => {
+                    const cfg = iaDiasResposta[dia.chave] || { modo: 'horario', inicio: '18:00', fim: '08:00' }
+                    const isViraNoite = cfg.modo === 'horario' && cfg.inicio && cfg.fim && cfg.inicio > cfg.fim
+
+                    return (
+                      <div key={dia.chave} className="py-2.5 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        {/* Nome do dia */}
+                        <div className="w-36 flex items-center gap-2">
+                          <span className="text-xs font-semibold text-gray-800">{dia.label}</span>
+                        </div>
+
+                        {/* Botões de Modo: 24h, Horário, Desativar */}
+                        <div className="flex items-center p-0.5 bg-gray-100 rounded-lg self-start">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIaDiasResposta((prev) => ({
+                                ...prev,
+                                [dia.chave]: { ...prev[dia.chave], modo: '24h' },
+                              }))
+                            }}
+                            className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                              cfg.modo === '24h'
+                                ? 'bg-emerald-600 text-white shadow-2xs'
+                                : 'text-gray-600 hover:text-gray-900'
+                            }`}
+                          >
+                            24 Horas
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIaDiasResposta((prev) => ({
+                                ...prev,
+                                [dia.chave]: {
+                                  ...prev[dia.chave],
+                                  modo: 'horario',
+                                  inicio: prev[dia.chave]?.inicio || (dia.chave === 'sabado' ? '14:00' : '18:00'),
+                                  fim: prev[dia.chave]?.fim || '08:00',
+                                },
+                              }))
+                            }}
+                            className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                              cfg.modo === 'horario'
+                                ? 'bg-indigo-600 text-white shadow-2xs'
+                                : 'text-gray-600 hover:text-gray-900'
+                            }`}
+                          >
+                            Horário
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIaDiasResposta((prev) => ({
+                                ...prev,
+                                [dia.chave]: { ...prev[dia.chave], modo: 'desativado' },
+                              }))
+                            }}
+                            className={`px-2 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                              cfg.modo === 'desativado'
+                                ? 'bg-gray-600 text-white shadow-2xs'
+                                : 'text-gray-400 hover:text-gray-700'
+                            }`}
+                          >
+                            Desativar
+                          </button>
+                        </div>
+
+                        {/* Detalhes do horário ou status */}
+                        <div className="flex-1 flex items-center justify-start md:justify-end gap-2">
+                          {cfg.modo === 'horario' ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-[11px] text-gray-400 font-medium">Das</span>
+                              <input
+                                type="time"
+                                value={cfg.inicio || '18:00'}
+                                onChange={(e) => {
+                                  const val = e.target.value
+                                  setIaDiasResposta((prev) => ({
+                                    ...prev,
+                                    [dia.chave]: { ...prev[dia.chave], inicio: val },
+                                  }))
+                                }}
+                                className="px-2 py-1 text-xs font-mono font-medium border border-gray-200 rounded-md bg-white focus:ring-1 focus:ring-indigo-500"
+                              />
+                              <span className="text-[11px] text-gray-400 font-medium">até</span>
+                              <input
+                                type="time"
+                                value={cfg.fim || '08:00'}
+                                onChange={(e) => {
+                                  const val = e.target.value
+                                  setIaDiasResposta((prev) => ({
+                                    ...prev,
+                                    [dia.chave]: { ...prev[dia.chave], fim: val },
+                                  }))
+                                }}
+                                className="px-2 py-1 text-xs font-mono font-medium border border-gray-200 rounded-md bg-white focus:ring-1 focus:ring-indigo-500"
+                              />
+                              {isViraNoite ? (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-purple-700 bg-purple-50 border border-purple-200/80 px-2 py-0.5 rounded-full">
+                                  <Moon className="w-3 h-3" /> Vira a noite (até o dia seguinte)
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-gray-600 bg-gray-50 border border-gray-200 px-2 py-0.5 rounded-full">
+                                  Mesmo dia
+                                </span>
+                              )}
+                            </div>
+                          ) : cfg.modo === '24h' ? (
+                            <span className="text-[11px] text-emerald-600 font-medium flex items-center gap-1 bg-emerald-50/60 px-2.5 py-1 rounded-md">
+                              ⚡ IA atende 24h sem interrupção
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-gray-400 font-medium flex items-center gap-1 bg-gray-50 px-2.5 py-1 rounded-md">
+                              🚫 IA pausada neste dia (apenas humano)
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
 

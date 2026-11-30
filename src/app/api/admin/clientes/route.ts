@@ -65,6 +65,7 @@ export async function POST(request: Request) {
         config_simulacao: finalConfigJson,
         ia_nome: isSemIA ? null : (body.ia_nome || "Sofia"),
         ia_horarios: isSemIA ? null : body.ia_horarios,
+        ia_dias_resposta: isSemIA ? null : body.ia_dias_resposta,
         ia_instagram: isSemIA ? null : body.ia_instagram,
         ia_endereco: isSemIA ? null : body.ia_endereco,
         notificacao_modo: isSemIA ? null : (body.notificacao_modo || "loja_fixo"),

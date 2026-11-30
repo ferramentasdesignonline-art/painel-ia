@@ -63,6 +63,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       numeros_teste,
       openai_token,
       llm_api_key,
+      ia_dias_resposta,
     } = body
 
     const updatePayload: any = {
@@ -85,6 +86,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     if (credere_store_id !== undefined) updatePayload.credere_store_id = credere_store_id ? String(credere_store_id) : null
     if (ia_nome !== undefined) updatePayload.ia_nome = ia_nome
     if (ia_horarios !== undefined) updatePayload.ia_horarios = typeof ia_horarios === 'object' ? JSON.stringify(ia_horarios) : ia_horarios
+    if (ia_dias_resposta !== undefined) updatePayload.ia_dias_resposta = typeof ia_dias_resposta === 'object' ? JSON.stringify(ia_dias_resposta) : ia_dias_resposta
     if (ia_instagram !== undefined) updatePayload.ia_instagram = ia_instagram
     if (ia_endereco !== undefined) updatePayload.ia_endereco = typeof ia_endereco === 'object' ? JSON.stringify(ia_endereco) : ia_endereco
     if (notificacao_modo !== undefined) updatePayload.notificacao_modo = notificacao_modo
