@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { ChevronDown, RefreshCw, AlertCircle, Bot, UserCheck, Sparkles, MessageCircle, Info, Car, Landmark, Clock, MapPin, Phone, Users, Trash2, Plus, ShieldCheck, X, Eye, EyeOff, KeyRound, Calendar, Moon, Sun, Zap, Send } from "lucide-react"
 import { SimulacaoConfigCard } from "@/components/admin/SimulacaoConfigCard"
 import { EstoqueSyncConfigCard } from "@/components/admin/EstoqueSyncConfigCard"
+import { DEFAULT_CREDERE_SIMULACAO_WEBHOOK_URL } from "@/lib/credere/simulation-template"
 import type { EstoqueSyncConfig } from "@/lib/estoque/connectors/types"
 
 function formatWhatsApp(val: string): string {
@@ -342,7 +343,7 @@ export default function NovoClientePage() {
   }
 
   // Configuração da Simulação n8n
-  const [simWebhookUrl, setSimWebhookUrl] = useState("")
+  const [simWebhookUrl, setSimWebhookUrl] = useState(DEFAULT_CREDERE_SIMULACAO_WEBHOOK_URL)
   const [simUf, setSimUf] = useState("MG")
   const [simCidade, setSimCidade] = useState("")
   const [simZeroKm, setSimZeroKm] = useState(false)
@@ -501,7 +502,7 @@ export default function NovoClientePage() {
         modulo_bancos_habilitado: moduloBancosAtivo,
         credere_store_id: moduloBancosAtivo ? credereStoreId : null,
         config_simulacao: moduloBancosAtivo ? {
-          webhook_url: simWebhookUrl,
+          webhook_url: DEFAULT_CREDERE_SIMULACAO_WEBHOOK_URL,
           licensing_uf: simUf,
           licensing_city: simCidade,
           zero_km: simZeroKm,

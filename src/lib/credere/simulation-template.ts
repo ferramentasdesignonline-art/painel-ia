@@ -4,6 +4,9 @@
  * Gerador do JSON de simulação formatado com tags dinâmicas do n8n.
  */
 
+export const DEFAULT_CREDERE_SIMULACAO_WEBHOOK_URL =
+  'https://n8n-webhook.vpsdesignonline.com.br/webhook/ia-simulacao';
+
 export interface SimulacaoConfig {
   webhook_url?: string;
   licensing_uf?: string;
@@ -61,7 +64,7 @@ export function parseSimulationConfigFromJson(raw: any): SimulacaoConfig {
   }
 
   return {
-    webhook_url: webhookMatch ? webhookMatch[1] : '',
+    webhook_url: webhookMatch && webhookMatch[1] ? webhookMatch[1] : DEFAULT_CREDERE_SIMULACAO_WEBHOOK_URL,
     licensing_uf: ufMatch ? ufMatch[1] : 'MG',
     licensing_city: cityMatch ? cityMatch[1] : '',
     zero_km: zeroKmMatch ? zeroKmMatch[1] === 'true' : false,
@@ -80,7 +83,7 @@ export function generateN8nSimulationJson(config: SimulacaoConfig): string {
   const zeroKm = Boolean(config.zero_km);
   const minReturn = Number(config.min_return !== undefined && config.min_return !== null ? config.min_return : 3);
   const maxReturn = Number(config.max_return !== undefined && config.max_return !== null ? config.max_return : 6);
-  const webhookUrl = (config.webhook_url || '').trim();
+  const webhookUrl = (config.webhook_url || '').trim() || DEFAULT_CREDERE_SIMULACAO_WEBHOOK_URL;
 
   // Códigos de bancos FEBRABAN
   const rawCodes = config.bank_febraban_codes && config.bank_febraban_codes.length > 0

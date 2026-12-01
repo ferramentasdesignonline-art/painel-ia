@@ -1,7 +1,8 @@
 "use client"
 
 import React from "react"
-import { Sparkles, Database, CheckCircle2 } from "lucide-react"
+import { Sparkles, Database, CheckCircle2, Lock } from "lucide-react"
+import { DEFAULT_CREDERE_SIMULACAO_WEBHOOK_URL } from "@/lib/credere/simulation-template"
 
 interface SimulacaoConfigCardProps {
   webhookUrl: string
@@ -59,20 +60,25 @@ export function SimulacaoConfigCard({
 
       {/* Grid de campos */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-gray-50/70 p-3.5 rounded-xl border border-gray-200/80">
-        {/* Webhook URL */}
+        {/* Webhook URL (Fixo) */}
         <div className="md:col-span-2">
-          <label className="block text-[11px] font-semibold text-gray-700 mb-1">
-            URL do Webhook da Simulação no n8n
-          </label>
+          <div className="flex items-center justify-between mb-1">
+            <label className="block text-[11px] font-semibold text-gray-700">
+              URL do Webhook da Simulação no n8n
+            </label>
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
+              <Lock className="w-2.5 h-2.5" />
+              Webhook Fixo Padrão
+            </span>
+          </div>
           <input
             type="url"
-            value={webhookUrl}
-            onChange={(e) => onChangeWebhookUrl(e.target.value)}
-            className="block w-full rounded-lg border-gray-300 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 text-xs p-2.5 bg-white border font-mono placeholder:text-gray-400"
-            placeholder="https://n8n-webhook.vpsdesignonline.com.br/webhook/simulacao-loja"
+            value={DEFAULT_CREDERE_SIMULACAO_WEBHOOK_URL}
+            readOnly
+            className="block w-full rounded-lg border-gray-200 text-xs p-2.5 bg-gray-100 text-gray-700 border font-mono cursor-not-allowed select-all"
           />
           <p className="text-[10px] text-gray-400 mt-1">
-            Endpoint no seu n8n onde a Credere enviará a notificação de retorno da simulação.
+            Endpoint fixo no n8n onde a Credere enviará a notificação de retorno da simulação.
           </p>
         </div>
 
