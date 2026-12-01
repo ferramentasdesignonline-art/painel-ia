@@ -733,7 +733,7 @@ export default function AdminOnboardingPage() {
 
       {/* Modal de Importação de Veículos para Tabela de Estoque NocoDB */}
       {showImportModal && selectedOnboarding && (
-        <div className="fixed inset-0 z-60 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-xl border border-gray-100 animate-scaleUp">
             <div className="flex items-start justify-between">
               <div>
