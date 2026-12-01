@@ -4,6 +4,8 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronDown, RefreshCw, AlertCircle, Bot, UserCheck, Sparkles, MessageCircle, Info, Car, Landmark, Clock, MapPin, Phone, Users, Trash2, Plus, ShieldCheck, X, Eye, EyeOff, KeyRound, Calendar, Moon, Sun, Zap, Send } from "lucide-react"
 import { SimulacaoConfigCard } from "@/components/admin/SimulacaoConfigCard"
+import { EstoqueSyncConfigCard } from "@/components/admin/EstoqueSyncConfigCard"
+import type { EstoqueSyncConfig } from "@/lib/estoque/connectors/types"
 
 function formatWhatsApp(val: string): string {
   if (!val) return ""
@@ -43,7 +45,7 @@ const DEFAULT_DIAS_RESPOSTA: Record<DiaChave, DiaConfig> = {
   domingo: { modo: '24h', inicio: '00:00', fim: '08:00' },
 }
 
-export interface FollowupEtapa {
+interface FollowupEtapa {
   id: string
   ordem: number
   tempo_valor: number
@@ -53,7 +55,7 @@ export interface FollowupEtapa {
   mensagem_fixa: string
 }
 
-export const DEFAULT_FOLLOWUP_ETAPAS: FollowupEtapa[] = [
+const DEFAULT_FOLLOWUP_ETAPAS: FollowupEtapa[] = [
   {
     id: "fu-1",
     ordem: 1,
@@ -233,6 +235,10 @@ export default function NovoClientePage() {
 
   // Follow-up Dinâmico
   const [followupAtivo, setFollowupAtivo] = useState(false)
+  const [estoqueSyncConfig, setEstoqueSyncConfig] = useState<EstoqueSyncConfig>({
+    ativo: false,
+    provider: "crm",
+  })
   const [followupRespeitarHorario, setFollowupRespeitarHorario] = useState(true)
   const [followupCancelarAoResponder, setFollowupCancelarAoResponder] = useState(true)
   const [followupAcaoAoEsgotar, setFollowupAcaoAoEsgotar] = useState<'nenhuma' | 'mover_perdido' | 'notificar_vendedor'>('nenhuma')
@@ -539,6 +545,7 @@ export default function NovoClientePage() {
           })),
         } : null,
         followup_modo: tipoAtendimento === 'com_ia' ? 'ia_contextual' : null,
+        estoque_sync_config: tipoAtendimento === 'com_ia' ? estoqueSyncConfig : null,
       }
 
       const res = await fetch("/api/admin/clientes", {
@@ -2139,6 +2146,15 @@ export default function NovoClientePage() {
                     </div>
                   )}
                 </div>
+
+                {/* 3. SINCRONIZAÇÃO AUTOMÁTICA DE ESTOQUE (TABELA UNIFICADA IA) */}
+                {tipoAtendimento === 'com_ia' && (
+                  <EstoqueSyncConfigCard
+                    value={estoqueSyncConfig}
+                    onChange={setEstoqueSyncConfig}
+                    instanciaNome={formData.nome_instancia}
+                  />
+                )}
               </div>
             </div>
 

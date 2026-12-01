@@ -1,23 +1,93 @@
 import { NextResponse } from "next/server"
 import { getNocoDBOnboardings } from "@/lib/nocodb/sistema"
 import { criarVeiculo } from "@/lib/estoque/service"
+import { UNIFIED_ESTOQUE_TABLES } from "@/lib/estoque/sync-engine"
+
+const NOCODB_URL = (
+  process.env.NOCODB_URL || "https://evolution-nocodb.4lap5g.easypanel.host"
+).replace(/\/+$/, "")
+const NOCODB_TOKEN =
+  process.env.NOCODB_API_TOKEN || "9Qz7ETxba8JnXq3B0e9ybHaSiDar6hLqYBIIkg7u"
+
+function normalizePrice(val: any): string {
+  if (val === null || val === undefined || val === "") return ""
+  if (typeof val === "number") return String(Math.round(val))
+  let cleaned = String(val).trim().replace(/[R$\s]/g, "")
+  if (cleaned.includes(",")) {
+    cleaned = cleaned.replace(/\./g, "").replace(",", ".")
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(cleaned)) {
+    cleaned = cleaned.replace(/\./g, "")
+  }
+  const num = parseFloat(cleaned)
+  return !Number.isNaN(num) && Number.isFinite(num) ? String(Math.round(num)) : String(val).trim()
+}
+
+function normalizeKm(val: any): string {
+  if (val === null || val === undefined || val === "") return ""
+  const digits = String(val).replace(/[^\d]/g, "")
+  return digits || String(val).trim()
+}
+
+function inferTipo(v: any): string {
+  const txt = `${v.tipo || ""} ${v.subcategoria || ""} ${v.marca || ""} ${v.modelo || ""}`.toLowerCase()
+  if (
+    txt.includes("moto") ||
+    txt.includes("scooter") ||
+    txt.includes("cg ") ||
+    txt.includes("biz") ||
+    txt.includes("bros") ||
+    txt.includes("fan") ||
+    txt.includes("titan") ||
+    txt.includes("fazer") ||
+    txt.includes("lander") ||
+    txt.includes("mt-0") ||
+    txt.includes("cb ") ||
+    txt.includes("xre") ||
+    txt.includes("pcx") ||
+    txt.includes("nmax") ||
+    txt.includes("yamaha") ||
+    txt.includes("kawasaki") ||
+    txt.includes("suzuki") ||
+    txt.includes("ducati") ||
+    txt.includes("harley") ||
+    txt.includes("triumph") ||
+    txt.includes("dafra") ||
+    txt.includes("shineray") ||
+    txt.includes("royal enfield")
+  ) {
+    return "Moto"
+  }
+  return v.tipo ? String(v.tipo).trim() : "Carro"
+}
 
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { onboarding_id, tabela_estoque } = body
+    const { onboarding_id, tabela_estoque, modo, instancia } = body
 
     if (!onboarding_id) {
       return NextResponse.json({ error: "ID do onboarding é obrigatório" }, { status: 400 })
     }
 
-    if (!tabela_estoque || !tabela_estoque.trim()) {
+    const isUnificada =
+      modo === "unificada" ||
+      tabela_estoque === "ia_concessionarias_estoque" ||
+      tabela_estoque === UNIFIED_ESTOQUE_TABLES.ATIVOS
+
+    if (isUnificada) {
+      if (!instancia || !String(instancia).trim()) {
+        return NextResponse.json(
+          { error: "Informe o nome da Instância WhatsApp do cliente para vincular o estoque." },
+          { status: 400 }
+        )
+      }
+    } else if (!tabela_estoque || !tabela_estoque.trim()) {
       return NextResponse.json({ error: "Nome da tabela de estoque é obrigatório" }, { status: 400 })
     }
 
     const allOnboardings = await getNocoDBOnboardings()
-    const onboarding = allOnboardings.find((o: any) => 
-      String(o.token) === String(onboarding_id) || 
+    const onboarding = allOnboardings.find((o: any) =>
+      String(o.token) === String(onboarding_id) ||
       String(o.Id || o.id) === String(onboarding_id)
     )
 
@@ -29,11 +99,69 @@ export async function POST(request: Request) {
     const veiculos = respostas.veiculos_iniciais || []
 
     if (!Array.isArray(veiculos) || veiculos.length === 0) {
-      return NextResponse.json({ 
-        error: "Este onboarding não possui veículos iniciais cadastrados pelo cliente." 
+      return NextResponse.json({
+        error: "Este onboarding não possui veículos iniciais cadastrados pelo cliente."
       }, { status: 400 })
     }
 
+    // MODO UNIFICADO: ia_concessionarias_estoque (m9udtapg7mx4jrh)
+    if (isUnificada) {
+      const cleanInstancia = String(instancia).trim()
+      const nowIso = new Date().toISOString()
+
+      const records = veiculos.map((v: any, idx: number) => ({
+        chave_externa: v.id
+          ? String(v.id)
+          : `onboarding-${onboarding.Id || onboarding.id || onboarding_id}-${idx + 1}`,
+        marca: String(v.marca || "Não informada").trim(),
+        modelo: String(v.modelo || "Não informado").trim(),
+        versao: String(v.versao || "").trim(),
+        ano: v.ano !== undefined && v.ano !== null ? String(v.ano).trim() : "",
+        cor: String(v.cor || "").trim(),
+        quilometragem: normalizeKm(v.quilometragem ?? v.km),
+        combustivel: String(v.combustivel || "Flex").trim(),
+        cambio: String(v.cambio || "Manual").trim(),
+        valor_venda: normalizePrice(v.valor_venda ?? v.valor),
+        fotos: Array.isArray(v.fotos) ? v.fotos.filter(Boolean) : [],
+        opcionais: Array.isArray(v.opcionais)
+          ? v.opcionais.filter(Boolean)
+          : (typeof v.opcionais === "string" && v.opcionais.trim()
+            ? v.opcionais.split(",").map((s: string) => s.trim()).filter(Boolean)
+            : []),
+        subcategoria: String(v.subcategoria || "").trim(),
+        tipo: inferTipo(v),
+        atualizado_em: nowIso,
+        instancia: cleanInstancia,
+      }))
+
+      const res = await fetch(
+        `${NOCODB_URL}/api/v2/tables/${UNIFIED_ESTOQUE_TABLES.ATIVOS}/records`,
+        {
+          method: "POST",
+          headers: {
+            "xc-token": NOCODB_TOKEN,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(records),
+          cache: "no-store",
+        }
+      )
+
+      if (!res.ok) {
+        const errTxt = await res.text()
+        throw new Error(`Erro ao gravar em ia_concessionarias_estoque (${res.status}): ${errTxt.slice(0, 250)}`)
+      }
+
+      return NextResponse.json({
+        success: true,
+        importados: records.length,
+        instancia: cleanInstancia,
+        tabela: "ia_concessionarias_estoque",
+        message: `${records.length} veículo(s) importado(s) com sucesso para a tabela unificada "ia_concessionarias_estoque" na instância "${cleanInstancia}"!`,
+      })
+    }
+
+    // MODO LEGADO: tabela dedicada antiga
     const cleanTabela = tabela_estoque.trim().toLowerCase()
     let sucessos = 0
     const erros: string[] = []
@@ -62,8 +190,8 @@ export async function POST(request: Request) {
     }
 
     if (sucessos === 0 && erros.length > 0) {
-      return NextResponse.json({ 
-        error: `Falha ao importar veículos: ${erros.join("; ")}` 
+      return NextResponse.json({
+        error: `Falha ao importar veículos: ${erros.join("; ")}`
       }, { status: 500 })
     }
 

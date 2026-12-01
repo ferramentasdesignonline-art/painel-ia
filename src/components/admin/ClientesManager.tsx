@@ -2,9 +2,10 @@
 
 import { useState, useMemo } from "react"
 import Link from "next/link"
-import { Plus, Search, ArrowUpDown, Building2, CheckCircle2, XCircle, Bot, UserCheck, X } from "lucide-react"
+import { Plus, Search, ArrowUpDown, Building2, CheckCircle2, XCircle, Bot, UserCheck, X, RefreshCw, AlertCircle, Layers } from "lucide-react"
 import { ClientActions } from "@/components/admin/ClientActions"
 import { cn } from "@/lib/utils"
+import { ESTOQUE_PROVIDERS, parseEstoqueSyncConfig } from "@/lib/estoque/connectors/types"
 
 interface ClientesManagerProps {
   initialClients: any[]
@@ -17,6 +18,77 @@ export function ClientesManager({ initialClients }: ClientesManagerProps) {
   const [searchTerm, setSearchTerm] = useState("")
   const [ordem, setOrdem] = useState<OrderType>("az")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("todos")
+  const [syncingAll, setSyncingAll] = useState(false)
+  const [syncingClientId, setSyncingClientId] = useState<string | number | null>(null)
+  const [syncBanner, setSyncBanner] = useState<{
+    type: "success" | "error"
+    title: string
+    details?: string[]
+  } | null>(null)
+
+  const handleSyncAll = async () => {
+    setSyncingAll(true)
+    setSyncBanner(null)
+    try {
+      const res = await fetch("/api/cron/estoque-sync", { method: "POST" })
+      const data = await res.json()
+      if (!res.ok) {
+        setSyncBanner({ type: "error", title: data.error || "Erro ao sincronizar estoques." })
+        return
+      }
+      if (data.total_elegiveis === 0) {
+        setSyncBanner({
+          type: "success",
+          title: "Nenhum cliente elegível encontrado (ativos com IA e integração de estoque ativa).",
+        })
+        return
+      }
+      const details = (data.resultados || []).map((r: any) =>
+        r.success
+          ? `✅ ${r.nome} (${r.provider}): ${r.resumo?.ativos ?? 0} ativos (${r.resumo?.novos ?? 0} novos, ${r.resumo?.atualizados ?? 0} atualizados, ${r.resumo?.inativados ?? 0} inativados)`
+          : `❌ ${r.nome} (${r.provider}): ${r.error}`
+      )
+      setSyncBanner({
+        type: data.falhas === 0 ? "success" : "error",
+        title: `Sincronização concluída em ${((data.duracao_total_ms || 0) / 1000).toFixed(1)}s: ${data.sucessos} sucesso(s), ${data.falhas} falha(s) de ${data.total_elegiveis} cliente(s).`,
+        details,
+      })
+    } catch (err: any) {
+      setSyncBanner({ type: "error", title: err?.message || "Erro de conexão ao sincronizar estoques." })
+    } finally {
+      setSyncingAll(false)
+    }
+  }
+
+  const handleSyncOne = async (client: any) => {
+    const cid = client.id ?? client.Id
+    setSyncingClientId(cid)
+    setSyncBanner(null)
+    try {
+      const res = await fetch("/api/cron/estoque-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cliente_id: cid }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        setSyncBanner({
+          type: "error",
+          title: `Falha ao sincronizar ${client.nome}: ${data.error || "Erro desconhecido"}`,
+        })
+        return
+      }
+      const r = data.resumo
+      setSyncBanner({
+        type: "success",
+        title: `Estoque de ${client.nome} sincronizado! ${r.ativos} ativos (${r.novos} novos, ${r.atualizados} atualizados, ${r.inativados} inativados).`,
+      })
+    } catch (err: any) {
+      setSyncBanner({ type: "error", title: `Erro ao sincronizar ${client.nome}: ${err?.message}` })
+    } finally {
+      setSyncingClientId(null)
+    }
+  }
 
   // Filtragem e Ordenação
   const filteredAndSortedClients = useMemo(() => {
@@ -98,14 +170,63 @@ export function ClientesManager({ initialClients }: ClientesManagerProps) {
           </p>
         </div>
 
-        <Link
-          href="/admin/clientes/novo"
-          className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm flex items-center transition-all shadow-sm hover:shadow w-full sm:w-auto justify-center cursor-pointer"
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Novo Cliente
-        </Link>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={handleSyncAll}
+            disabled={syncingAll}
+            className="bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 px-4 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
+            title="Sincroniza o estoque de todos os clientes ativos com IA e integração externa configurada"
+          >
+            <RefreshCw className={cn("w-4 h-4", syncingAll && "animate-spin")} />
+            {syncingAll ? "Sincronizando Estoques..." : "Sincronizar Estoques"}
+          </button>
+
+          <Link
+            href="/admin/clientes/novo"
+            className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm flex items-center transition-all shadow-sm hover:shadow justify-center cursor-pointer"
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            Novo Cliente
+          </Link>
+        </div>
       </div>
+
+      {syncBanner && (
+        <div
+          className={cn(
+            "rounded-2xl p-4 border text-xs space-y-2 shadow-2xs",
+            syncBanner.type === "success"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : "bg-rose-50 border-rose-200 text-rose-900"
+          )}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 font-bold">
+              {syncBanner.type === "success" ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              )}
+              <span>{syncBanner.title}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSyncBanner(null)}
+              className="text-gray-400 hover:text-gray-600 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          {syncBanner.details && syncBanner.details.length > 0 && (
+            <ul className="pl-6 space-y-1 text-[11px] font-mono">
+              {syncBanner.details.map((line, idx) => (
+                <li key={idx}>{line}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* Barra de Filtros: Campo de Pesquisa + Seletor de Ordenação + Filtros Rápidos */}
       <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs space-y-4">
@@ -308,6 +429,38 @@ export function ClientesManager({ initialClients }: ClientesManagerProps) {
                         </span>
                       </div>
                     )}
+                    {(() => {
+                      const syncCfg = parseEstoqueSyncConfig(client.estoque_sync_config)
+                      if (!syncCfg.provider || syncCfg.provider === "crm") return null
+                      const meta = ESTOQUE_PROVIDERS.find((p) => p.value === syncCfg.provider)
+                      const cid = client.id ?? client.Id
+                      const isSyncingThis = syncingClientId === cid
+                      return (
+                        <div className="mt-1 flex items-center gap-1.5">
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold border",
+                              syncCfg.ativo
+                                ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                                : "bg-gray-50 text-gray-500 border-gray-200"
+                            )}
+                          >
+                            <Layers className="w-3 h-3" />
+                            Sync: {meta?.shortLabel || syncCfg.provider}
+                            {!syncCfg.ativo && " (Pausado)"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleSyncOne(client)}
+                            disabled={isSyncingThis || syncingAll}
+                            title="Sincronizar estoque deste cliente agora"
+                            className="p-1 rounded-md text-indigo-600 hover:bg-indigo-100 disabled:opacity-50 transition-colors cursor-pointer"
+                          >
+                            <RefreshCw className={cn("w-3 h-3", isSyncingThis && "animate-spin")} />
+                          </button>
+                        </div>
+                      )
+                    })()}
                   </td>
 
                   {/* Ações: Copiar Login / Acessar Conta / Menu */}

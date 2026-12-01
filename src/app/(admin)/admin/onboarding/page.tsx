@@ -44,6 +44,9 @@ export default function AdminOnboardingPage() {
 
   // Modal Importar Estoque NocoDB
   const [showImportModal, setShowImportModal] = useState(false)
+  const [importModo, setImportModo] = useState<"unificada" | "legado">("unificada")
+  const [importInstancia, setImportInstancia] = useState("")
+  const [instanciasList, setInstanciasList] = useState<Array<{ nome_instancia: string; is_connected?: boolean }>>([])
   const [importTabela, setImportTabela] = useState("")
   const [importing, setImporting] = useState(false)
   const [importResult, setImportResult] = useState<string | null>(null)
@@ -53,9 +56,31 @@ export default function AdminOnboardingPage() {
   const handleOpenImport = () => {
     if (!selectedOnboarding) return
     const defaultTab = `${(selectedOnboarding.nome_cliente || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "_")}_estoque`
+    setImportModo("unificada")
+    setImportInstancia("")
     setImportTabela(defaultTab)
     setImportResult(null)
     setShowImportModal(true)
+
+    if (instanciasList.length === 0) {
+      fetch("/api/admin/instancias")
+        .then(res => res.json())
+        .then(data => {
+          if (data.instancias && Array.isArray(data.instancias)) {
+            setInstanciasList(data.instancias)
+            // Tenta pré-selecionar instância parecida com o nome do cliente
+            const nomeNorm = (selectedOnboarding.nome_cliente || "").toLowerCase().replace(/[^a-z0-9]/g, "")
+            const match = data.instancias.find((i: any) => {
+              const instNorm = String(i.nome_instancia || "").toLowerCase().replace(/[^a-z0-9]/g, "")
+              return instNorm && nomeNorm && (instNorm.includes(nomeNorm) || nomeNorm.includes(instNorm))
+            })
+            if (match?.nome_instancia) {
+              setImportInstancia(match.nome_instancia)
+            }
+          }
+        })
+        .catch(console.error)
+    }
 
     if (tablesList.length === 0) {
       setLoadingTables(true)
@@ -70,7 +95,11 @@ export default function AdminOnboardingPage() {
   }
 
   const handleConfirmImport = async () => {
-    if (!importTabela.trim()) {
+    if (importModo === "unificada" && !importInstancia.trim()) {
+      alert("Por favor, selecione ou digite o nome da Instância WhatsApp do cliente.")
+      return
+    }
+    if (importModo === "legado" && !importTabela.trim()) {
       alert("Por favor, informe o nome da tabela de estoque do NocoDB.")
       return
     }
@@ -82,7 +111,9 @@ export default function AdminOnboardingPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           onboarding_id: selectedOnboarding.token || selectedOnboarding.Id || selectedOnboarding.id,
-          tabela_estoque: importTabela.trim(),
+          modo: importModo,
+          instancia: importModo === "unificada" ? importInstancia.trim() : undefined,
+          tabela_estoque: importModo === "unificada" ? "ia_concessionarias_estoque" : importTabela.trim(),
         }),
       })
       const data = await res.json()
@@ -739,49 +770,110 @@ export default function AdminOnboardingPage() {
               </div>
             ) : (
               <div className="space-y-4 pt-1">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">
-                    Nome da Tabela de Estoque no NocoDB *
-                  </label>
-                  
-                  {tablesList.length > 0 ? (
-                    <div className="space-y-2">
+                {/* Seletor de Destino: Tabela Unificada IA vs Tabela Dedicada Legada */}
+                <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setImportModo("unificada")}
+                    className={`py-2 px-3 rounded-lg font-bold transition-all cursor-pointer ${
+                      importModo === "unificada"
+                        ? "bg-white text-indigo-700 shadow-2xs"
+                        : "text-gray-500 hover:text-gray-700"
+                    }`}
+                  >
+                    Tabela Unificada IA (Padrão)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImportModo("legado")}
+                    className={`py-2 px-3 rounded-lg font-bold transition-all cursor-pointer ${
+                      importModo === "legado"
+                        ? "bg-white text-indigo-700 shadow-2xs"
+                        : "text-gray-500 hover:text-gray-700"
+                    }`}
+                  >
+                    Tabela Dedicada (Legado)
+                  </button>
+                </div>
+
+                {importModo === "unificada" ? (
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">
+                      Instância WhatsApp do Cliente (campo <code className="font-mono text-indigo-700">instancia</code>) *
+                    </label>
+                    {instanciasList.length > 0 && (
                       <select
-                        value={importTabela}
-                        onChange={(e) => setImportTabela(e.target.value)}
-                        className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-xs font-mono focus:outline-none focus:border-indigo-500"
+                        value={instanciasList.some(i => i.nome_instancia === importInstancia) ? importInstancia : ""}
+                        onChange={(e) => {
+                          if (e.target.value) setImportInstancia(e.target.value)
+                        }}
+                        className="w-full px-3 py-2 mb-2 bg-white border border-gray-300 rounded-xl text-xs font-mono focus:outline-none focus:border-indigo-500"
                       >
-                        <option value="">-- Selecione uma tabela existente --</option>
-                        {tablesList.filter(t => t.toLowerCase().includes("estoque")).map(t => (
-                          <option key={t} value={t}>{t}</option>
+                        <option value="">-- Selecione a instância conectada --</option>
+                        {instanciasList.map((inst) => (
+                          <option key={inst.nome_instancia} value={inst.nome_instancia}>
+                            {inst.nome_instancia} {inst.is_connected ? "🟢" : "⚪"}
+                          </option>
                         ))}
                       </select>
+                    )}
+                    <input
+                      type="text"
+                      value={importInstancia}
+                      onChange={(e) => setImportInstancia(e.target.value)}
+                      placeholder="Ex: Pitta Motos (exatamente igual ao nome da instância)"
+                      className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono focus:outline-none focus:border-indigo-500"
+                    />
+                    <p className="text-[11px] text-gray-400 mt-1">
+                      Os veículos serão gravados diretamente na tabela unificada <code className="font-mono text-indigo-600">ia_concessionarias_estoque</code> vinculados a esta instância.
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">
+                      Nome da Tabela de Estoque no NocoDB *
+                    </label>
+
+                    {tablesList.length > 0 ? (
+                      <div className="space-y-2">
+                        <select
+                          value={importTabela}
+                          onChange={(e) => setImportTabela(e.target.value)}
+                          className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-xs font-mono focus:outline-none focus:border-indigo-500"
+                        >
+                          <option value="">-- Selecione uma tabela existente --</option>
+                          {tablesList.filter(t => t.toLowerCase().includes("estoque")).map(t => (
+                            <option key={t} value={t}>{t}</option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          value={importTabela}
+                          onChange={(e) => setImportTabela(e.target.value)}
+                          placeholder="Ou digite o nome exato da tabela"
+                          className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono focus:outline-none focus:border-indigo-500"
+                        />
+                      </div>
+                    ) : (
                       <input
                         type="text"
                         value={importTabela}
                         onChange={(e) => setImportTabela(e.target.value)}
-                        placeholder="Ou digite o nome exato da tabela"
-                        className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono focus:outline-none focus:border-indigo-500"
+                        placeholder="Ex: styllo_estoque"
+                        className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono focus:outline-none focus:border-indigo-500"
                       />
-                    </div>
-                  ) : (
-                    <input
-                      type="text"
-                      value={importTabela}
-                      onChange={(e) => setImportTabela(e.target.value)}
-                      placeholder="Ex: styllo_estoque"
-                      className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono focus:outline-none focus:border-indigo-500"
-                    />
-                  )}
+                    )}
 
-                  <p className="text-[11px] text-gray-400 mt-1">
-                    Certifique-se de que a tabela já foi duplicada/criada no NocoDB antes de importar.
-                  </p>
-                </div>
+                    <p className="text-[11px] text-gray-400 mt-1">
+                      Certifique-se de que a tabela já foi duplicada/criada no NocoDB antes de importar.
+                    </p>
+                  </div>
+                )}
 
                 <div className="p-3 bg-indigo-50/60 rounded-xl border border-indigo-100 text-xs text-indigo-900">
                   <p>
-                    📦 Serão importados <strong>{selectedOnboarding.respostas_json?.veiculos_iniciais?.length || 0} veículo(s)</strong> com fotos e opcionais diretamente para a tabela ativa.
+                    📦 Serão importados <strong>{selectedOnboarding.respostas_json?.veiculos_iniciais?.length || 0} veículo(s)</strong> com fotos e opcionais diretamente para{" "}
+                    <strong>{importModo === "unificada" ? "ia_concessionarias_estoque" : (importTabela || "a tabela informada")}</strong>.
                   </p>
                 </div>
 
@@ -796,7 +888,7 @@ export default function AdminOnboardingPage() {
                   <button
                     type="button"
                     onClick={handleConfirmImport}
-                    disabled={importing || !importTabela.trim()}
+                    disabled={importing || (importModo === "unificada" ? !importInstancia.trim() : !importTabela.trim())}
                     className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
                     {importing ? (

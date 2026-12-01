@@ -302,6 +302,11 @@ export async function createNocoDBCliente(data: any): Promise<any> {
   if (data.canais_config !== undefined) payload.canais_config = typeof data.canais_config === 'object' ? JSON.stringify(data.canais_config) : data.canais_config;
   if (data.followup_modo !== undefined) payload.followup_modo = data.followup_modo;
   if (data.fluxo_atendimento !== undefined) payload.fluxo_atendimento = typeof data.fluxo_atendimento === 'object' ? JSON.stringify(data.fluxo_atendimento) : data.fluxo_atendimento;
+  if (data.estoque_sync_config !== undefined) {
+    payload.estoque_sync_config = data.estoque_sync_config !== null && typeof data.estoque_sync_config === 'object'
+      ? JSON.stringify(data.estoque_sync_config)
+      : (data.estoque_sync_config || null);
+  }
 
   if (data.uuid_antigo) {
     payload.uuid_antigo = data.uuid_antigo;
@@ -432,6 +437,11 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
   if (data.canais_config !== undefined) payload.canais_config = typeof data.canais_config === 'object' ? JSON.stringify(data.canais_config) : data.canais_config;
   if (data.followup_modo !== undefined) payload.followup_modo = data.followup_modo;
   if (data.fluxo_atendimento !== undefined) payload.fluxo_atendimento = typeof data.fluxo_atendimento === 'object' ? JSON.stringify(data.fluxo_atendimento) : data.fluxo_atendimento;
+  if (data.estoque_sync_config !== undefined) {
+    payload.estoque_sync_config = data.estoque_sync_config !== null && typeof data.estoque_sync_config === 'object'
+      ? JSON.stringify(data.estoque_sync_config)
+      : (data.estoque_sync_config || null);
+  }
   if (data.ia_configurada !== undefined) payload.ia_configurada = Boolean(data.ia_configurada);
   if (data.ia_ativa !== undefined) payload.ia_ativa = Boolean(data.ia_ativa);
   if (data.ia_numeros_teste !== undefined || data.numeros_teste !== undefined) {

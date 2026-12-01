@@ -68,6 +68,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       ia_dias_resposta,
       followup_config,
       followup_modo,
+      estoque_sync_config,
     } = body
 
     const updatePayload: any = {
@@ -192,6 +193,11 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     }
     if (followup_modo !== undefined) {
       updatePayload.followup_modo = followup_modo || 'ia_contextual'
+    }
+    if (estoque_sync_config !== undefined) {
+      updatePayload.estoque_sync_config = typeof estoque_sync_config === 'object' && estoque_sync_config !== null
+        ? JSON.stringify(estoque_sync_config)
+        : (estoque_sync_config || null)
     }
 
     // 1. Atualizar no NocoDB

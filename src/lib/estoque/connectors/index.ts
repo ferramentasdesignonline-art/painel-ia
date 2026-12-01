@@ -1,0 +1,845 @@
+/**
+ * src/lib/estoque/connectors/index.ts
+ *
+ * Implementação unificada dos 8 conectores de estoque:
+ * 1. BNDV (REST Login -> GraphQL)
+ * 2. AutoCerto (Modo XML ou Modo API REST OAuth2)
+ * 3. Revenda Mais (XML ou JSON wrapper)
+ * 4. AutoConf (XML ou JSON wrapper)
+ * 5. Boom Sistemas (JSON direto, JSON wrapper XML ou XML bruto)
+ * 6. Loja Conectada (REST Token)
+ * 7. NocoDB Externo (Base/Tabelas)
+ * 8. WebMotors (Webhook n8n POST)
+ *
+ * Todas as fotos são preservadas diretamente pelas URLs de origem (sem re-upload).
+ */
+
+import { XMLParser } from "fast-xml-parser"
+import type { EstoqueSyncConfig, VeiculoUnificado } from "./types"
+
+const DEFAULT_TIMEOUT_MS = 20000
+const DEFAULT_NOCODB_HOST = (
+  process.env.NOCODB_URL || "https://evolution-nocodb.4lap5g.easypanel.host"
+).replace(/\/+$/, "")
+const DEFAULT_NOCODB_TOKEN =
+  process.env.NOCODB_API_TOKEN || "9Qz7ETxba8JnXq3B0e9ybHaSiDar6hLqYBIIkg7u"
+const DEFAULT_WEBMOTORS_WEBHOOK =
+  "https://n8n-webhook.vpsdesignonline.com.br/webhook/estoque-api-webmotors"
+
+const xmlParser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: "@_",
+  trimValues: true,
+  parseTagValue: false,
+})
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = DEFAULT_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, {
+      ...init,
+      cache: "no-store",
+      signal: controller.signal,
+    })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function toArray<T>(val: T | T[] | null | undefined): T[] {
+  if (val === null || val === undefined) return []
+  return Array.isArray(val) ? val : [val]
+}
+
+function cleanStr(val: any): string {
+  if (val === null || val === undefined) return ""
+  if (typeof val === "object") {
+    if ("#text" in val) return String(val["#text"] ?? "").trim()
+    return ""
+  }
+  return String(val).trim()
+}
+
+function normalizePrice(val: any): string {
+  if (val === null || val === undefined || val === "") return ""
+  if (typeof val === "number") {
+    return Number.isFinite(val) ? String(Math.round(val)) : ""
+  }
+  const str = String(val).trim()
+  if (!str) return ""
+  // Remove R$, espaços
+  let cleaned = str.replace(/[R$\s]/g, "")
+  // Se tem vírgula como decimal (ex: 64.900,00 ou 64900,00)
+  if (cleaned.includes(",")) {
+    cleaned = cleaned.replace(/\./g, "").replace(",", ".")
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(cleaned)) {
+    // Ex: 64.900 (ponto de milhar)
+    cleaned = cleaned.replace(/\./g, "")
+  }
+  const num = parseFloat(cleaned)
+  if (!Number.isNaN(num) && Number.isFinite(num)) {
+    return String(Math.round(num))
+  }
+  return str
+}
+
+function normalizeKm(val: any): string {
+  if (val === null || val === undefined || val === "") return ""
+  if (typeof val === "number") {
+    return Number.isFinite(val) ? String(Math.round(val)) : ""
+  }
+  const digits = String(val).replace(/[^\d]/g, "")
+  return digits || String(val).trim()
+}
+
+function normalizeYear(fab?: any, mod?: any, combined?: any): string {
+  const c = cleanStr(combined)
+  if (c) return c
+  const f = cleanStr(fab)
+  const m = cleanStr(mod)
+  if (f && m) return f === m ? f : `${f}/${m}`
+  return m || f || ""
+}
+
+function normalizeFotos(urls: any[]): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const raw of urls) {
+    const u = cleanStr(raw)
+    if (!u) continue
+    if (!/^https?:\/\//i.test(u)) continue
+    if (u.toLowerCase().endsWith("semfoto.png")) continue
+    if (!seen.has(u)) {
+      seen.add(u)
+      result.push(u)
+    }
+  }
+  return result
+}
+
+function normalizeOpcionais(items: any[]): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const raw of items) {
+    const s = cleanStr(raw)
+    if (!s) continue
+    const key = s.toLowerCase()
+    if (!seen.has(key)) {
+      seen.add(key)
+      result.push(s)
+    }
+  }
+  return result
+}
+
+function inferTipo(rawTipo?: string, subcategoria?: string): string {
+  const t = `${rawTipo || ""} ${subcategoria || ""}`.toLowerCase()
+  if (
+    t.includes("moto") ||
+    t.includes("scooter") ||
+    t.includes("trail") ||
+    t.includes("naked") ||
+    t.includes("custom") ||
+    t.includes("street")
+  ) {
+    return "Moto"
+  }
+  if (t.includes("caminh") || t.includes("truck")) return "Caminhão"
+  if (rawTipo && cleanStr(rawTipo)) return cleanStr(rawTipo)
+  return "Carro"
+}
+
+function unwrapXmlOrJsonText(rawText: string): { xml?: string; json?: any } {
+  const trimmed = rawText.trim()
+  if (!trimmed) return {}
+
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed)
+      // Caso wrapper JSON contendo string XML em .data
+      if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0]?.data === "string" && parsed[0].data.trim().startsWith("<")) {
+        return { xml: parsed[0].data }
+      }
+      if (!Array.isArray(parsed) && typeof parsed?.data === "string" && parsed.data.trim().startsWith("<")) {
+        return { xml: parsed.data }
+      }
+      return { json: parsed }
+    } catch {
+      // fallback para tentar como XML
+    }
+  }
+
+  return { xml: trimmed }
+}
+
+// ============================================================================
+// 1. BNDV (REST Login -> GraphQL)
+// ============================================================================
+async function fetchBndv(config: EstoqueSyncConfig): Promise<VeiculoUnificado[]> {
+  const externalKey = cleanStr(config.bndv_external_key)
+  const password = cleanStr(config.bndv_password)
+  const customerKey = cleanStr(config.bndv_customer_key)
+
+  if (!externalKey || !password || !customerKey) {
+    throw new Error("BNDV: preencha External Key, Senha e Customer Key.")
+  }
+
+  // Etapa 1: Login
+  const loginRes = await fetchWithTimeout("https://api-estoque.azurewebsites.net/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ externalKey, password }),
+  })
+  if (!loginRes.ok) {
+    throw new Error(`BNDV Login falhou (HTTP ${loginRes.status})`)
+  }
+  const loginJson = await loginRes.json()
+  const token = Array.isArray(loginJson) ? loginJson[0]?.token : loginJson?.token
+  if (!token) {
+    throw new Error("BNDV Login não retornou token válido.")
+  }
+
+  // Etapa 2: GraphQL
+  const query = `{ vehiclesBy(customerKey: "${customerKey.replace(/"/g, '\\"')}") { vehicleExternalKey subCategoryId subCategoryName registrationDate description markId markName modelId modelName versionId versionName year vehicleTypeId vehicleTypeName saleValue km pictureJs itemJs plate finalPlate color transmissionId transmissionName fuelId fuelName categoryId } }`
+
+  const gqlRes = await fetchWithTimeout("https://api-estoque.azurewebsites.net/graphql", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ query }),
+  })
+  if (!gqlRes.ok) {
+    throw new Error(`BNDV GraphQL falhou (HTTP ${gqlRes.status})`)
+  }
+  const gqlJson = await gqlRes.json()
+  const list = gqlJson?.data?.vehiclesBy || []
+  if (!Array.isArray(list)) {
+    throw new Error("BNDV retornou formato inesperado em data.vehiclesBy.")
+  }
+
+  return list
+    .map((v: any, idx: number): VeiculoUnificado => {
+      // Extrai fotos de pictureJs
+      let rawFotos: any[] = []
+      try {
+        const parsedPics = typeof v.pictureJs === "string" ? JSON.parse(v.pictureJs) : v.pictureJs
+        if (Array.isArray(parsedPics)) {
+          // Coloca Principal primeiro
+          const sorted = [...parsedPics].sort((a, b) => {
+            const aP = a?.Principal === true || String(a?.Principal) === "true" ? 0 : 1
+            const bP = b?.Principal === true || String(b?.Principal) === "true" ? 0 : 1
+            return aP - bP
+          })
+          rawFotos = sorted.map((p: any) => p?.Link || p?.link || p?.url || p?.URL || (typeof p === "string" ? p : ""))
+        }
+      } catch {}
+
+      // Extrai opcionais de itemJs
+      let rawItems: any[] = []
+      try {
+        const parsedItems = typeof v.itemJs === "string" ? JSON.parse(v.itemJs) : v.itemJs
+        if (Array.isArray(parsedItems)) {
+          rawItems = parsedItems.map((it: any) => (typeof it === "string" ? it : it?.Descricao || it?.nome || it?.name || ""))
+        }
+      } catch {}
+
+      const subcategoria = cleanStr(v.subCategoryName)
+      return {
+        chave_externa: cleanStr(v.vehicleExternalKey) || `bndv-${idx + 1}`,
+        marca: cleanStr(v.markName),
+        modelo: cleanStr(v.modelName),
+        versao: cleanStr(v.versionName),
+        ano: cleanStr(v.year),
+        cor: cleanStr(v.color),
+        quilometragem: normalizeKm(v.km),
+        combustivel: cleanStr(v.fuelName),
+        cambio: cleanStr(v.transmissionName),
+        valor_venda: normalizePrice(v.saleValue),
+        fotos: normalizeFotos(rawFotos),
+        opcionais: normalizeOpcionais(rawItems),
+        subcategoria,
+        tipo: inferTipo(cleanStr(v.vehicleTypeName), subcategoria),
+      }
+    })
+    .filter((v) => v.chave_externa && (v.marca || v.modelo))
+}
+
+// ============================================================================
+// 2. AutoCerto (Modo XML ou Modo API REST OAuth2)
+// ============================================================================
+async function fetchAutoCerto(config: EstoqueSyncConfig): Promise<VeiculoUnificado[]> {
+  const xmlUrl = cleanStr(config.autocerto_xml_url)
+  const useXml = config.autocerto_modo === "xml" || (config.autocerto_modo !== "api" && Boolean(xmlUrl))
+
+  if (useXml) {
+    if (!xmlUrl) throw new Error("AutoCerto (XML): informe a URL do XML.")
+    const res = await fetchWithTimeout(xmlUrl, {
+      method: "GET",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        Accept: "application/xml, text/xml, */*",
+      },
+    })
+    if (!res.ok) throw new Error(`AutoCerto XML falhou (HTTP ${res.status})`)
+    const text = await res.text()
+    const parsed = xmlParser.parse(text)
+    const rawVehicles = toArray(
+      parsed?.estoque?.veiculo || parsed?.veiculos?.veiculo || parsed?.ADS?.AD
+    )
+
+    return rawVehicles
+      .map((v: any, idx: number): VeiculoUnificado => {
+        const rawFotosObj = toArray(v?.fotos?.foto)
+        const sortedFotos = [...rawFotosObj].sort(
+          (a: any, b: any) => (Number(a?.ordem) || 999) - (Number(b?.ordem) || 999)
+        )
+        const rawFotos = sortedFotos.map((f: any) => (typeof f === "string" ? f : f?.url || f?.URL || ""))
+        const rawOpc = toArray(v?.opcionais?.opcional).map((o: any) => cleanStr(o))
+        const tipoRaw = cleanStr(v?.tipoveiculo)
+
+        return {
+          chave_externa: cleanStr(v?.idveiculo || v?.codigo || v?.id) || `autocerto-xml-${idx + 1}`,
+          marca: cleanStr(v?.marca),
+          modelo: cleanStr(v?.modelo),
+          versao: cleanStr(v?.versao),
+          ano: normalizeYear(v?.anofabricacao, v?.anomodelo, v?.ano),
+          cor: cleanStr(v?.cor),
+          quilometragem: normalizeKm(v?.quilometragem ?? v?.km),
+          combustivel: cleanStr(v?.combustivel),
+          cambio: cleanStr(v?.cambio),
+          valor_venda: normalizePrice(v?.precodecimal ?? v?.preco ?? v?.valor),
+          fotos: normalizeFotos(rawFotos),
+          opcionais: normalizeOpcionais(rawOpc),
+          subcategoria: cleanStr(v?.carroceria || v?.categoria || tipoRaw),
+          tipo: inferTipo(tipoRaw, cleanStr(v?.categoria)),
+        }
+      })
+      .filter((v) => v.chave_externa && (v.marca || v.modelo))
+  }
+
+  // Modo API REST (OAuth2 Password)
+  const username = cleanStr(config.autocerto_username)
+  const password = cleanStr(config.autocerto_password)
+  if (!username || !password) {
+    throw new Error("AutoCerto (API): informe Usuário e Senha ou utilize o modo XML.")
+  }
+
+  const formBody = new URLSearchParams({
+    grant_type: "password",
+    username,
+    password,
+  })
+  const authRes = await fetchWithTimeout("https://integracao.autocerto.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: formBody.toString(),
+  })
+  if (!authRes.ok) {
+    throw new Error(`AutoCerto OAuth2 falhou (HTTP ${authRes.status})`)
+  }
+  const authJson = await authRes.json()
+  const accessToken = authJson?.access_token
+  if (!accessToken) {
+    throw new Error("AutoCerto OAuth2 não retornou access_token.")
+  }
+
+  const estRes = await fetchWithTimeout("https://integracao.autocerto.com/api/Veiculo/ObterEstoque", {
+    method: "GET",
+    headers: {
+      accept: "application/json",
+      authorization: `Bearer ${accessToken}`,
+    },
+  })
+  if (!estRes.ok) {
+    throw new Error(`AutoCerto ObterEstoque falhou (HTTP ${estRes.status})`)
+  }
+  const list = await estRes.json()
+  if (!Array.isArray(list)) {
+    throw new Error("AutoCerto API retornou formato inesperado (esperado array).")
+  }
+
+  return list
+    .map((v: any, idx: number): VeiculoUnificado => {
+      const sortedFotos = [...toArray(v?.Fotos)].sort(
+        (a: any, b: any) => (Number(a?.Posicao) || 999) - (Number(b?.Posicao) || 999)
+      )
+      const rawFotos = sortedFotos.map((f: any) => f?.URL || f?.Url || f?.url || "")
+      const rawOpc = toArray(v?.Opcionais).map((o: any) =>
+        typeof o === "string" ? o : o?.Descricao || o?.Nome || ""
+      )
+      const tipoRaw = cleanStr(v?.TipoVeiculo)
+
+      return {
+        chave_externa: cleanStr(v?.Codigo) || `autocerto-api-${idx + 1}`,
+        marca: cleanStr(v?.Marca),
+        modelo: cleanStr(v?.Modelo),
+        versao: cleanStr(v?.Versao),
+        ano: normalizeYear(v?.AnoFabricacao, v?.AnoModelo),
+        cor: cleanStr(v?.Cor),
+        quilometragem: normalizeKm(v?.Km),
+        combustivel: cleanStr(v?.Combustivel),
+        cambio: cleanStr(v?.Cambio),
+        valor_venda: normalizePrice(v?.Preco),
+        fotos: normalizeFotos(rawFotos),
+        opcionais: normalizeOpcionais(rawOpc),
+        subcategoria: cleanStr(v?.Carroceria || tipoRaw),
+        tipo: inferTipo(tipoRaw, cleanStr(v?.Carroceria)),
+      }
+    })
+    .filter((v) => v.chave_externa && (v.marca || v.modelo))
+}
+
+// ============================================================================
+// 3. Revenda Mais (XML <ADS><AD> ou JSON wrapper)
+// ============================================================================
+async function fetchRevendaMais(config: EstoqueSyncConfig): Promise<VeiculoUnificado[]> {
+  const url = cleanStr(config.revenda_mais_url)
+  if (!url) throw new Error("Revenda Mais: informe a URL do feed XML.")
+
+  const res = await fetchWithTimeout(url, {
+    method: "GET",
+    headers: { accept: "application/json, application/xml, text/xml, */*" },
+  })
+  if (!res.ok) throw new Error(`Revenda Mais falhou (HTTP ${res.status})`)
+  const rawText = await res.text()
+  const { xml, json } = unwrapXmlOrJsonText(rawText)
+
+  const parsed = xml ? xmlParser.parse(xml) : json
+  const ads = toArray(parsed?.ADS?.AD || parsed?.ads?.ad || (Array.isArray(parsed) ? parsed : []))
+
+  return ads
+    .map((ad: any, idx: number): VeiculoUnificado => {
+      // Fotos: prioriza IMAGES_LARGE.IMAGE_URL_LARGE -> fallback IMAGES.IMAGE_URL
+      let rawFotos: any[] = []
+      const largeBlocks = toArray(ad?.IMAGES_LARGE)
+      for (const blk of largeBlocks) {
+        if (typeof blk === "string") rawFotos.push(blk)
+        else rawFotos.push(...toArray(blk?.IMAGE_URL_LARGE || blk?.IMAGE_URL))
+      }
+      if (rawFotos.length === 0) {
+        const normalBlocks = toArray(ad?.IMAGES)
+        for (const blk of normalBlocks) {
+          if (typeof blk === "string") rawFotos.push(blk)
+          else rawFotos.push(...toArray(blk?.IMAGE_URL || blk?.IMAGE_URL_LARGE))
+        }
+      }
+
+      // Opcionais: ACCESSORIES separado por vírgula
+      const accStr = cleanStr(ad?.ACCESSORIES)
+      const rawOpc = accStr ? accStr.split(",").map((s) => s.trim()).filter(Boolean) : []
+
+      const promo = normalizePrice(ad?.PROMOTION_PRICE)
+      const regular = normalizePrice(ad?.PRICE)
+      const valorVenda = promo && Number(promo) > 0 ? promo : regular
+      const subcategoria = cleanStr(ad?.CATEGORY)
+
+      return {
+        chave_externa: cleanStr(ad?.ID) || `revendamais-${idx + 1}`,
+        marca: cleanStr(ad?.MAKE),
+        modelo: cleanStr(ad?.MODEL),
+        versao: cleanStr(ad?.BASE_MODEL || ad?.VERSION),
+        ano: normalizeYear(ad?.FABRIC_YEAR, ad?.YEAR),
+        cor: cleanStr(ad?.COLOR),
+        quilometragem: normalizeKm(ad?.MILEAGE),
+        combustivel: cleanStr(ad?.FUEL),
+        cambio: cleanStr(ad?.GEAR),
+        valor_venda: valorVenda,
+        fotos: normalizeFotos(rawFotos),
+        opcionais: normalizeOpcionais(rawOpc),
+        subcategoria,
+        tipo: inferTipo(cleanStr(ad?.VEHICLE_TYPE || ad?.TYPE), subcategoria),
+      }
+    })
+    .filter((v) => v.chave_externa && (v.marca || v.modelo))
+}
+
+// ============================================================================
+// 4. AutoConf (XML <ADS><AD> ou JSON wrapper)
+// ============================================================================
+async function fetchAutoConf(config: EstoqueSyncConfig): Promise<VeiculoUnificado[]> {
+  const url = cleanStr(config.autoconf_url || config.revenda_mais_url || config.boom_url)
+  if (!url) throw new Error("AutoConf: informe a URL do feed XML.")
+
+  const res = await fetchWithTimeout(url, {
+    method: "GET",
+    headers: { accept: "application/json, text/xml, application/xml, */*" },
+  })
+  if (!res.ok) throw new Error(`AutoConf falhou (HTTP ${res.status})`)
+  const rawText = await res.text()
+  const { xml, json } = unwrapXmlOrJsonText(rawText)
+
+  const parsed = xml ? xmlParser.parse(xml) : json
+  const ads = toArray(parsed?.ADS?.AD || parsed?.ads?.ad || (Array.isArray(parsed) ? parsed : []))
+
+  return ads
+    .map((ad: any, idx: number): VeiculoUnificado => {
+      // Preço: PRICES.PROMOTION_PRICE -> PRICES.REGULAR_PRICE -> PRICE
+      const promo = normalizePrice(ad?.PRICES?.PROMOTION_PRICE ?? ad?.PROMOTION_PRICE)
+      const regular = normalizePrice(ad?.PRICES?.REGULAR_PRICE ?? ad?.PRICE)
+      const valorVenda = promo && Number(promo) > 0 ? promo : regular
+
+      // Fotos: suporta múltiplos blocos <IMAGES><IMAGE_URL>, lista única ou <IMAGES_LARGE>
+      const rawFotos: any[] = []
+      for (const blk of toArray(ad?.IMAGES_LARGE)) {
+        if (typeof blk === "string") rawFotos.push(blk)
+        else rawFotos.push(...toArray(blk?.IMAGE_URL_LARGE || blk?.IMAGE_URL))
+      }
+      for (const blk of toArray(ad?.IMAGES)) {
+        if (typeof blk === "string") rawFotos.push(blk)
+        else rawFotos.push(...toArray(blk?.IMAGE_URL || blk?.IMAGE_URL_LARGE))
+      }
+
+      // Opcionais: FEATURES.FEATURE ou ACCESSORIES
+      let rawOpc: any[] = []
+      for (const fBlk of toArray(ad?.FEATURES)) {
+        if (typeof fBlk === "string") rawOpc.push(fBlk)
+        else rawOpc.push(...toArray(fBlk?.FEATURE))
+      }
+      if (rawOpc.length === 0 && ad?.ACCESSORIES) {
+        rawOpc = cleanStr(ad.ACCESSORIES).split(",").map((s) => s.trim()).filter(Boolean)
+      }
+
+      const subcategoria = cleanStr(ad?.CATEGORY)
+      return {
+        chave_externa: cleanStr(ad?.ID) || `autoconf-${idx + 1}`,
+        marca: cleanStr(ad?.MAKE),
+        modelo: cleanStr(ad?.MODEL),
+        versao: cleanStr(ad?.VERSION || ad?.BASE_MODEL),
+        ano: normalizeYear(ad?.FABRIC_YEAR, ad?.YEAR),
+        cor: cleanStr(ad?.COLOR),
+        quilometragem: normalizeKm(ad?.MILEAGE),
+        combustivel: cleanStr(ad?.FUEL),
+        cambio: cleanStr(ad?.GEAR),
+        valor_venda: valorVenda,
+        fotos: normalizeFotos(rawFotos),
+        opcionais: normalizeOpcionais(rawOpc),
+        subcategoria,
+        tipo: inferTipo(cleanStr(ad?.TYPE || ad?.VEHICLE_TYPE), subcategoria),
+      }
+    })
+    .filter((v) => v.chave_externa && (v.marca || v.modelo))
+}
+
+// ============================================================================
+// 5. Boom Sistemas (JSON direto, JSON wrapper XML ou XML bruto)
+// ============================================================================
+async function fetchBoom(config: EstoqueSyncConfig): Promise<VeiculoUnificado[]> {
+  const url = cleanStr(config.boom_url)
+  if (!url) throw new Error("Boom Sistemas: informe a URL do feed.")
+
+  const res = await fetchWithTimeout(url, { method: "GET" })
+  if (!res.ok) throw new Error(`Boom Sistemas falhou (HTTP ${res.status})`)
+  const rawText = await res.text()
+  const { xml, json } = unwrapXmlOrJsonText(rawText)
+
+  let parsed = xml ? xmlParser.parse(xml) : json
+  if (Array.isArray(parsed) && parsed.length > 0 && parsed[0]?.veiculos) {
+    parsed = parsed[0]
+  }
+  const vehicles = toArray(
+    parsed?.veiculos?.veiculo || parsed?.veiculo || (Array.isArray(parsed) ? parsed : [])
+  )
+
+  return vehicles
+    .map((v: any, idx: number): VeiculoUnificado => {
+      const rawFotos = toArray(v?.galeria?.item || v?.fotos?.foto || v?.fotos).map((f: any) =>
+        typeof f === "string" ? f : f?.url || f?.URL || ""
+      )
+      const tipoRaw = cleanStr(v?.tipo)
+
+      return {
+        chave_externa: cleanStr(v?.id) || `boom-${idx + 1}`,
+        marca: cleanStr(v?.marca),
+        modelo: cleanStr(v?.modelo),
+        versao: cleanStr(v?.titulo || v?.versao),
+        ano: normalizeYear(v?.ano_fab, v?.ano_mod, v?.ano),
+        cor: cleanStr(v?.cor),
+        quilometragem: normalizeKm(v?.km),
+        combustivel: cleanStr(v?.combustivel),
+        cambio: cleanStr(v?.cambio),
+        valor_venda: normalizePrice(v?.valor),
+        fotos: normalizeFotos(rawFotos),
+        opcionais: [],
+        subcategoria: cleanStr(v?.subcategoria || tipoRaw),
+        tipo: inferTipo(tipoRaw),
+      }
+    })
+    .filter((v) => v.chave_externa && (v.marca || v.modelo))
+}
+
+// ============================================================================
+// 6. Loja Conectada (REST Token)
+// ============================================================================
+async function fetchLojaConectada(config: EstoqueSyncConfig): Promise<VeiculoUnificado[]> {
+  const token = cleanStr(config.loja_conectada_token)
+  if (!token) throw new Error("Loja Conectada: informe o Token de API.")
+
+  const res = await fetchWithTimeout("https://api-site.lojaconectada.com.br/v2/inventory?page_size=200", {
+    method: "GET",
+    headers: {
+      Authorization: `Token ${token}`,
+      "Content-Type": "application/json",
+    },
+  })
+  if (!res.ok) throw new Error(`Loja Conectada falhou (HTTP ${res.status})`)
+  const data = await res.json()
+  const root = Array.isArray(data) ? data[0] : data
+  const list = toArray(root?.results || (Array.isArray(data) && !root?.results ? data : []))
+
+  return list
+    .map((v: any, idx: number): VeiculoUnificado => {
+      const rawFotos = toArray(v?.photos).map((p: any) => (typeof p === "string" ? p : p?.photo || p?.url || ""))
+      const rawOpc = toArray(v?.optionals).map((o: any) => (typeof o === "string" ? o : o?.name || ""))
+      const subcategoria = cleanStr(v?.category?.name || v?.category)
+
+      return {
+        chave_externa: cleanStr(v?.ad_id || v?.id) || `lojaconectada-${idx + 1}`,
+        marca: cleanStr(v?.manufacturer?.name || v?.manufacturer),
+        modelo: cleanStr(v?.model?.name || v?.model),
+        versao: cleanStr(v?.version?.name || v?.version_site || v?.version),
+        ano: normalizeYear(v?.make_year, v?.model_year),
+        cor: cleanStr(v?.color?.name || v?.color),
+        quilometragem: normalizeKm(v?.km),
+        combustivel: cleanStr(v?.fuel?.name || v?.fuel),
+        cambio: cleanStr(v?.transmission?.name || v?.transmission),
+        valor_venda: normalizePrice(v?.price),
+        fotos: normalizeFotos(rawFotos),
+        opcionais: normalizeOpcionais(rawOpc),
+        subcategoria,
+        tipo: inferTipo(cleanStr(v?.vehicle_type?.name || v?.type), subcategoria),
+      }
+    })
+    .filter((v) => v.chave_externa && (v.marca || v.modelo))
+}
+
+// ============================================================================
+// 7. NocoDB Externo (Base / Scraper Próprio)
+// ============================================================================
+async function fetchNocoDbExterno(config: EstoqueSyncConfig): Promise<VeiculoUnificado[]> {
+  const baseIdentifier = cleanStr(config.nocodb_base_id)
+  if (!baseIdentifier) throw new Error("NocoDB Externo: informe o ID ou Nome da Base/Projeto.")
+
+  const host = cleanStr(config.nocodb_host).replace(/\/+$/, "") || DEFAULT_NOCODB_HOST
+  const token = cleanStr(config.nocodb_token) || DEFAULT_NOCODB_TOKEN
+  const headers = { "xc-token": token, "Content-Type": "application/json" }
+
+  // Etapa 1: Resolver Project ID se não começar com 'p'
+  let projectId = baseIdentifier
+  if (!/^p[a-z0-9]{10,}$/i.test(projectId)) {
+    const projRes = await fetchWithTimeout(`${host}/api/v1/db/meta/projects`, { headers })
+    if (!projRes.ok) throw new Error(`NocoDB listar projetos falhou (HTTP ${projRes.status})`)
+    const projData = await projRes.json()
+    const found = (projData?.list || []).find(
+      (p: any) =>
+        cleanStr(p?.title).toLowerCase() === baseIdentifier.toLowerCase() ||
+        cleanStr(p?.id) === baseIdentifier
+    )
+    if (!found?.id) {
+      throw new Error(`NocoDB: projeto "${baseIdentifier}" não encontrado.`)
+    }
+    projectId = found.id
+  }
+
+  // Etapa 2: Listar Tabelas
+  const tabRes = await fetchWithTimeout(`${host}/api/v1/db/meta/projects/${projectId}/tables`, { headers })
+  if (!tabRes.ok) throw new Error(`NocoDB listar tabelas falhou (HTTP ${tabRes.status})`)
+  const tabData = await tabRes.json()
+  const allTables: any[] = tabData?.list || []
+
+  const filtroTabelas = cleanStr(config.nocodb_tabelas)
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+
+  // Seleciona tabelas de estoque ATIVO (ignora *_inativo para não reativar vendidos)
+  const targetTables = allTables.filter((t: any) => {
+    const title = cleanStr(t?.title || t?.table_name).toLowerCase()
+    if (title.includes("inativo")) return false
+    if (filtroTabelas.length > 0) {
+      return filtroTabelas.some((f) => title === f || title.startsWith(f) || title.includes(f))
+    }
+    return title.includes("estoque")
+  })
+
+  if (targetTables.length === 0) {
+    throw new Error(`NocoDB: nenhuma tabela de estoque ativo encontrada na base "${baseIdentifier}".`)
+  }
+
+  // Etapa 3: Buscar Registros
+  const results: VeiculoUnificado[] = []
+  for (const tbl of targetTables) {
+    const recRes = await fetchWithTimeout(
+      `${host}/api/v2/tables/${tbl.id}/records?limit=500`,
+      { headers }
+    )
+    if (!recRes.ok) continue
+    const recData = await recRes.json()
+    for (const r of recData?.list || []) {
+      // Normaliza fotos
+      let rawFotos: any[] = []
+      let fVal = r.fotos
+      if (typeof fVal === "string") {
+        if (fVal.trim().startsWith("[") || fVal.trim().startsWith("{")) {
+          try {
+            fVal = JSON.parse(fVal)
+          } catch {}
+        } else if (/^https?:\/\//i.test(fVal.trim())) {
+          rawFotos = [fVal.trim()]
+        }
+      }
+      if (Array.isArray(fVal)) {
+        rawFotos = fVal.map((item: any) =>
+          typeof item === "string" ? item : item?.url || item?.signedUrl || item?.Link || ""
+        )
+      } else if (fVal && typeof fVal === "object" && Array.isArray(fVal.fotos)) {
+        rawFotos = fVal.fotos
+      }
+
+      // Normaliza opcionais
+      let rawOpc: any[] = []
+      let oVal = r.opcionais
+      if (typeof oVal === "string") {
+        if (oVal.trim().startsWith("[")) {
+          try {
+            oVal = JSON.parse(oVal)
+          } catch {}
+        } else {
+          rawOpc = oVal.split(",").map((s: string) => s.trim()).filter(Boolean)
+        }
+      }
+      if (Array.isArray(oVal)) {
+        rawOpc = oVal.map((item: any) =>
+          typeof item === "string" ? item : item?.nome || item?.Descricao || item?.name || ""
+        )
+      }
+
+      const subcategoria = cleanStr(r.subcategoria)
+      results.push({
+        chave_externa: cleanStr(r.chave_externa || r.Id || r.id),
+        marca: cleanStr(r.marca),
+        modelo: cleanStr(r.modelo),
+        versao: cleanStr(r.versao),
+        ano: cleanStr(r.ano),
+        cor: cleanStr(r.cor),
+        quilometragem: normalizeKm(r.quilometragem ?? r.km),
+        combustivel: cleanStr(r.combustivel),
+        cambio: cleanStr(r.cambio),
+        valor_venda: normalizePrice(r.valor_venda ?? r.valor ?? r.preco),
+        fotos: normalizeFotos(rawFotos),
+        opcionais: normalizeOpcionais(rawOpc),
+        subcategoria,
+        tipo: inferTipo(cleanStr(r.tipo), subcategoria),
+      })
+    }
+  }
+
+  return results.filter((v) => v.chave_externa && (v.marca || v.modelo))
+}
+
+// ============================================================================
+// 8. WebMotors (via Webhook n8n POST)
+// ============================================================================
+async function fetchWebMotors(
+  config: EstoqueSyncConfig,
+  clienteId?: string | number
+): Promise<VeiculoUnificado[]> {
+  const webmotorsUrl = cleanStr(config.webmotors_url || config.boom_url)
+  if (!webmotorsUrl) throw new Error("WebMotors: informe a URL da loja na WebMotors.")
+
+  const webhookUrl = cleanStr(config.webmotors_webhook_url) || DEFAULT_WEBMOTORS_WEBHOOK
+
+  const res = await fetchWithTimeout(
+    webhookUrl,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        clienteId: clienteId ? String(clienteId) : "",
+        webmotorsUrl,
+      }),
+    },
+    30000
+  )
+  if (!res.ok) throw new Error(`WebMotors Webhook falhou (HTTP ${res.status})`)
+  const data = await res.json()
+  const list = Array.isArray(data)
+    ? data
+    : toArray(data?.data || data?.items || data?.results || [])
+
+  return list
+    .map((v: any, idx: number): VeiculoUnificado => {
+      const rawFotos: any[] = []
+      if (v?.foto_principal) rawFotos.push(v.foto_principal)
+      if (Array.isArray(v?.fotos)) rawFotos.push(...v.fotos)
+
+      const rawOpc: string[] = []
+      if (Array.isArray(v?.atributos)) {
+        rawOpc.push(...v.atributos.map((a: any) => cleanStr(a)).filter(Boolean))
+      }
+      if (v?.cilindrada) rawOpc.push(`Cilindrada: ${cleanStr(v.cilindrada)}`)
+      if (v?.motor) rawOpc.push(`Motor: ${cleanStr(v.motor)}`)
+      if (v?.freios) rawOpc.push(`Freios: ${cleanStr(v.freios)}`)
+      if (v?.refrigeracao) rawOpc.push(`Refrigeração: ${cleanStr(v.refrigeracao)}`)
+
+      const subcategoria = cleanStr(v?.estilo || v?.categoria)
+      const isMoto = Boolean(v?.cilindrada || v?.freios || v?.refrigeracao)
+
+      return {
+        chave_externa: cleanStr(v?.id) || `webmotors-${idx + 1}`,
+        marca: cleanStr(v?.marca),
+        modelo: cleanStr(v?.modelo),
+        versao: cleanStr(v?.versao || v?.titulo),
+        ano: cleanStr(v?.ano),
+        cor: cleanStr(v?.cor),
+        quilometragem: normalizeKm(v?.km),
+        combustivel: cleanStr(v?.combustivel),
+        cambio: cleanStr(v?.cambio),
+        valor_venda: normalizePrice(v?.preco),
+        fotos: normalizeFotos(rawFotos),
+        opcionais: normalizeOpcionais(rawOpc),
+        subcategoria,
+        tipo: inferTipo(isMoto ? "Moto" : cleanStr(v?.tipo), subcategoria),
+      }
+    })
+    .filter((v) => v.chave_externa && (v.marca || v.modelo))
+}
+
+// ============================================================================
+// DISPATCHER PRINCIPAL
+// ============================================================================
+export async function fetchInventoryByConnector(
+  config: EstoqueSyncConfig,
+  clienteId?: string | number
+): Promise<VeiculoUnificado[]> {
+  switch (config.provider) {
+    case "bndv":
+      return fetchBndv(config)
+    case "autocerto":
+      return fetchAutoCerto(config)
+    case "revenda_mais":
+      return fetchRevendaMais(config)
+    case "autoconf":
+      return fetchAutoConf(config)
+    case "boom":
+      return fetchBoom(config)
+    case "loja_conectada":
+      return fetchLojaConectada(config)
+    case "nocodb":
+      return fetchNocoDbExterno(config)
+    case "webmotors":
+      return fetchWebMotors(config, clienteId)
+    case "crm":
+    default:
+      return []
+  }
+}

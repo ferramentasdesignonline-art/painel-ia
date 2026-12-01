@@ -12,8 +12,14 @@ export async function middleware(request: NextRequest) {
   const isAuthPage = request.nextUrl.pathname.startsWith('/login')
   const isOnboardingPage = request.nextUrl.pathname.startsWith('/onboarding')
   
-  // Rotas de API públicas
-  if (request.nextUrl.pathname.startsWith('/api/wacloud') || request.nextUrl.pathname.startsWith('/api/onboarding')) {
+  // Rotas de API públicas (webhooks externos, cron e agentes n8n)
+  if (
+    request.nextUrl.pathname.startsWith('/api/wacloud') ||
+    request.nextUrl.pathname.startsWith('/api/onboarding') ||
+    request.nextUrl.pathname.startsWith('/api/agente') ||
+    request.nextUrl.pathname.startsWith('/api/webhooks') ||
+    request.nextUrl.pathname.startsWith('/api/cron')
+  ) {
     return response
   }
 
