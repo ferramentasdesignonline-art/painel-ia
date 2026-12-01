@@ -239,9 +239,7 @@ export default function EditarClientePage() {
     ativo: false,
     provider: "crm",
   })
-  const [followupRespeitarHorario, setFollowupRespeitarHorario] = useState(true)
-  const [followupCancelarAoResponder, setFollowupCancelarAoResponder] = useState(true)
-  const [followupAcaoAoEsgotar, setFollowupAcaoAoEsgotar] = useState<'nenhuma' | 'mover_perdido' | 'notificar_vendedor'>('nenhuma')
+  const [followupNaoEnviarMadrugada, setFollowupNaoEnviarMadrugada] = useState(true)
   const [followupEtapas, setFollowupEtapas] = useState<FollowupEtapa[]>(DEFAULT_FOLLOWUP_ETAPAS)
 
   const addFollowupEtapa = () => {
@@ -601,9 +599,11 @@ export default function EditarClientePage() {
                   }
                 } else {
                   if (parsed.ativo !== undefined) setFollowupAtivo(Boolean(parsed.ativo))
-                  if (parsed.respeitar_horario_comercial !== undefined) setFollowupRespeitarHorario(Boolean(parsed.respeitar_horario_comercial))
-                  if (parsed.cancelar_ao_responder !== undefined) setFollowupCancelarAoResponder(Boolean(parsed.cancelar_ao_responder))
-                  if (parsed.acao_ao_esgotar) setFollowupAcaoAoEsgotar(parsed.acao_ao_esgotar)
+                  if (parsed.nao_enviar_madrugada !== undefined) {
+                    setFollowupNaoEnviarMadrugada(Boolean(parsed.nao_enviar_madrugada))
+                  } else if (parsed.respeitar_horario_comercial !== undefined) {
+                    setFollowupNaoEnviarMadrugada(Boolean(parsed.respeitar_horario_comercial))
+                  }
                   if (Array.isArray(parsed.etapas) && parsed.etapas.length > 0) {
                     setFollowupEtapas(normalizeEtapas(parsed.etapas))
                   }
@@ -692,9 +692,7 @@ export default function EditarClientePage() {
         'gpt-5.4-mini': tipoAtendimento === 'com_ia' ? (modelosOpenai['gpt-5.4-mini'] || null) : null,
         followup_config: tipoAtendimento === 'com_ia' ? {
           ativo: followupAtivo,
-          respeitar_horario_comercial: followupRespeitarHorario,
-          cancelar_ao_responder: followupCancelarAoResponder,
-          acao_ao_esgotar: followupAcaoAoEsgotar,
+          nao_enviar_madrugada: followupNaoEnviarMadrugada,
           etapas: followupEtapas.map((etapa, idx) => ({
             ...etapa,
             id: etapa.id || `fu-${idx + 1}`,
@@ -1709,46 +1707,20 @@ export default function EditarClientePage() {
 
               {followupAtivo ? (
                 <div className="space-y-4">
-                  {/* Parâmetros Globais de Segurança */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-indigo-50/30 p-3 rounded-lg border border-indigo-100/70 text-xs">
-                    <label className="flex items-start gap-2 cursor-pointer">
+                  {/* Trava de Madrugada */}
+                  <div className="bg-indigo-50/30 p-3 rounded-lg border border-indigo-100/70 text-xs">
+                    <label className="flex items-start gap-2.5 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={followupRespeitarHorario}
-                        onChange={(e) => setFollowupRespeitarHorario(e.target.checked)}
-                        className="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
+                        checked={followupNaoEnviarMadrugada}
+                        onChange={(e) => setFollowupNaoEnviarMadrugada(e.target.checked)}
+                        className="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 h-4 w-4"
                       />
                       <div>
-                        <span className="font-semibold text-gray-800 text-[11px] block">Respeitar Horários da Loja</span>
-                        <span className="text-[10px] text-gray-500 block leading-tight">Não envia de madrugada; agenda para o próximo horário de atendimento.</span>
+                        <span className="font-semibold text-gray-800 text-xs block">Não enviar follow-up de madrugada</span>
+                        <span className="text-[11px] text-gray-500 block leading-tight">Quando ativado, fica marcado no banco para não disparar mensagens durante a madrugada.</span>
                       </div>
                     </label>
-
-                    <label className="flex items-start gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={followupCancelarAoResponder}
-                        onChange={(e) => setFollowupCancelarAoResponder(e.target.checked)}
-                        className="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
-                      />
-                      <div>
-                        <span className="font-semibold text-gray-800 text-[11px] block">Cancelar ao Responder</span>
-                        <span className="text-[10px] text-gray-500 block leading-tight">Pausa a régua assim que o lead responder ou vendedor assumir.</span>
-                      </div>
-                    </label>
-
-                    <div>
-                      <span className="font-semibold text-gray-800 text-[11px] block mb-1">Ação após última tentativa</span>
-                      <select
-                        value={followupAcaoAoEsgotar}
-                        onChange={(e) => setFollowupAcaoAoEsgotar(e.target.value as any)}
-                        className="w-full rounded border-gray-300 sm:text-[11px] p-1.5 border bg-white focus:ring-1 focus:ring-indigo-500"
-                      >
-                        <option value="nenhuma">Nenhuma (apenas silenciar)</option>
-                        <option value="mover_perdido">Mover lead para &quot;Sem Retorno / Perdido&quot;</option>
-                        <option value="notificar_vendedor">Avisar vendedor sobre lead inativo</option>
-                      </select>
-                    </div>
                   </div>
 
                   {/* Lista de Etapas Dinâmicas */}
