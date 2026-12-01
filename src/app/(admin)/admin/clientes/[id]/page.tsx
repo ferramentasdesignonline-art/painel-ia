@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useRouter, useParams } from "next/navigation"
-import { ChevronDown, RefreshCw, AlertCircle, Car, UserCheck, Bot, Info, Landmark, Clock, MapPin, Phone, Users, Trash2, Plus, Sparkles, ShieldCheck, X, Eye, EyeOff, KeyRound, Calendar, Moon, Sun, Zap, Send } from "lucide-react"
+import { ChevronDown, RefreshCw, AlertCircle, Car, UserCheck, Bot, Info, Landmark, Clock, MapPin, Phone, Users, Trash2, Plus, Sparkles, ShieldCheck, X, Eye, EyeOff, KeyRound, Calendar, Moon, Sun, Zap, Send, Tag, CheckCircle2 } from "lucide-react"
 import { SimulacaoConfigCard } from "@/components/admin/SimulacaoConfigCard"
 import { EstoqueSyncConfigCard } from "@/components/admin/EstoqueSyncConfigCard"
 import { parseSimulationConfigFromJson } from "@/lib/credere/simulation-template"
@@ -241,6 +241,51 @@ export default function EditarClientePage() {
   })
   const [followupNaoEnviarMadrugada, setFollowupNaoEnviarMadrugada] = useState(true)
   const [followupEtapas, setFollowupEtapas] = useState<FollowupEtapa[]>(DEFAULT_FOLLOWUP_ETAPAS)
+  const [syncingLabels, setSyncingLabels] = useState(false)
+  const [labelsFeedback, setLabelsFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null)
+
+  const handleSyncStandardLabels = async () => {
+    if (!formData.nome_instancia && !formData.whatsapp_token) {
+      setLabelsFeedback({
+        type: "error",
+        message: "Selecione a instância ou preencha o Token da Uazapi primeiro.",
+      })
+      return
+    }
+    setSyncingLabels(true)
+    setLabelsFeedback(null)
+    try {
+      const res = await fetch("/api/admin/instancias/etiquetas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cliente_id: id,
+          nome_instancia: formData.nome_instancia || undefined,
+          token: formData.whatsapp_token || undefined,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || (!data.ok && !data.criadas)) {
+        setLabelsFeedback({
+          type: "error",
+          message: data.error || "Falha ao sincronizar etiquetas na Uazapi.",
+        })
+        return
+      }
+      const falhasText = data.falhas > 0 ? ` • ${data.falhas} falha(s)` : ""
+      setLabelsFeedback({
+        type: data.falhas > 0 ? "error" : "success",
+        message: `${data.total_padrao} etiquetas verificadas: ${data.ja_existiam} já existiam • ${data.criadas} criada(s) agora${falhasText}.`,
+      })
+    } catch (err: any) {
+      setLabelsFeedback({
+        type: "error",
+        message: err?.message || "Erro de rede ao sincronizar etiquetas.",
+      })
+    } finally {
+      setSyncingLabels(false)
+    }
+  }
 
   const addFollowupEtapa = () => {
     setFollowupEtapas(prev => {
@@ -913,6 +958,50 @@ export default function EditarClientePage() {
                 Token da Uazapi utilizado para responder clientes no WhatsApp Web.
               </p>
             </div>
+
+            {tipoAtendimento === 'com_ia' && (
+              <div className="sm:col-span-2 bg-indigo-50/40 border border-indigo-100 rounded-xl p-3.5 space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-start gap-2">
+                    <Tag className="w-4 h-4 text-indigo-600 mt-0.5 shrink-0" />
+                    <div>
+                      <span className="text-xs font-bold text-gray-900 block">
+                        Etiquetas Padrão do WhatsApp Business (21 etiquetas)
+                      </span>
+                      <span className="text-[11px] text-gray-500 block">
+                        Consulta as etiquetas existentes na instância e cria automaticamente apenas as que faltam (Funil + Canais).
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSyncStandardLabels}
+                    disabled={syncingLabels || (!formData.nome_instancia && !formData.whatsapp_token)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold text-indigo-700 bg-white hover:bg-indigo-50 border border-indigo-200 shadow-2xs disabled:opacity-50 transition-all cursor-pointer shrink-0"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${syncingLabels ? "animate-spin" : ""}`} />
+                    {syncingLabels ? "Verificando e Criando..." : "Sincronizar Etiquetas Padrão"}
+                  </button>
+                </div>
+
+                {labelsFeedback && (
+                  <div
+                    className={`p-2.5 rounded-lg text-xs flex items-center gap-2 border ${
+                      labelsFeedback.type === "success"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                        : "bg-red-50 border-red-200 text-red-700"
+                    }`}
+                  >
+                    {labelsFeedback.type === "success" ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+                    )}
+                    <span>{labelsFeedback.message}</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

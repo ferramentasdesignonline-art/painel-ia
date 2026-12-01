@@ -170,6 +170,16 @@ export async function POST(request: Request, { params }: { params: { token: stri
         await updateNocoDBOnboarding(onboarding.token || params.token, {
           whatsapp_conectado: true,
         })
+
+        // Assim que conecta pela primeira vez, garante as 21 etiquetas padrão no WhatsApp Business
+        if (!onboarding.whatsapp_conectado) {
+          try {
+            const { syncStandardLabelsUazapi } = await import("@/lib/wacloud/uazapi")
+            await syncStandardLabelsUazapi(instToken, 2)
+          } catch (lblErr) {
+            console.warn("[Onboarding] Aviso ao criar etiquetas padrão após conexão:", lblErr)
+          }
+        }
       }
 
       return NextResponse.json({

@@ -286,5 +286,181 @@ export async function fetchUazapiLabels(token: string) {
     return [];
   }
   const data = await res.json().catch(() => []);
-  return data as any[];
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.data)) return data.data;
+  if (Array.isArray(data?.labels)) return data.labels;
+  if (Array.isArray(data?.etiquetas)) return data.etiquetas;
+  return [];
+}
+
+export const ETIQUETAS_PADRAO_IA: string[] = [
+  'Cliente',
+  'Visita - Agendada',
+  'Visita - Realizada',
+  'Oportunidade - Ficha Aprovada | Troca | Entrada',
+  'Em atendimento | Recontratar',
+  'Ficha Reprovada',
+  'Ficha Aprovada',
+  'Perdido | Desqualificado | Sem resposta',
+  'Perdido | Qualificado',
+  'Canal | WebMotors',
+  'Canal | Icarros',
+  'Canal | OLX',
+  'Canal | MercadoLivre',
+  'Canal | MobiAuto',
+  'Canal | NaPista',
+  'Canal | UsadosBR',
+  'Canal | AutoLine',
+  'Canal | Facebook Marketplace',
+  'Canal | Instagram Ads',
+  'Canal | Facebook Ads',
+  'Canal | Desconhecido',
+];
+
+function normalizeLabelName(nome: string): string {
+  return String(nome || '')
+    .normalize('NFC')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+export interface SyncLabelsResult {
+  ok: boolean;
+  total_padrao: number;
+  ja_existiam: number;
+  criadas: number;
+  falhas: number;
+  criadas_nomes: string[];
+  falhas_detalhes: Array<{ name: string; error: string }>;
+  error?: string;
+}
+
+/**
+ * Consulta as etiquetas existentes na instância Uazapi, identifica quais das 21
+ * etiquetas padrão de IA ainda não existem e cria apenas as faltantes (cor 2).
+ */
+export async function syncStandardLabelsUazapi(
+  instanceToken: string,
+  color: number = 2
+): Promise<SyncLabelsResult> {
+  if (!instanceToken || !instanceToken.trim()) {
+    return {
+      ok: false,
+      total_padrao: ETIQUETAS_PADRAO_IA.length,
+      ja_existiam: 0,
+      criadas: 0,
+      falhas: 0,
+      criadas_nomes: [],
+      falhas_detalhes: [],
+      error: 'Token da instância não informado.',
+    };
+  }
+
+  const cleanToken = instanceToken.trim();
+
+  // 1. Consulta etiquetas atuais da instância
+  const listRes = await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/labels`, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      token: cleanToken,
+    },
+    cache: 'no-store',
+  });
+
+  if (!listRes.ok) {
+    const errText = await listRes.text().catch(() => '');
+    return {
+      ok: false,
+      total_padrao: ETIQUETAS_PADRAO_IA.length,
+      ja_existiam: 0,
+      criadas: 0,
+      falhas: 0,
+      criadas_nomes: [],
+      falhas_detalhes: [],
+      error: `Falha ao consultar etiquetas na Uazapi (HTTP ${listRes.status}): ${errText.slice(0, 150)}`,
+    };
+  }
+
+  const rawData = await listRes.json().catch(() => []);
+  const existentes: any[] = Array.isArray(rawData)
+    ? rawData
+    : Array.isArray(rawData?.data)
+    ? rawData.data
+    : Array.isArray(rawData?.labels)
+    ? rawData.labels
+    : Array.isArray(rawData?.etiquetas)
+    ? rawData.etiquetas
+    : typeof rawData?.name === 'string'
+    ? [rawData]
+    : [];
+
+  const existingSet = new Set<string>();
+  for (const et of existentes) {
+    const k = normalizeLabelName(et?.name || '');
+    if (k) existingSet.add(k);
+  }
+
+  // 2. Identifica faltantes
+  const faltantes: string[] = [];
+  let jaExistiam = 0;
+  for (const name of ETIQUETAS_PADRAO_IA) {
+    if (existingSet.has(normalizeLabelName(name))) {
+      jaExistiam++;
+    } else {
+      faltantes.push(name);
+    }
+  }
+
+  // 3. Cria apenas as etiquetas faltantes (POST /label/edit com labelid: "new" e color: 2)
+  const criadasNomes: string[] = [];
+  const falhasDetalhes: Array<{ name: string; error: string }> = [];
+
+  for (let i = 0; i < faltantes.length; i++) {
+    const name = faltantes[i];
+    try {
+      const editRes = await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/label/edit`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          token: cleanToken,
+        },
+        body: JSON.stringify({
+          labelid: 'new',
+          name,
+          color,
+        }),
+        cache: 'no-store',
+      });
+
+      if (editRes.ok) {
+        criadasNomes.push(name);
+      } else {
+        const errBody = await editRes.text().catch(() => '');
+        falhasDetalhes.push({
+          name,
+          error: `HTTP ${editRes.status}: ${errBody.slice(0, 120)}`,
+        });
+      }
+    } catch (e: any) {
+      falhasDetalhes.push({ name, error: e?.message || 'Erro de rede' });
+    }
+
+    // Pausa leve entre criações para estabilidade no WhatsApp Business
+    if (i < faltantes.length - 1) {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+
+  return {
+    ok: falhasDetalhes.length === 0,
+    total_padrao: ETIQUETAS_PADRAO_IA.length,
+    ja_existiam: jaExistiam,
+    criadas: criadasNomes.length,
+    falhas: falhasDetalhes.length,
+    criadas_nomes: criadasNomes,
+    falhas_detalhes: falhasDetalhes,
+  };
 }

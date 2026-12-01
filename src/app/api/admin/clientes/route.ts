@@ -158,14 +158,17 @@ export async function POST(request: Request) {
     }
 
     // 4. Se houver nome_instancia, vincular com o token real da Uazapi (SEM duplicar na Uazapi)
-    //    E se for cliente Com IA, configura automaticamente o webhook oficial da IA Concessionária na instância
+    //    E se for cliente Com IA, configura automaticamente o webhook oficial da IA Concessionária
+    //    e cria as 21 etiquetas padrão no WhatsApp Business (se a instância já estiver conectada).
     const clientIdRef = nocoClient?.Id || dbData?.id
     let webhookConfigured = false
+    let labelsSyncResult: any = null
     if (nome_instancia && clientIdRef) {
       try {
         const {
           syncOrLinkUazapiInstance,
           configureUazapiWebhook,
+          syncStandardLabelsUazapi,
           IA_CONCESSIONARIA_WEBHOOK_URL,
         } = await import('@/lib/wacloud/uazapi')
         const linkedInst = await syncOrLinkUazapiInstance(nome_instancia, clientIdRef)
@@ -176,6 +179,15 @@ export async function POST(request: Request) {
           webhookConfigured = whResult.ok
           if (!whResult.ok) {
             console.warn("Aviso ao configurar webhook IA na criação do cliente:", whResult.data)
+          }
+
+          // Se a instância já estiver conectada, já garante todas as 21 etiquetas padrão
+          if (linkedInst?.status === 'connected') {
+            try {
+              labelsSyncResult = await syncStandardLabelsUazapi(resolvedToken, 2)
+            } catch (lblErr) {
+              console.warn("Aviso ao sincronizar etiquetas na criação do cliente:", lblErr)
+            }
           }
         }
 
@@ -202,7 +214,12 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { success: true, data: finalClient, webhook_configured: webhookConfigured },
+      {
+        success: true,
+        data: finalClient,
+        webhook_configured: webhookConfigured,
+        labels_sync: labelsSyncResult,
+      },
       { status: 201 }
     )
   } catch (error: any) {
