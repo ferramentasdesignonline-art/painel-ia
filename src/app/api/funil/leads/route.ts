@@ -296,14 +296,15 @@ export async function GET(request: Request) {
     });
   } else if (isNocoDB) {
     const diasAtras = periodo === '7d' ? 7 : periodo === '30d' ? 30 : 90;
+    const instName = cliente.nome_instancia || cliente.whatsapp_instancia || cliente.nome;
     const [leadsData, blockedSet] = await Promise.all([
       getNocoDBLeads(cliente.tabela_leads, {
         from: dataInicioStr || undefined,
         to: dataFimStr || undefined,
         diasAtras: dataInicioStr ? undefined : diasAtras,
-        nomeInstancia: cliente.nome_instancia || cliente.nome,
+        nomeInstancia: instName,
       }),
-      cliente.tabela_bloqueios ? getNocoDBBlockedNumbers(cliente.tabela_bloqueios) : Promise.resolve(new Set<string>()),
+      cliente.tabela_bloqueios ? getNocoDBBlockedNumbers(cliente.tabela_bloqueios, instName) : Promise.resolve(new Set<string>()),
     ]);
     leads = leadsData;
     numerosBloqueados = blockedSet;

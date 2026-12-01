@@ -330,12 +330,12 @@ export async function POST(request: Request) {
     // 4. Bloqueia a IA automaticamente na tabela_bloqueios apenas para clientes com IA
     if (!isSemIAClient && clientConfig.tabela_bloqueios) {
       const pureWith55 = pureNumbers.startsWith('55') ? pureNumbers : `55${pureNumbers}`
-      const instanciaNome = clientConfig.whatsapp_instancia || clientConfig.nome.replace(/\s+/g, '')
+      const instanciaNome = clientConfig.nome_instancia || clientConfig.whatsapp_instancia || clientConfig.nome.replace(/\s+/g, '')
       const numeroClientePadrao = `${instanciaNome} ${pureWith55}@s.whatsapp.net block`
 
       if (isNocoDB) {
         try {
-          await addNocoDBBloqueio(clientConfig.tabela_bloqueios, numeroClientePadrao);
+          await addNocoDBBloqueio(clientConfig.tabela_bloqueios, numeroClientePadrao, instanciaNome);
         } catch (e: any) {
           console.error("Erro ao criar bloqueio humano NocoDB:", e);
         }

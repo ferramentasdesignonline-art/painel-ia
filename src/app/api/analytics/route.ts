@@ -339,7 +339,7 @@ export async function GET(request: Request) {
     const blockedNumbers = (isSemIA || !clientConfig.tabela_bloqueios)
       ? new Set<string>()
       : isNocoDB
-      ? await getNocoDBBlockedNumbers(clientConfig.tabela_bloqueios)
+      ? await getNocoDBBlockedNumbers(clientConfig.tabela_bloqueios, nomeInstancia)
       : await getAllBlockedNumbers(supabaseAdmin, clientConfig.tabela_bloqueios);
 
     for (const lead of leadsFiltrados) {

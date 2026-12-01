@@ -3,6 +3,49 @@ import { extractLabelsArray } from "../funil/calcular-etapa"
 const NOCODB_URL = (process.env.NOCODB_URL || "https://evolution-nocodb.4lap5g.easypanel.host").replace(/\/+$/, "")
 const NOCODB_TOKEN = process.env.NOCODB_API_TOKEN || "9Qz7ETxba8JnXq3B0e9ybHaSiDar6hLqYBIIkg7u"
 
+export function isUnifiedIALeadsTable(tableName?: string | null): boolean {
+  if (!tableName) return false
+  const clean = tableName.toLowerCase().trim()
+  return clean === "ia_concessionarias_leads" || clean === "m8pcd65m2rfvpnb"
+}
+
+export function isUnifiedIABloqueiosTable(tableName?: string | null): boolean {
+  if (!tableName) return false
+  const clean = tableName.toLowerCase().trim()
+  return clean === "ia_concessionarias_bloqueio_de_mensagens" || clean === "m4xh15f8keik18x"
+}
+
+export function isUnifiedIAMemoriaTable(tableName?: string | null): boolean {
+  if (!tableName) return false
+  const clean = tableName.toLowerCase().trim()
+  return clean === "ia_concessionarias_memoria_mensagem" || clean === "m3dxwg2rtv9q3va"
+}
+
+export function isUnifiedIAEstoqueTable(tableName?: string | null): boolean {
+  if (!tableName) return false
+  const clean = tableName.toLowerCase().trim()
+  return clean === "ia_concessionarias_estoque" || clean === "m9udtapg7mx4jrh"
+}
+
+function matchesInstanciaBloqueio(numeroCliente: string, nomeInstancia: string): boolean {
+  const raw = String(numeroCliente || "").trim().toLowerCase()
+  const inst = String(nomeInstancia || "").trim().toLowerCase()
+  if (!raw || !inst) return false
+  return raw === inst || raw.startsWith(`${inst} `) || raw.startsWith(`${inst}_`) || raw.startsWith(`${inst}-`)
+}
+
+export function formatUnifiedBloqueioKey(telefone: string, nomeInstancia?: string | null): string {
+  const digits = String(telefone || "").replace(/@.*$/, "").replace(/\D/g, "")
+  const withCountry = digits && !digits.startsWith("55") && (digits.length === 10 || digits.length === 11)
+    ? `55${digits}`
+    : digits
+  const inst = String(nomeInstancia || "").trim()
+  if (inst) {
+    return `${inst} ${withCountry}@s.whatsapp.net block`
+  }
+  return `${withCountry}@s.whatsapp.net`
+}
+
 export function isNocoDBClient(clientConfig: any): boolean {
   if (!clientConfig) return false
   return Boolean(
@@ -11,7 +54,11 @@ export function isNocoDBClient(clientConfig: any): boolean {
     clientConfig.banco_provider === "nocodb" ||
     clientConfig.tabela_leads?.includes("semia") ||
     clientConfig.tabela_leads?.includes("cr_motors") ||
+    clientConfig.tabela_leads?.includes("ia_concessionarias") ||
+    clientConfig.tabela_bloqueios?.includes("ia_concessionarias") ||
+    clientConfig.tabela_memoria?.includes("ia_concessionarias") ||
     clientConfig.tabela_estoque?.includes("cr_motors") ||
+    clientConfig.tabela_estoque?.includes("ia_concessionarias") ||
     clientConfig.tabela_estoque?.startsWith("m0") ||
     (!clientConfig.supabase_url && clientConfig.tabela_leads)
   )
@@ -107,9 +154,12 @@ export async function getNocoDBLeads(
   const maxRows = 25000
 
   const isSemia = tableName.toLowerCase().includes("semia")
+  const isUnifiedIA = isUnifiedIALeadsTable(tableName)
   let whereQuery = ""
   if (isSemia && options?.nomeInstancia) {
     whereQuery = `&where=${encodeURIComponent(`(nome_instancia,eq,${options.nomeInstancia})`)}`
+  } else if (isUnifiedIA && options?.nomeInstancia) {
+    whereQuery = `&where=${encodeURIComponent(`(instancia,eq,${options.nomeInstancia.trim()})`)}`
   }
 
   while (offset < maxRows) {
@@ -174,16 +224,22 @@ export async function getNocoDBLeads(
   return allLeads
 }
 
-export async function getNocoDBBlockedNumbers(tableName: string): Promise<Set<string>> {
+export async function getNocoDBBlockedNumbers(tableName: string, nomeInstancia?: string): Promise<Set<string>> {
   const blocked = new Set<string>()
   if (!tableName) return blocked
 
   const tableId = await getNocoDBTableId(tableName)
   if (!tableId) return blocked
 
+  const isUnified = isUnifiedIABloqueiosTable(tableName)
+  const cleanInst = nomeInstancia ? nomeInstancia.trim() : ""
+  const whereQuery = isUnified && cleanInst
+    ? `&where=${encodeURIComponent(`(numero_cliente,like,${cleanInst}%)`)}`
+    : ""
+
   try {
     const res = await fetch(
-      `${NOCODB_URL}/api/v2/tables/${tableId}/records?limit=5000`,
+      `${NOCODB_URL}/api/v2/tables/${tableId}/records?limit=5000${whereQuery}`,
       {
         headers: { "xc-token": NOCODB_TOKEN },
         cache: "no-store",
@@ -195,6 +251,9 @@ export async function getNocoDBBlockedNumbers(tableName: string): Promise<Set<st
       if (b.bloqueio_existe === false) continue
       const num = b.numero_cliente || b.telefone
       if (!num) continue
+      if (isUnified && cleanInst && !matchesInstanciaBloqueio(String(num), cleanInst)) {
+        continue
+      }
       const digits = String(num).replace(/\D/g, "")
       if (digits) {
         blocked.add(digits)
@@ -213,14 +272,20 @@ export async function getNocoDBBlockedNumbers(tableName: string): Promise<Set<st
   return blocked
 }
 
-export async function getClientBloqueiosNocoDB(tableName: string): Promise<any[]> {
+export async function getClientBloqueiosNocoDB(tableName: string, nomeInstancia?: string): Promise<any[]> {
   if (!tableName) return []
   const tableId = await getNocoDBTableId(tableName)
   if (!tableId) return []
 
+  const isUnified = isUnifiedIABloqueiosTable(tableName)
+  const cleanInst = nomeInstancia ? nomeInstancia.trim() : ""
+  const whereQuery = isUnified && cleanInst
+    ? `&where=${encodeURIComponent(`(numero_cliente,like,${cleanInst}%)`)}`
+    : ""
+
   try {
     const res = await fetch(
-      `${NOCODB_URL}/api/v2/tables/${tableId}/records?limit=5000`,
+      `${NOCODB_URL}/api/v2/tables/${tableId}/records?limit=5000${whereQuery}`,
       {
         headers: { "xc-token": NOCODB_TOKEN },
         cache: "no-store",
@@ -229,7 +294,13 @@ export async function getClientBloqueiosNocoDB(tableName: string): Promise<any[]
     if (!res.ok) return []
     const data = await res.json()
     return (data.list || [])
-      .filter((b: any) => b.bloqueio_existe !== false)
+      .filter((b: any) => {
+        if (b.bloqueio_existe === false) return false
+        if (isUnified && cleanInst) {
+          return matchesInstanciaBloqueio(String(b.numero_cliente || b.telefone || ""), cleanInst)
+        }
+        return true
+      })
       .map((b: any) => ({
         id: b.Id || b.id,
         numero_cliente: b.numero_cliente || b.telefone,
@@ -242,9 +313,26 @@ export async function getClientBloqueiosNocoDB(tableName: string): Promise<any[]
   }
 }
 
-export async function addNocoDBBloqueio(tableName: string, numero_cliente: string): Promise<any> {
+export async function addNocoDBBloqueio(
+  tableName: string,
+  numero_cliente: string,
+  nomeInstancia?: string
+): Promise<any> {
   const tableId = await getNocoDBTableId(tableName)
   if (!tableId) throw new Error("Tabela de bloqueios não encontrada no NocoDB")
+
+  const isUnified = isUnifiedIABloqueiosTable(tableName)
+  const cleanInst = nomeInstancia ? nomeInstancia.trim() : ""
+  let finalNumero = numero_cliente
+
+  if (isUnified && cleanInst) {
+    // Garante formato exato: "{instancia} {telefone}@s.whatsapp.net block"
+    if (!matchesInstanciaBloqueio(finalNumero, cleanInst)) {
+      finalNumero = formatUnifiedBloqueioKey(numero_cliente, cleanInst)
+    } else if (!finalNumero.toLowerCase().endsWith(" block")) {
+      finalNumero = `${finalNumero.trim()} block`
+    }
+  }
 
   const res = await fetch(`${NOCODB_URL}/api/v2/tables/${tableId}/records`, {
     method: "POST",
@@ -253,7 +341,7 @@ export async function addNocoDBBloqueio(tableName: string, numero_cliente: strin
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      numero_cliente,
+      numero_cliente: finalNumero,
       bloqueio_existe: true,
     }),
   })

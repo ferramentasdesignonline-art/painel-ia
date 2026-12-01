@@ -63,12 +63,14 @@ export async function GET(request: Request) {
       )
     }
 
+    const instName = clientConfig.nome_instancia || clientConfig.whatsapp_instancia || clientConfig.nome
+
     // 1. Carregar Bloqueios
     let blockedPhones = new Set<string>()
     if (clientConfig.tabela_bloqueios) {
       try {
         if (isNoco) {
-          blockedPhones = await getNocoDBBlockedNumbers(clientConfig.tabela_bloqueios)
+          blockedPhones = await getNocoDBBlockedNumbers(clientConfig.tabela_bloqueios, instName)
         } else if (clientDb) {
           blockedPhones = await getAllBlockedNumbers(clientDb, clientConfig.tabela_bloqueios)
         }
@@ -83,7 +85,8 @@ export async function GET(request: Request) {
       try {
         if (isNoco) {
           const { listarEstoqueCliente } = await import("@/lib/estoque/service")
-          estoqueList = await listarEstoqueCliente(clientConfig.tabela_estoque)
+          const estRes = await listarEstoqueCliente(clientConfig.tabela_estoque, instName)
+          estoqueList = Array.isArray(estRes) ? estRes : [...(estRes?.ativos || [])]
         } else if (clientDb) {
           const { data: est } = await clientDb.from(clientConfig.tabela_estoque).select('*')
           estoqueList = est || []
@@ -97,7 +100,6 @@ export async function GET(request: Request) {
     let leadsList: any[] = []
     if (isSemIA) {
       const { getWacloudContatos } = await import('@/lib/nocodb/wacloud')
-      const instName = clientConfig.whatsapp_instancia || clientConfig.nome_instancia || clientConfig.nome
       const contatos = await getWacloudContatos({ nomeInstancia: instName, limit: 10000 })
       leadsList = contatos.filter((c: any) => {
         const dStr = c.created_at || c.CreatedAt || c.atualizado_em
@@ -106,7 +108,11 @@ export async function GET(request: Request) {
         return dt >= startDate && dt <= endDate
       })
     } else if (isNoco) {
-      leadsList = await getNocoDBLeads(clientConfig.tabela_leads, { from: startIso, to: endIso })
+      leadsList = await getNocoDBLeads(clientConfig.tabela_leads, {
+        from: startIso,
+        to: endIso,
+        nomeInstancia: instName,
+      })
     } else if (clientDb) {
       let offset = 0
       while (true) {
@@ -128,10 +134,9 @@ export async function GET(request: Request) {
     let msgsList: any[] = []
     if (isSemIA) {
       const { getWacloudMensagens } = await import('@/lib/nocodb/wacloud')
-      const instName = clientConfig.whatsapp_instancia || clientConfig.nome_instancia || clientConfig.nome
       msgsList = await getWacloudMensagens("", instName, 20000)
     } else if (isNoco && clientConfig.tabela_memoria) {
-      const { getNocoDBTableId } = await import("@/lib/nocodb/service")
+      const { getNocoDBTableId, isUnifiedIAMemoriaTable } = await import("@/lib/nocodb/service")
       const tId = await getNocoDBTableId(clientConfig.tabela_memoria)
       if (tId) {
         const NOCODB_URL = process.env.NOCODB_URL || "https://evolution-nocodb.4lap5g.easypanel.host"
@@ -142,7 +147,21 @@ export async function GET(request: Request) {
         })
         if (res.ok) {
           const d = await res.json()
-          msgsList = d.list || []
+          const rawMsgs = d.list || []
+          if (isUnifiedIAMemoriaTable(clientConfig.tabela_memoria)) {
+            // Memória compartilhada: mantém apenas mensagens referentes aos leads desta instância
+            const leadTails = new Set<string>()
+            for (const l of leadsList) {
+              const p = String(l.telefone || l.phone || "").replace(/\D/g, "")
+              if (p.length >= 8) leadTails.add(p.slice(-8))
+            }
+            msgsList = rawMsgs.filter((m: any) => {
+              const s = String(m.session_id || "").replace(/\D/g, "")
+              return s.length >= 8 && leadTails.has(s.slice(-8))
+            })
+          } else {
+            msgsList = rawMsgs
+          }
         }
       }
     } else if (clientDb && clientConfig.tabela_memoria) {

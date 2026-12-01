@@ -278,16 +278,17 @@ export async function GET(request: Request) {
         };
       });
     } else {
+      const instName = clientConfig.nome_instancia || clientConfig.whatsapp_instancia || clientConfig.nome;
       const [leadsRes, blockedRes] = await Promise.all([
         isNocoDB
           ? getNocoDBLeads(clientConfig.tabela_leads, {
               from,
               to,
-              nomeInstancia: clientConfig.nome_instancia || clientConfig.nome,
+              nomeInstancia: instName,
             })
           : getClientLeads(supabaseAdmin, clientConfig.tabela_leads, { from, to }),
         isNocoDB
-          ? (clientConfig.tabela_bloqueios ? getNocoDBBlockedNumbers(clientConfig.tabela_bloqueios) : Promise.resolve(new Set<string>()))
+          ? (clientConfig.tabela_bloqueios ? getNocoDBBlockedNumbers(clientConfig.tabela_bloqueios, instName) : Promise.resolve(new Set<string>()))
           : getAllBlockedNumbers(supabaseAdmin, clientConfig.tabela_bloqueios)
       ]);
       leadsIA = leadsRes;

@@ -60,7 +60,8 @@ export async function GET(request: Request) {
     }
 
     if (isNocoDBClient(clientConfig)) {
-      const bloqueios = await getClientBloqueiosNocoDB(clientConfig.tabela_bloqueios)
+      const instName = clientConfig.nome_instancia || clientConfig.whatsapp_instancia || clientConfig.nome
+      const bloqueios = await getClientBloqueiosNocoDB(clientConfig.tabela_bloqueios, instName)
       return NextResponse.json({ data: deduplicarBloqueios(bloqueios) }, { status: 200 })
     }
 
@@ -110,9 +111,10 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Tabela de bloqueios não configurada" }, { status: 400 })
       }
       const limpo = telefone.replace(/@s\.whatsapp\.net/gi, '').replace(/@c\.us/gi, '').replace(/\D/g, '')
-      const instanciaNome = clientConfig.whatsapp_instancia || clientConfig.nome.replace(/\s+/g, '')
-      const numeroClientePadrao = `${instanciaNome} ${limpo}@s.whatsapp.net block`
-      await addNocoDBBloqueio(clientConfig.tabela_bloqueios, numeroClientePadrao)
+      const limpoCom55 = limpo && !limpo.startsWith('55') && (limpo.length === 10 || limpo.length === 11) ? `55${limpo}` : limpo
+      const instanciaNome = clientConfig.nome_instancia || clientConfig.whatsapp_instancia || clientConfig.nome.replace(/\s+/g, '')
+      const numeroClientePadrao = `${instanciaNome} ${limpoCom55}@s.whatsapp.net block`
+      await addNocoDBBloqueio(clientConfig.tabela_bloqueios, numeroClientePadrao, instanciaNome)
       return NextResponse.json({ success: true, message: "Bloqueio criado com sucesso" }, { status: 200 })
     }
 
@@ -187,7 +189,8 @@ export async function DELETE(request: Request) {
       if (!clientConfig.tabela_bloqueios) {
         return NextResponse.json({ error: "Tabela de bloqueios não configurada" }, { status: 400 })
       }
-      const bloqueios = await getClientBloqueiosNocoDB(clientConfig.tabela_bloqueios)
+      const instName = clientConfig.nome_instancia || clientConfig.whatsapp_instancia || clientConfig.nome
+      const bloqueios = await getClientBloqueiosNocoDB(clientConfig.tabela_bloqueios, instName)
       const limpo = String(numero_cliente).replace(/\D/g, '')
       const match = bloqueios.find((b: any) => {
         const bLimpo = String(b.numero_cliente || '').replace(/\D/g, '')

@@ -621,6 +621,8 @@ export default function EditarClientePage() {
             data.supabase_url === "nocodb" ||
             data.tabela_estoque?.includes("cr_motors") ||
             data.tabela_leads?.includes("cr_motors") ||
+            data.tabela_leads?.includes("ia_concessionarias") ||
+            data.tabela_estoque?.includes("ia_concessionarias") ||
             data.tabela_estoque?.startsWith("m0")
           )
           const detectedProvider = isNocoDB ? 'nocodb' : 'supabase'
@@ -2044,11 +2046,30 @@ export default function EditarClientePage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 mb-4 text-xs text-gray-500">
+            <div className="flex flex-wrap items-center gap-2 mb-4 text-xs text-gray-500">
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-gray-100 font-medium text-gray-700">
                 {bancoProvider === 'nocodb' ? '🟢 Conectado ao NocoDB' : '🔵 Conectado ao Supabase'}
               </span>
               <span>• {loadingTables ? "Carregando tabelas..." : `${tables.length} tabelas encontradas`}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setBancoProvider('nocodb')
+                  setModuloEstoqueAtivo(true)
+                  setFormData((prev) => ({
+                    ...prev,
+                    tabela_leads: "ia_concessionarias_leads",
+                    tabela_bloqueios: "ia_concessionarias_bloqueio_de_mensagens",
+                    tabela_memoria: "ia_concessionarias_memoria_mensagem",
+                    tabela_estoque: "ia_concessionarias_estoque",
+                  }))
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-[11px] transition-colors cursor-pointer"
+                title="Preenche automaticamente as 4 tabelas unificadas (filtradas pela instância do cliente)"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Usar Tabelas Padrão (IA Concessionárias)
+              </button>
               <button
                 type="button"
                 onClick={() => fetchTables(bancoProvider)}

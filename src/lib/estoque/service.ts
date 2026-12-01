@@ -162,13 +162,22 @@ function normalizeVehicle(raw: any, ativo: boolean): VeiculoEstoque {
   }
 }
 
+function isUnifiedIAEstoque(cleanName: string): boolean {
+  return cleanName === "ia_concessionarias_estoque" || cleanName === "m9udtapg7mx4jrh"
+}
+
 export async function listarEstoqueCliente(tabelaEstoque: string, nomeInstancia?: string) {
   const tableMap = await getNocoDBTableMap()
   const cleanName = (tabelaEstoque || "").toLowerCase().trim()
   const activeMeta = tableMap[cleanName]
 
   const isSharedSemia = cleanName === "semia_estoque" && Boolean(nomeInstancia)
-  const filterQuery = isSharedSemia ? `&where=(nome_instancia,eq,${encodeURIComponent(nomeInstancia!)})` : ""
+  const isSharedUnifiedIA = isUnifiedIAEstoque(cleanName) && Boolean(nomeInstancia)
+  const filterQuery = isSharedSemia
+    ? `&where=${encodeURIComponent(`(nome_instancia,eq,${nomeInstancia!.trim()})`)}`
+    : isSharedUnifiedIA
+    ? `&where=${encodeURIComponent(`(instancia,eq,${nomeInstancia!.trim()})`)}`
+    : ""
 
   if (activeMeta) {
     // 1. Tabela ativa no NocoDB
@@ -180,7 +189,7 @@ export async function listarEstoqueCliente(tabelaEstoque: string, nomeInstancia?
     const veiculosAtivos = (dataAtivos.list || []).map((r: any) => normalizeVehicle(r, true))
 
     // 2. Tabela de inativos no NocoDB (${cleanName}_inativo)
-    const inativoName = `${cleanName}_inativo`
+    const inativoName = cleanName === "m9udtapg7mx4jrh" ? "ia_concessionarias_estoque_inativo" : `${cleanName}_inativo`
     const inativoMeta = tableMap[inativoName]
 
     let veiculosInativos: VeiculoEstoque[] = []
@@ -222,14 +231,16 @@ export async function alternarStatusVeiculo(
   tabelaEstoque: string,
   id: number | string,
   tornarAtivo: boolean,
-  chaveExterna?: string
+  chaveExterna?: string,
+  nomeInstancia?: string
 ) {
   const tableMap = await getNocoDBTableMap()
   const cleanName = (tabelaEstoque || "").toLowerCase().trim()
   const activeMeta = tableMap[cleanName]
+  const isUnifiedIA = isUnifiedIAEstoque(cleanName)
 
   if (activeMeta) {
-    const inativoName = `${cleanName}_inativo`
+    const inativoName = cleanName === "m9udtapg7mx4jrh" ? "ia_concessionarias_estoque_inativo" : `${cleanName}_inativo`
     let inativoMeta = tableMap[inativoName]
 
     // Se a tabela inativa ainda não existir no NocoDB, cria dinamicamente na mesma base
@@ -274,22 +285,32 @@ export async function alternarStatusVeiculo(
     }
 
     // 2. Montar payload para a tabela de destino
-    const payload = {
+    const anoMatches = item.ano ? String(item.ano).match(/\d{4}/g) : null
+    const anoNumerico = anoMatches && anoMatches.length > 0 ? parseInt(anoMatches[anoMatches.length - 1], 10) : (item.ano && !isNaN(Number(item.ano)) ? Number(item.ano) : null)
+    const payload: any = {
       chave_externa: item.chave_externa || String(Date.now()),
       marca: item.marca || "",
       modelo: item.modelo || "",
       versao: item.versao || null,
-      ano: item.ano ? Number(item.ano) : null,
+      ano: isUnifiedIA && tornarAtivo ? (item.ano ? String(item.ano) : null) : anoNumerico,
       cor: item.cor || null,
       quilometragem: item.quilometragem ? String(item.quilometragem) : null,
       combustivel: item.combustivel || null,
       cambio: item.cambio || null,
       valor_venda: item.valor_venda || null,
-      fotos: item.fotos || { fotos: [] },
-      opcionais: item.opcionais || null,
+      fotos: item.fotos || (isUnifiedIA ? [] : { fotos: [] }),
+      opcionais: item.opcionais || (isUnifiedIA ? [] : null),
       subcategoria: item.subcategoria || null,
       tipo: item.tipo || null,
       atualizado_em: new Date().toISOString().split("T")[0],
+    }
+
+    if (isUnifiedIA) {
+      payload.instancia = item.instancia || nomeInstancia || null
+    } else if (item.nome_instancia || nomeInstancia) {
+      if (cleanName === "semia_estoque") {
+        payload.nome_instancia = item.nome_instancia || nomeInstancia
+      }
     }
 
     // 3. Inserir na tabela de destino
@@ -335,6 +356,7 @@ export async function criarVeiculo(tabelaEstoque: string, dados: Partial<Veiculo
   const tableMap = await getNocoDBTableMap()
   const cleanName = (tabelaEstoque || "").toLowerCase().trim()
   const activeMeta = tableMap[cleanName]
+  const isUnifiedIA = isUnifiedIAEstoque(cleanName)
 
   if (activeMeta) {
     const payload: any = {
@@ -342,21 +364,25 @@ export async function criarVeiculo(tabelaEstoque: string, dados: Partial<Veiculo
       marca: dados.marca || "",
       modelo: dados.modelo || "",
       versao: dados.versao || null,
-      ano: dados.ano ? Number(dados.ano) : null,
+      ano: isUnifiedIA ? (dados.ano ? String(dados.ano) : null) : (dados.ano ? Number(dados.ano) : null),
       cor: dados.cor || null,
       quilometragem: dados.quilometragem ? String(dados.quilometragem) : null,
       combustivel: dados.combustivel || null,
       cambio: dados.cambio || null,
       valor_venda: dados.valor_venda || null,
-      fotos: { fotos: dados.fotos || [] },
-      opcionais: dados.opcionais ? { fotos: Array.isArray(dados.opcionais) ? dados.opcionais : [dados.opcionais] } : null,
+      fotos: isUnifiedIA ? (dados.fotos || []) : { fotos: dados.fotos || [] },
+      opcionais: isUnifiedIA
+        ? (dados.opcionais ? (Array.isArray(dados.opcionais) ? dados.opcionais : [dados.opcionais]) : [])
+        : (dados.opcionais ? { fotos: Array.isArray(dados.opcionais) ? dados.opcionais : [dados.opcionais] } : null),
       subcategoria: dados.subcategoria || null,
       tipo: dados.tipo || null,
       atualizado_em: new Date().toISOString().split("T")[0],
     }
 
-    if (dados.nome_instancia) {
-      payload.nome_instancia = dados.nome_instancia
+    if (isUnifiedIA && dados.nome_instancia) {
+      payload.instancia = dados.nome_instancia.trim()
+    } else if (dados.nome_instancia && cleanName === "semia_estoque") {
+      payload.nome_instancia = dados.nome_instancia.trim()
     }
 
     const res = await fetch(`${NOCODB_URL}/api/v2/tables/${activeMeta.id}/records`, {
@@ -383,7 +409,8 @@ export async function editarVeiculo(tabelaEstoque: string, id: number | string, 
   const tableMap = await getNocoDBTableMap()
   const cleanName = (tabelaEstoque || "").toLowerCase().trim()
   const activeMeta = tableMap[cleanName]
-  const inativoMeta = tableMap[`${cleanName}_inativo`]
+  const isUnifiedIA = isUnifiedIAEstoque(cleanName)
+  const inativoMeta = tableMap[cleanName === "m9udtapg7mx4jrh" ? "ia_concessionarias_estoque_inativo" : `${cleanName}_inativo`]
   const tableId = ativo ? activeMeta?.id : inativoMeta?.id
 
   if (tableId) {
@@ -395,15 +422,19 @@ export async function editarVeiculo(tabelaEstoque: string, id: number | string, 
     if (dados.marca !== undefined) payload.marca = dados.marca
     if (dados.modelo !== undefined) payload.modelo = dados.modelo
     if (dados.versao !== undefined) payload.versao = dados.versao
-    if (dados.ano !== undefined) payload.ano = dados.ano ? Number(dados.ano) : null
+    if (dados.ano !== undefined) {
+      payload.ano = isUnifiedIA && ativo ? (dados.ano ? String(dados.ano) : null) : (dados.ano ? Number(dados.ano) : null)
+    }
     if (dados.cor !== undefined) payload.cor = dados.cor
     if (dados.quilometragem !== undefined) payload.quilometragem = String(dados.quilometragem)
     if (dados.combustivel !== undefined) payload.combustivel = dados.combustivel
     if (dados.cambio !== undefined) payload.cambio = dados.cambio
     if (dados.valor_venda !== undefined) payload.valor_venda = dados.valor_venda
-    if (dados.fotos !== undefined) payload.fotos = { fotos: dados.fotos }
+    if (dados.fotos !== undefined) payload.fotos = isUnifiedIA ? dados.fotos : { fotos: dados.fotos }
     if (dados.opcionais !== undefined) {
-      payload.opcionais = { fotos: Array.isArray(dados.opcionais) ? dados.opcionais : [dados.opcionais] }
+      payload.opcionais = isUnifiedIA
+        ? (Array.isArray(dados.opcionais) ? dados.opcionais : [dados.opcionais])
+        : { fotos: Array.isArray(dados.opcionais) ? dados.opcionais : [dados.opcionais] }
     }
     if (dados.subcategoria !== undefined) payload.subcategoria = dados.subcategoria
     if (dados.tipo !== undefined) payload.tipo = dados.tipo
@@ -437,7 +468,7 @@ export async function excluirVeiculo(
   const tableMap = await getNocoDBTableMap()
   const cleanName = (tabelaEstoque || "").toLowerCase().trim()
   const activeMeta = tableMap[cleanName]
-  const inativoMeta = tableMap[`${cleanName}_inativo`]
+  const inativoMeta = tableMap[cleanName === "m9udtapg7mx4jrh" ? "ia_concessionarias_estoque_inativo" : `${cleanName}_inativo`]
   const tableId = ativo ? activeMeta?.id : inativoMeta?.id
 
   if (tableId) {

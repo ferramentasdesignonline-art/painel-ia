@@ -29,7 +29,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Parâmetros inválidos (id e tornarAtivo são obrigatórios)" }, { status: 400 })
     }
 
-    const result = await alternarStatusVeiculo(clientConfig.tabela_estoque, id, tornarAtivo, chave_externa)
+    const instancia = clientConfig.nome_instancia || clientConfig.whatsapp_instancia || clientConfig.slug
+    const result = await alternarStatusVeiculo(clientConfig.tabela_estoque, id, tornarAtivo, chave_externa, instancia)
     return NextResponse.json(result)
   } catch (error: any) {
     console.error("Erro ao alternar status do veículo:", error)

@@ -97,11 +97,12 @@ export async function GET(request: Request) {
       }
 
       // ── 1. Carregar Bloqueios do Cliente (Atendimento Humano) ──
+      const clientInstName = client.nome_instancia || client.whatsapp_instancia || client.nome
       let blockedNumbers = new Set<string>()
       if (client.tabela_bloqueios) {
         try {
           if (isNoco) {
-            blockedNumbers = await getNocoDBBlockedNumbers(client.tabela_bloqueios)
+            blockedNumbers = await getNocoDBBlockedNumbers(client.tabela_bloqueios, clientInstName)
           } else if (clientSupabaseAdmin) {
             blockedNumbers = await getAllBlockedNumbers(clientSupabaseAdmin, client.tabela_bloqueios)
           }
@@ -124,14 +125,13 @@ export async function GET(request: Request) {
       // ── 3. Carregar Leads do Período ──
       if (isSemIA) {
         try {
-          const instName = client.whatsapp_instancia || client.nome_instancia || client.nome
-          leads = await getNocoDBLeads('semia_contatos', { from, to, nomeInstancia: instName })
+          leads = await getNocoDBLeads('semia_contatos', { from, to, nomeInstancia: clientInstName })
         } catch (errSemIA) {
           error = errSemIA
         }
       } else if (isNoco) {
         try {
-          leads = await getNocoDBLeads(client.tabela_leads, { from, to })
+          leads = await getNocoDBLeads(client.tabela_leads, { from, to, nomeInstancia: clientInstName })
         } catch (errNoco) {
           error = errNoco
         }
