@@ -257,16 +257,16 @@ export default function EditarClientePage() {
     })
   }
 
-  const removeFollowupEtapa = (id: string) => {
-    setFollowupEtapas(prev => prev.filter(e => e.id !== id).map((e, idx) => ({ ...e, ordem: idx + 1 })))
+  const removeFollowupEtapa = (idxToRemove: number) => {
+    setFollowupEtapas(prev => prev.filter((_, i) => i !== idxToRemove).map((e, idx) => ({ ...e, ordem: idx + 1 })))
   }
 
-  const updateFollowupEtapa = (id: string, updates: Partial<FollowupEtapa>) => {
-    setFollowupEtapas(prev => prev.map(e => e.id === id ? { ...e, ...updates } : e))
+  const updateFollowupEtapa = (idxToUpdate: number, updates: Partial<FollowupEtapa>) => {
+    setFollowupEtapas(prev => prev.map((e, idx) => idx === idxToUpdate ? { ...e, ...updates } : e))
   }
 
   const resetToDefaultFollowup = () => {
-    setFollowupEtapas(DEFAULT_FOLLOWUP_ETAPAS)
+    setFollowupEtapas(DEFAULT_FOLLOWUP_ETAPAS.map(e => ({ ...e })))
   }
 
   const [buscandoCep, setBuscandoCep] = useState(false)
@@ -574,10 +574,23 @@ export default function EditarClientePage() {
           if (data.followup_config) {
             try {
               const parsed = typeof data.followup_config === "string" ? JSON.parse(data.followup_config) : data.followup_config
+              const normalizeEtapas = (rawList: any[]): FollowupEtapa[] =>
+                rawList.map((e: any, idx: number) => ({
+                  id: e?.id ? String(e.id) : `fu-loaded-${idx + 1}-${Math.random().toString(36).slice(2, 6)}`,
+                  ordem: idx + 1,
+                  tempo_valor: e?.tempo_valor !== undefined ? Number(e.tempo_valor) || 1 : (e?.tempo_horas !== undefined ? Number(e.tempo_horas) || 1 : 1),
+                  tempo_unidade: (e?.tempo_unidade === 'minutos' || e?.tempo_unidade === 'horas' || e?.tempo_unidade === 'dias') ? e.tempo_unidade : 'horas',
+                  tipo_mensagem: (e?.tipo_mensagem === 'ia_contextual' || e?.tipo_mensagem === 'fixo')
+                    ? e.tipo_mensagem
+                    : (e?.template && !e?.instrucao_ia ? 'fixo' : 'ia_contextual'),
+                  instrucao_ia: e?.instrucao_ia || e?.template || "",
+                  mensagem_fixa: e?.mensagem_fixa || e?.template || "",
+                }))
+
               if (parsed && typeof parsed === "object") {
                 if (Array.isArray(parsed)) {
                   if (parsed.length > 0) {
-                    setFollowupEtapas(parsed)
+                    setFollowupEtapas(normalizeEtapas(parsed))
                     setFollowupAtivo(true)
                   }
                 } else {
@@ -586,7 +599,7 @@ export default function EditarClientePage() {
                   if (parsed.cancelar_ao_responder !== undefined) setFollowupCancelarAoResponder(Boolean(parsed.cancelar_ao_responder))
                   if (parsed.acao_ao_esgotar) setFollowupAcaoAoEsgotar(parsed.acao_ao_esgotar)
                   if (Array.isArray(parsed.etapas) && parsed.etapas.length > 0) {
-                    setFollowupEtapas(parsed.etapas)
+                    setFollowupEtapas(normalizeEtapas(parsed.etapas))
                   }
                 }
               }
@@ -673,7 +686,14 @@ export default function EditarClientePage() {
           respeitar_horario_comercial: followupRespeitarHorario,
           cancelar_ao_responder: followupCancelarAoResponder,
           acao_ao_esgotar: followupAcaoAoEsgotar,
-          etapas: followupEtapas,
+          etapas: followupEtapas.map((etapa, idx) => ({
+            ...etapa,
+            id: etapa.id || `fu-${idx + 1}`,
+            ordem: idx + 1,
+            tempo_valor: Math.max(1, Number(etapa.tempo_valor) || 1),
+            tempo_unidade: etapa.tempo_unidade || 'horas',
+            tipo_mensagem: etapa.tipo_mensagem || 'ia_contextual',
+          })),
         } : null,
         followup_modo: tipoAtendimento === 'com_ia' ? 'ia_contextual' : null,
       }
@@ -1746,7 +1766,7 @@ export default function EditarClientePage() {
                       <div className="space-y-3 relative before:absolute before:top-4 before:bottom-4 before:left-4 before:w-0.5 before:bg-indigo-100">
                         {followupEtapas.map((etapa, idx) => (
                           <div
-                            key={etapa.id}
+                            key={etapa.id || `etapa-${idx}`}
                             className="relative pl-10 pr-3 py-3 rounded-xl bg-white border border-gray-200 shadow-2xs hover:border-indigo-200 transition-colors"
                           >
                             {/* Número da Etapa na Linha do Tempo */}
@@ -1767,13 +1787,21 @@ export default function EditarClientePage() {
                                       type="number"
                                       min={1}
                                       max={365}
-                                      value={etapa.tempo_valor}
-                                      onChange={(e) => updateFollowupEtapa(etapa.id, { tempo_valor: Math.max(1, Number(e.target.value) || 1) })}
+                                      value={etapa.tempo_valor || ""}
+                                      onChange={(e) => {
+                                        const val = e.target.value === "" ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0)
+                                        updateFollowupEtapa(idx, { tempo_valor: val })
+                                      }}
+                                      onBlur={() => {
+                                        if (!etapa.tempo_valor || etapa.tempo_valor < 1) {
+                                          updateFollowupEtapa(idx, { tempo_valor: 1 })
+                                        }
+                                      }}
                                       className="w-16 rounded border-gray-300 sm:text-xs p-1 border text-center font-bold text-indigo-700 bg-indigo-50/30"
                                     />
                                     <select
-                                      value={etapa.tempo_unidade}
-                                      onChange={(e) => updateFollowupEtapa(etapa.id, { tempo_unidade: e.target.value as any })}
+                                      value={etapa.tempo_unidade || "horas"}
+                                      onChange={(e) => updateFollowupEtapa(idx, { tempo_unidade: e.target.value as any })}
                                       className="rounded border-gray-300 sm:text-xs p-1 border bg-white font-medium"
                                     >
                                       <option value="minutos">Minutos</option>
@@ -1791,7 +1819,7 @@ export default function EditarClientePage() {
                                   <div className="inline-flex rounded-md p-0.5 bg-gray-100 text-[11px]">
                                     <button
                                       type="button"
-                                      onClick={() => updateFollowupEtapa(etapa.id, { tipo_mensagem: 'ia_contextual' })}
+                                      onClick={() => updateFollowupEtapa(idx, { tipo_mensagem: 'ia_contextual' })}
                                       className={`px-2 py-0.5 rounded font-medium transition-all ${
                                         etapa.tipo_mensagem === 'ia_contextual'
                                           ? 'bg-white text-indigo-700 shadow-2xs font-semibold'
@@ -1802,7 +1830,7 @@ export default function EditarClientePage() {
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => updateFollowupEtapa(etapa.id, { tipo_mensagem: 'fixo' })}
+                                      onClick={() => updateFollowupEtapa(idx, { tipo_mensagem: 'fixo' })}
                                       className={`px-2 py-0.5 rounded font-medium transition-all ${
                                         etapa.tipo_mensagem === 'fixo'
                                           ? 'bg-white text-indigo-700 shadow-2xs font-semibold'
@@ -1815,7 +1843,7 @@ export default function EditarClientePage() {
 
                                   <button
                                     type="button"
-                                    onClick={() => removeFollowupEtapa(etapa.id)}
+                                    onClick={() => removeFollowupEtapa(idx)}
                                     className="p-1 text-gray-400 hover:text-red-600 transition-colors rounded hover:bg-red-50 cursor-pointer"
                                     title="Remover esta etapa"
                                   >
@@ -1833,7 +1861,7 @@ export default function EditarClientePage() {
                                   <input
                                     type="text"
                                     value={etapa.instrucao_ia || ""}
-                                    onChange={(e) => updateFollowupEtapa(etapa.id, { instrucao_ia: e.target.value })}
+                                    onChange={(e) => updateFollowupEtapa(idx, { instrucao_ia: e.target.value })}
                                     placeholder="Ex: Reengajamento suave perguntando se restou alguma dúvida sobre o veículo..."
                                     className="w-full rounded-md border-gray-300 sm:text-xs p-2 border focus:ring-1 focus:ring-indigo-500 bg-gray-50/50"
                                   />
@@ -1851,7 +1879,7 @@ export default function EditarClientePage() {
                                   <textarea
                                     rows={2}
                                     value={etapa.mensagem_fixa || ""}
-                                    onChange={(e) => updateFollowupEtapa(etapa.id, { mensagem_fixa: e.target.value })}
+                                    onChange={(e) => updateFollowupEtapa(idx, { mensagem_fixa: e.target.value })}
                                     placeholder="Olá {nome}, tudo bem? Gostaria de saber se ficou alguma dúvida..."
                                     className="w-full rounded-md border-gray-300 sm:text-xs p-2 border focus:ring-1 focus:ring-indigo-500 font-mono text-xs"
                                   />
