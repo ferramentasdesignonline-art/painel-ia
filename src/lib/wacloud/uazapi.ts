@@ -1,6 +1,78 @@
 import { WACLOUD_CONFIG } from './config';
 import { getWacloudSupabaseAdmin } from './supabase';
 
+export const IA_CONCESSIONARIA_WEBHOOK_URL =
+  'https://n8n-webhook.vpsdesignonline.com.br/webhook/ia-concessionaria';
+
+/**
+ * Configura o webhook padrão da IA Concessionária na instância Uazapi:
+ * - url: https://n8n-webhook.vpsdesignonline.com.br/webhook/ia-concessionaria
+ * - events: ['messages']
+ * - excludeMessages: ['wasSentByApi', 'isGroupYes']
+ * - addUrlEvents: false, addUrlTypesMessages: false
+ */
+export async function configureUazapiWebhook(
+  instanceToken: string,
+  webhookUrl: string = IA_CONCESSIONARIA_WEBHOOK_URL
+): Promise<{ ok: boolean; status: number; data?: any }> {
+  if (!instanceToken || !instanceToken.trim()) {
+    return { ok: false, status: 400, data: { error: 'Token da instância não informado' } };
+  }
+
+  const cleanToken = instanceToken.trim();
+
+  // Verifica se já existe webhook igual para evitar duplicação
+  try {
+    const checkRes = await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/webhook`, {
+      method: 'GET',
+      headers: { token: cleanToken, Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    if (checkRes.ok) {
+      const existing = await checkRes.json().catch(() => []);
+      if (Array.isArray(existing)) {
+        const alreadySet = existing.find(
+          (w: any) =>
+            w?.enabled === true &&
+            w?.url === webhookUrl &&
+            Array.isArray(w?.events) &&
+            w.events.includes('messages') &&
+            Array.isArray(w?.excludeMessages) &&
+            w.excludeMessages.includes('wasSentByApi') &&
+            w.excludeMessages.includes('isGroupYes')
+        );
+        if (alreadySet) {
+          return { ok: true, status: 200, data: alreadySet };
+        }
+      }
+    }
+  } catch {}
+
+  const res = await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/webhook`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      token: cleanToken,
+    },
+    body: JSON.stringify({
+      enabled: true,
+      url: webhookUrl,
+      events: ['messages'],
+      excludeMessages: ['wasSentByApi', 'isGroupYes'],
+      addUrlEvents: false,
+      addUrlTypesMessages: false,
+    }),
+    cache: 'no-store',
+  });
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    console.warn('[Uazapi] Erro ao configurar webhook:', res.status, data);
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
 /**
  * Busca todas as instâncias existentes diretamente na Uazapi via admintoken
  */
@@ -95,7 +167,11 @@ export async function syncOrLinkUazapiInstance(nomeInstancia: string, clienteId?
  * Cria a instância na Uazapi, configura o webhook e salva em wacloud_instancias.
  * Se clienteId for informado, a instância fica vinculada ao cliente do SaaS.
  */
-export async function createWacloudInstance(nomeInstancia: string, clienteId?: string) {
+export async function createWacloudInstance(
+  nomeInstancia: string,
+  clienteId?: string,
+  customWebhookUrl?: string
+) {
   const uazapiRes = await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/instance/create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', admintoken: WACLOUD_CONFIG.uazapiAdminToken },
@@ -110,19 +186,7 @@ export async function createWacloudInstance(nomeInstancia: string, clienteId?: s
 
   const instanceToken = uazapiData.instance.token;
 
-  const webhookRes = await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/webhook`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', token: instanceToken },
-    body: JSON.stringify({
-      enabled: true,
-      url: WACLOUD_CONFIG.webhookUrl,
-      events: ['messages'],
-      excludeMessages: ['wasSentByApi', 'isGroupYes'],
-    }),
-  });
-  if (!webhookRes.ok) {
-    console.warn('Erro ao configurar webhook:', await webhookRes.json().catch(() => null));
-  }
+  await configureUazapiWebhook(instanceToken, customWebhookUrl || WACLOUD_CONFIG.webhookUrl);
 
   // 1. Salvar no NocoDB (WaCloud)
   let nocoRow: any = null;

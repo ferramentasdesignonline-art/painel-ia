@@ -158,11 +158,26 @@ export async function POST(request: Request) {
     }
 
     // 4. Se houver nome_instancia, vincular com o token real da Uazapi (SEM duplicar na Uazapi)
+    //    E se for cliente Com IA, configura automaticamente o webhook oficial da IA Concessionária na instância
     const clientIdRef = nocoClient?.Id || dbData?.id
+    let webhookConfigured = false
     if (nome_instancia && clientIdRef) {
       try {
-        const { syncOrLinkUazapiInstance } = await import('@/lib/wacloud/uazapi')
-        await syncOrLinkUazapiInstance(nome_instancia, clientIdRef)
+        const {
+          syncOrLinkUazapiInstance,
+          configureUazapiWebhook,
+          IA_CONCESSIONARIA_WEBHOOK_URL,
+        } = await import('@/lib/wacloud/uazapi')
+        const linkedInst = await syncOrLinkUazapiInstance(nome_instancia, clientIdRef)
+
+        const resolvedToken = String(whatsapp_token || linkedInst?.token || '').trim()
+        if (!isSemIA && resolvedToken) {
+          const whResult = await configureUazapiWebhook(resolvedToken, IA_CONCESSIONARIA_WEBHOOK_URL)
+          webhookConfigured = whResult.ok
+          if (!whResult.ok) {
+            console.warn("Aviso ao configurar webhook IA na criação do cliente:", whResult.data)
+          }
+        }
 
         // Supabase sync fallback
         try {
@@ -186,7 +201,10 @@ export async function POST(request: Request) {
       }
     }
 
-    return NextResponse.json({ success: true, data: finalClient }, { status: 201 })
+    return NextResponse.json(
+      { success: true, data: finalClient, webhook_configured: webhookConfigured },
+      { status: 201 }
+    )
   } catch (error: any) {
     console.error("Server Error:", error)
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 })

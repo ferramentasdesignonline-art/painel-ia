@@ -28,45 +28,127 @@ export async function POST(request: Request, { params }: { params: { token: stri
     const body = await request.json()
     const { action } = body
 
-    // 1. Ação para gerar Instância e QR Code
-    if (action === "create_instance") {
-      const { nome_instancia } = body
-      if (!nome_instancia) {
+    // 1. Ação para gerar Instância e Código de Pareamento (Pairing Code via telefone)
+    if (action === "create_instance" || action === "connect_phone") {
+      const { nome_instancia, phone, token: existingToken } = body
+      const cleanInst = String(nome_instancia || onboarding.instancia_whatsapp || "").trim()
+
+      if (!cleanInst && !existingToken) {
         return NextResponse.json({ error: "Nome da instância é obrigatório" }, { status: 400 })
       }
 
-      const { createWacloudInstance } = await import("@/lib/wacloud/uazapi")
-      const result = await createWacloudInstance(nome_instancia.trim())
-      const instanceToken = result?.instance?.token
+      const rawDigits = String(phone || "").replace(/\D/g, "")
+      if (!rawDigits || rawDigits.length < 10) {
+        return NextResponse.json(
+          { error: "Informe um número de WhatsApp válido com DDD (ex: 11 99999-9999)." },
+          { status: 400 }
+        )
+      }
+      const phoneWithDdi =
+        rawDigits.startsWith("55") && rawDigits.length >= 12 ? rawDigits : `55${rawDigits}`
 
-      let qrcode: string | null = null
-      if (instanceToken) {
-        try {
-          const qrRes = await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/instance/connect`, {
-            method: "POST",
-            headers: {
-              Accept: "application/json",
-              "Content-Type": "application/json",
-              token: instanceToken,
-            },
-          })
-          if (qrRes.ok) {
-            const qrData = await qrRes.json()
-            qrcode = qrData.base64 || qrData.instance?.qrcode || null
-          }
-        } catch (e) {
-          console.warn("Aviso ao gerar QR code:", e)
+      let instanceToken = existingToken ? String(existingToken).trim() : ""
+      let alreadyConnected = false
+
+      if (!instanceToken) {
+        const {
+          fetchAllUazapiInstances,
+          createWacloudInstance,
+          configureUazapiWebhook,
+          IA_CONCESSIONARIA_WEBHOOK_URL,
+        } = await import("@/lib/wacloud/uazapi")
+
+        // Verifica se a instância já existe na Uazapi para não duplicar
+        const allUaz = await fetchAllUazapiInstances()
+        const found = allUaz.find(
+          (u: any) => String(u?.name || "").trim().toLowerCase() === cleanInst.toLowerCase()
+        )
+
+        if (found?.token) {
+          instanceToken = found.token
+          alreadyConnected = found.status === "connected"
+          // Garante o webhook padrão da IA Concessionária
+          await configureUazapiWebhook(instanceToken, IA_CONCESSIONARIA_WEBHOOK_URL).catch(() => {})
+        } else {
+          const result = await createWacloudInstance(
+            cleanInst,
+            undefined,
+            IA_CONCESSIONARIA_WEBHOOK_URL
+          )
+          instanceToken = result?.instance?.token || ""
         }
       }
 
+      if (!instanceToken) {
+        return NextResponse.json(
+          { error: "Não foi possível obter o token da instância na Uazapi." },
+          { status: 500 }
+        )
+      }
+
+      if (alreadyConnected) {
+        await updateNocoDBOnboarding(onboarding.token || params.token, {
+          instancia_whatsapp: cleanInst,
+          whatsapp_conectado: true,
+        })
+        return NextResponse.json({
+          success: true,
+          token: instanceToken,
+          paircode: null,
+          connected: true,
+        })
+      }
+
+      // Solicita o Código de Pareamento (Pairing Code) na Uazapi passando { phone }
+      const connectRes = await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/instance/connect`, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          token: instanceToken,
+        },
+        body: JSON.stringify({ phone: phoneWithDdi }),
+        cache: "no-store",
+      })
+
+      const connectData = await connectRes.json().catch(() => null)
+      const isConnectedNow = Boolean(
+        connectData?.connected ||
+        connectData?.status?.connected ||
+        connectData?.instance?.status === "connected"
+      )
+
+      const paircode =
+        connectData?.instance?.paircode ||
+        connectData?.paircode ||
+        connectData?.pairingCode ||
+        connectData?.code ||
+        null
+
+      if (!connectRes.ok && !paircode && !isConnectedNow) {
+        console.error("[Onboarding] Uazapi /instance/connect erro:", connectRes.status, connectData)
+        return NextResponse.json(
+          {
+            error:
+              connectData?.message ||
+              connectData?.error ||
+              "Não foi possível gerar o código de conexão. Confira o número digitado e tente novamente.",
+          },
+          { status: 400 }
+        )
+      }
+
       await updateNocoDBOnboarding(onboarding.token || params.token, {
-        instancia_whatsapp: nome_instancia.trim(),
+        instancia_whatsapp: cleanInst,
+        ...(isConnectedNow ? { whatsapp_conectado: true } : {}),
       })
 
       return NextResponse.json({
         success: true,
         token: instanceToken,
-        qrcode,
+        paircode,
+        connected: isConnectedNow,
+        phone: phoneWithDdi,
       })
     }
 
