@@ -11,16 +11,16 @@ export const maxDuration = 60
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { cliente_id, nome_instancia, token: explicitToken } = body
+    const { cliente_id, nome_instancia, token: explicitToken, max_per_call } = body
 
     let resolvedToken = explicitToken ? String(explicitToken).trim() : ""
     let resolvedInstancia = nome_instancia ? String(nome_instancia).trim() : ""
 
-    // 1. Se passou cliente_id, busca dados do cliente
-    if (cliente_id && (!resolvedToken || !resolvedInstancia)) {
+    // 1. Se ainda não tem token e passou cliente_id, busca dados do cliente
+    if (!resolvedToken && cliente_id) {
       const cliente = await getNocoDBClienteById(cliente_id)
       if (cliente) {
-        if (!resolvedToken && cliente.whatsapp_token) {
+        if (cliente.whatsapp_token) {
           resolvedToken = String(cliente.whatsapp_token).trim()
         }
         if (!resolvedInstancia) {
@@ -29,13 +29,12 @@ export async function POST(request: Request) {
       }
     }
 
-    // 2. Se ainda não tem token (ou para validar status conectado), busca na Uazapi pelo nome da instância
-    if (resolvedInstancia) {
+    // 2. Só busca na lista geral da Uazapi se ainda não temos o token (economiza ~1.5s)
+    if (!resolvedToken && resolvedInstancia) {
       const allUaz = await fetchAllUazapiInstances()
       const found = allUaz.find(
         (u: any) =>
-          String(u?.name || "").trim().toLowerCase() === resolvedInstancia.toLowerCase() ||
-          (resolvedToken && u?.token === resolvedToken)
+          String(u?.name || "").trim().toLowerCase() === resolvedInstancia.toLowerCase()
       )
       if (found?.token) {
         resolvedToken = found.token
@@ -61,7 +60,10 @@ export async function POST(request: Request) {
       )
     }
 
-    const result = await syncStandardLabelsUazapi(resolvedToken, 2)
+    const result = await syncStandardLabelsUazapi(resolvedToken, 2, {
+      concurrency: 5,
+      maxPerCall: max_per_call ? Number(max_per_call) : 10,
+    })
     return NextResponse.json(result, { status: result.ok || result.criadas > 0 ? 200 : 422 })
   } catch (err: any) {
     console.error("[POST /api/admin/instancias/etiquetas] Erro:", err)

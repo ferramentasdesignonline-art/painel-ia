@@ -255,27 +255,67 @@ export default function EditarClientePage() {
     setSyncingLabels(true)
     setLabelsFeedback(null)
     try {
-      const res = await fetch("/api/admin/instancias/etiquetas", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cliente_id: id,
-          nome_instancia: formData.nome_instancia || undefined,
-          token: formData.whatsapp_token || undefined,
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok || (!data.ok && !data.criadas)) {
-        setLabelsFeedback({
-          type: "error",
-          message: data.error || "Falha ao sincronizar etiquetas na Uazapi.",
+      let totalCriadas = 0
+      let totalFalhas = 0
+      let jaExistiamInicial = 0
+      let totalPadrao = 21
+      let pendentes = 1
+      let tentativas = 0
+
+      // Executa em lotes rápidos (até 10 por chamada) para nunca dar timeout 504 na Vercel
+      while (pendentes > 0 && tentativas < 5) {
+        tentativas++
+        const res = await fetch("/api/admin/instancias/etiquetas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            cliente_id: id,
+            nome_instancia: formData.nome_instancia || undefined,
+            token: formData.whatsapp_token || undefined,
+            max_per_call: 10,
+          }),
         })
-        return
+
+        const rawText = await res.text()
+        let data: any = null
+        try {
+          data = JSON.parse(rawText)
+        } catch {
+          throw new Error(
+            res.status === 504
+              ? "Tempo limite atingido na requisição. Clique novamente para continuar de onde parou."
+              : `Resposta inesperada do servidor (HTTP ${res.status}).`
+          )
+        }
+
+        if (!res.ok || (!data.ok && !data.criadas)) {
+          setLabelsFeedback({
+            type: "error",
+            message: data.error || "Falha ao sincronizar etiquetas na Uazapi.",
+          })
+          return
+        }
+
+        if (tentativas === 1) {
+          jaExistiamInicial = data.ja_existiam || 0
+          totalPadrao = data.total_padrao || 21
+        }
+        totalCriadas += data.criadas || 0
+        totalFalhas += data.falhas || 0
+        pendentes = data.pendentes || 0
+
+        if (pendentes > 0) {
+          setLabelsFeedback({
+            type: "success",
+            message: `Criando etiquetas... ${jaExistiamInicial + totalCriadas} de ${totalPadrao} prontas (${pendentes} restante(s))...`,
+          })
+        }
       }
-      const falhasText = data.falhas > 0 ? ` • ${data.falhas} falha(s)` : ""
+
+      const falhasText = totalFalhas > 0 ? ` • ${totalFalhas} falha(s)` : ""
       setLabelsFeedback({
-        type: data.falhas > 0 ? "error" : "success",
-        message: `${data.total_padrao} etiquetas verificadas: ${data.ja_existiam} já existiam • ${data.criadas} criada(s) agora${falhasText}.`,
+        type: totalFalhas > 0 ? "error" : "success",
+        message: `${totalPadrao} etiquetas verificadas: ${jaExistiamInicial} já existiam • ${totalCriadas} criada(s) agora${falhasText}.`,
       })
     } catch (err: any) {
       setLabelsFeedback({

@@ -330,6 +330,7 @@ export interface SyncLabelsResult {
   total_padrao: number;
   ja_existiam: number;
   criadas: number;
+  pendentes: number;
   falhas: number;
   criadas_nomes: string[];
   falhas_detalhes: Array<{ name: string; error: string }>;
@@ -338,11 +339,13 @@ export interface SyncLabelsResult {
 
 /**
  * Consulta as etiquetas existentes na instância Uazapi, identifica quais das 21
- * etiquetas padrão de IA ainda não existem e cria apenas as faltantes (cor 2).
+ * etiquetas padrão de IA ainda não existem e cria apenas as faltantes (cor 2)
+ * em paralelo controlado para nunca estourar timeout na Vercel.
  */
 export async function syncStandardLabelsUazapi(
   instanceToken: string,
-  color: number = 2
+  color: number = 2,
+  options?: { concurrency?: number; maxPerCall?: number }
 ): Promise<SyncLabelsResult> {
   if (!instanceToken || !instanceToken.trim()) {
     return {
@@ -350,6 +353,7 @@ export async function syncStandardLabelsUazapi(
       total_padrao: ETIQUETAS_PADRAO_IA.length,
       ja_existiam: 0,
       criadas: 0,
+      pendentes: 0,
       falhas: 0,
       criadas_nomes: [],
       falhas_detalhes: [],
@@ -376,6 +380,7 @@ export async function syncStandardLabelsUazapi(
       total_padrao: ETIQUETAS_PADRAO_IA.length,
       ja_existiam: 0,
       criadas: 0,
+      pendentes: 0,
       falhas: 0,
       criadas_nomes: [],
       falhas_detalhes: [],
@@ -413,45 +418,54 @@ export async function syncStandardLabelsUazapi(
     }
   }
 
-  // 3. Cria apenas as etiquetas faltantes (POST /label/edit com labelid: "new" e color: 2)
+  const maxPerCall = options?.maxPerCall && options.maxPerCall > 0 ? options.maxPerCall : faltantes.length;
+  const lote = faltantes.slice(0, maxPerCall);
+  const pendentes = Math.max(0, faltantes.length - lote.length);
+  const concurrency = Math.max(1, Math.min(options?.concurrency || 5, lote.length || 1));
+
+  // 3. Cria apenas as etiquetas do lote em paralelo controlado
   const criadasNomes: string[] = [];
   const falhasDetalhes: Array<{ name: string; error: string }> = [];
+  let cursor = 0;
 
-  for (let i = 0; i < faltantes.length; i++) {
-    const name = faltantes[i];
-    try {
-      const editRes = await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/label/edit`, {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          token: cleanToken,
-        },
-        body: JSON.stringify({
-          labelid: 'new',
-          name,
-          color,
-        }),
-        cache: 'no-store',
-      });
-
-      if (editRes.ok) {
-        criadasNomes.push(name);
-      } else {
-        const errBody = await editRes.text().catch(() => '');
-        falhasDetalhes.push({
-          name,
-          error: `HTTP ${editRes.status}: ${errBody.slice(0, 120)}`,
+  async function worker() {
+    while (true) {
+      const idx = cursor++;
+      if (idx >= lote.length) break;
+      const name = lote[idx];
+      try {
+        const editRes = await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/label/edit`, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            token: cleanToken,
+          },
+          body: JSON.stringify({
+            labelid: 'new',
+            name,
+            color,
+          }),
+          cache: 'no-store',
         });
-      }
-    } catch (e: any) {
-      falhasDetalhes.push({ name, error: e?.message || 'Erro de rede' });
-    }
 
-    // Pausa leve entre criações para estabilidade no WhatsApp Business
-    if (i < faltantes.length - 1) {
-      await new Promise((r) => setTimeout(r, 200));
+        if (editRes.ok) {
+          criadasNomes.push(name);
+        } else {
+          const errBody = await editRes.text().catch(() => '');
+          falhasDetalhes.push({
+            name,
+            error: `HTTP ${editRes.status}: ${errBody.slice(0, 120)}`,
+          });
+        }
+      } catch (e: any) {
+        falhasDetalhes.push({ name, error: e?.message || 'Erro de rede' });
+      }
     }
+  }
+
+  if (lote.length > 0) {
+    await Promise.all(Array.from({ length: concurrency }, () => worker()));
   }
 
   return {
@@ -459,6 +473,7 @@ export async function syncStandardLabelsUazapi(
     total_padrao: ETIQUETAS_PADRAO_IA.length,
     ja_existiam: jaExistiam,
     criadas: criadasNomes.length,
+    pendentes,
     falhas: falhasDetalhes.length,
     criadas_nomes: criadasNomes,
     falhas_detalhes: falhasDetalhes,
