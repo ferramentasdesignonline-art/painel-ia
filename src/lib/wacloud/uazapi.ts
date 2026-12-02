@@ -421,9 +421,10 @@ export async function syncStandardLabelsUazapi(
   const maxPerCall = options?.maxPerCall && options.maxPerCall > 0 ? options.maxPerCall : faltantes.length;
   const lote = faltantes.slice(0, maxPerCall);
   const pendentes = Math.max(0, faltantes.length - lote.length);
-  const concurrency = Math.max(1, Math.min(options?.concurrency || 5, lote.length || 1));
+  // WhatsApp Web (appState) precisa de criação SEQUENCIAL (1 por vez) para não perder etiquetas em race condition
+  const concurrency = Math.max(1, Math.min(options?.concurrency || 1, lote.length || 1));
 
-  // 3. Cria apenas as etiquetas do lote em paralelo controlado
+  // 3. Cria apenas as etiquetas do lote (sequencial por padrão)
   const criadasNomes: string[] = [];
   const falhasDetalhes: Array<{ name: string; error: string }> = [];
   let cursor = 0;
@@ -460,6 +461,10 @@ export async function syncStandardLabelsUazapi(
         }
       } catch (e: any) {
         falhasDetalhes.push({ name, error: e?.message || 'Erro de rede' });
+      }
+
+      if (concurrency === 1 && idx < lote.length - 1) {
+        await new Promise((r) => setTimeout(r, 150));
       }
     }
   }

@@ -262,8 +262,9 @@ export default function EditarClientePage() {
       let pendentes = 1
       let tentativas = 0
 
-      // Executa em lotes rápidos (até 10 por chamada) para nunca dar timeout 504 na Vercel
-      while (pendentes > 0 && tentativas < 5) {
+      // Executa em lotes sequenciais curtos (5 por chamada) para respeitar o appState do WhatsApp
+      // sem nunca dar timeout 504 na Vercel — e só encerra quando confirmar 0 faltantes!
+      while (pendentes > 0 && tentativas < 10) {
         tentativas++
         const res = await fetch("/api/admin/instancias/etiquetas", {
           method: "POST",
@@ -272,7 +273,7 @@ export default function EditarClientePage() {
             cliente_id: id,
             nome_instancia: formData.nome_instancia || undefined,
             token: formData.whatsapp_token || undefined,
-            max_per_call: 10,
+            max_per_call: 5,
           }),
         })
 
@@ -307,8 +308,9 @@ export default function EditarClientePage() {
         if (pendentes > 0) {
           setLabelsFeedback({
             type: "success",
-            message: `Criando etiquetas... ${jaExistiamInicial + totalCriadas} de ${totalPadrao} prontas (${pendentes} restante(s))...`,
+            message: `Criando etiquetas... ${Math.min(totalPadrao, jaExistiamInicial + totalCriadas)} de ${totalPadrao} prontas (${pendentes} restante(s))...`,
           })
+          await new Promise((r) => setTimeout(r, 400))
         }
       }
 

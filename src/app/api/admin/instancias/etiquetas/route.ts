@@ -61,8 +61,8 @@ export async function POST(request: Request) {
     }
 
     const result = await syncStandardLabelsUazapi(resolvedToken, 2, {
-      concurrency: 5,
-      maxPerCall: max_per_call ? Number(max_per_call) : 10,
+      concurrency: 1,
+      maxPerCall: max_per_call ? Number(max_per_call) : 5,
     })
     return NextResponse.json(result, { status: result.ok || result.criadas > 0 ? 200 : 422 })
   } catch (err: any) {
