@@ -1011,7 +1011,7 @@ export default function EditarClientePage() {
                         Etiquetas Padrão do WhatsApp Business (21 etiquetas)
                       </span>
                       <span className="text-[11px] text-gray-500 block">
-                        Consulta as etiquetas existentes na instância e cria automaticamente apenas as que faltam (Funil + Canais).
+                        Consulta as etiquetas existentes e adiciona apenas as que faltam (Funil + Canais), sem excluir nenhuma. Aguarde alguns minutos após conectar o WhatsApp para o aparelho sincronizar as etiquetas antigas antes de clicar.
                       </span>
                     </div>
                   </div>

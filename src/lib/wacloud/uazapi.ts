@@ -345,7 +345,7 @@ export interface SyncLabelsResult {
 export async function syncStandardLabelsUazapi(
   instanceToken: string,
   color: number = 2,
-  options?: { concurrency?: number; maxPerCall?: number }
+  options?: { concurrency?: number; maxPerCall?: number; forceIfEmpty?: boolean }
 ): Promise<SyncLabelsResult> {
   if (!instanceToken || !instanceToken.trim()) {
     return {
@@ -405,6 +405,27 @@ export async function syncStandardLabelsUazapi(
   for (const et of existentes) {
     const k = normalizeLabelName(et?.name || '');
     if (k) existingSet.add(k);
+  }
+
+  // TRAVA DE SEGURANÇA CONTRA SOBRESCRITA DE ETIQUETAS:
+  // Toda conta WhatsApp Business já sincronizada retorna pelo menos as etiquetas padrão
+  // do sistema (Não lidas, Favoritos, Grupos). Se GET /labels vier vazio (0 etiquetas),
+  // significa que a Uazapi ainda está sincronizando o aparelho após a conexão — enviar
+  // labelid="new" agora faria a Uazapi numerar a partir do ID 1 e sobrescrever/renomear
+  // etiquetas que o cliente já possuía no celular.
+  if (existentes.length === 0 && !options?.forceIfEmpty) {
+    return {
+      ok: false,
+      total_padrao: ETIQUETAS_PADRAO_IA.length,
+      ja_existiam: 0,
+      criadas: 0,
+      pendentes: ETIQUETAS_PADRAO_IA.length,
+      falhas: 0,
+      criadas_nomes: [],
+      falhas_detalhes: [],
+      error:
+        'A Uazapi retornou 0 etiquetas (sincronização inicial do WhatsApp ainda em andamento). Aguarde alguns minutos após conectar o aparelho e tente novamente para evitar sobrescrever etiquetas existentes do cliente.',
+    };
   }
 
   // 2. Identifica faltantes
