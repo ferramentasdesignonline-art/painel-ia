@@ -107,7 +107,13 @@ export async function POST(request: Request) {
     // MODO UNIFICADO: ia_concessionarias_estoque (m9udtapg7mx4jrh)
     if (isUnificada) {
       const cleanInstancia = String(instancia).trim()
-      const nowIso = new Date().toISOString()
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Sao_Paulo",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).formatToParts(new Date())
+      const todayDate = `${parts.find((p) => p.type === "year")?.value}-${parts.find((p) => p.type === "month")?.value}-${parts.find((p) => p.type === "day")?.value}`
 
       const records = veiculos.map((v: any, idx: number) => ({
         chave_externa: v.id
@@ -130,7 +136,7 @@ export async function POST(request: Request) {
             : []),
         subcategoria: String(v.subcategoria || "").trim(),
         tipo: inferTipo(v),
-        atualizado_em: nowIso,
+        atualizado_em: todayDate,
         instancia: cleanInstancia,
       }))
 

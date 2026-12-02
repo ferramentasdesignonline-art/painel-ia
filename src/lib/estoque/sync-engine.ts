@@ -66,6 +66,19 @@ async function nocoBulkRequest(path: string, method: "GET" | "POST" | "PATCH" | 
   return null
 }
 
+function getTodayDateBR(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date())
+  const y = parts.find((p) => p.type === "year")?.value
+  const m = parts.find((p) => p.type === "month")?.value
+  const d = parts.find((p) => p.type === "day")?.value
+  return `${y}-${m}-${d}`
+}
+
 function chunkArray<T>(arr: T[], size: number): T[][] {
   const chunks: T[][] = []
   for (let i = 0; i < arr.length; i += size) {
@@ -211,6 +224,7 @@ export async function syncClienteEstoque(
   }
 
   const nowIso = new Date().toISOString()
+  const todayDate = getTodayDateBR()
 
   try {
     // 1. Buscar veículos no sistema de origem via conector
@@ -236,9 +250,13 @@ export async function syncClienteEstoque(
 
     const existingMap = new Map<string, any>()
     const duplicatesToDelete: Array<{ Id: number }> = []
+    const orphansToInactivate: any[] = []
     for (const rec of existingRecords) {
       const key = String(rec.chave_externa || "").trim()
-      if (!key) continue
+      if (!key) {
+        orphansToInactivate.push(rec)
+        continue
+      }
       if (existingMap.has(key)) {
         duplicatesToDelete.push({ Id: rec.Id })
       } else {
@@ -252,7 +270,7 @@ export async function syncClienteEstoque(
     const toDeleteIds: Array<{ Id: number }> = [...duplicatesToDelete]
     let inalterados = 0
 
-    // 3. Diff: Novos e Atualizados
+    // 3. Diff: Novos e Atualizados (sempre renova atualizado_em para YYYY-MM-DD do dia atual)
     incomingMap.forEach((veiculo, chave) => {
       const existing = existingMap.get(chave)
       const rowPayload = {
@@ -270,43 +288,56 @@ export async function syncClienteEstoque(
         opcionais: veiculo.opcionais,
         subcategoria: veiculo.subcategoria,
         tipo: veiculo.tipo,
-        atualizado_em: nowIso,
+        atualizado_em: todayDate,
         instancia,
       }
 
       if (!existing) {
         toInsert.push(rowPayload)
-      } else if (hasVehicleChanged(existing, veiculo)) {
-        toUpdate.push({ Id: existing.Id, ...rowPayload })
       } else {
-        inalterados++
+        const dataMudou = hasVehicleChanged(existing, veiculo)
+        const dataDesatualizada = String(existing.atualizado_em || "").trim() !== todayDate
+        if (dataMudou || dataDesatualizada) {
+          toUpdate.push({ Id: existing.Id, ...rowPayload })
+        } else {
+          inalterados++
+        }
       }
     })
 
-    // 4. Diff: Vendidos / Removidos -> mover para inativos
+    // 4. Diff: Vendidos / Removidos (não vieram hoje -> não atualizaram para todayDate -> mover para inativos e remover)
+    const buildInativoPayload = (existing: any, fallbackKey: string) => ({
+      chave_externa: existing.chave_externa || fallbackKey,
+      marca: existing.marca || "",
+      modelo: existing.modelo || "",
+      versao: existing.versao || "",
+      ano: extractNumericYear(existing.ano),
+      cor: existing.cor || "",
+      quilometragem: existing.quilometragem || "",
+      combustivel: existing.combustivel || "",
+      cambio: existing.cambio || "",
+      valor_venda: existing.valor_venda || "",
+      fotos: parseJsonArraySafe(existing.fotos),
+      opcionais: parseJsonArraySafe(existing.opcionais),
+      subcategoria: existing.subcategoria || "",
+      tipo: existing.tipo || "Carro",
+      atualizado_em: todayDate,
+      instancia,
+    })
+
     existingMap.forEach((existing, chave) => {
       if (!incomingMap.has(chave)) {
-        toInactivateRecords.push({
-          chave_externa: existing.chave_externa || chave,
-          marca: existing.marca || "",
-          modelo: existing.modelo || "",
-          versao: existing.versao || "",
-          ano: extractNumericYear(existing.ano),
-          cor: existing.cor || "",
-          quilometragem: existing.quilometragem || "",
-          combustivel: existing.combustivel || "",
-          cambio: existing.cambio || "",
-          valor_venda: existing.valor_venda || "",
-          fotos: parseJsonArraySafe(existing.fotos),
-          opcionais: parseJsonArraySafe(existing.opcionais),
-          subcategoria: existing.subcategoria || "",
-          tipo: existing.tipo || "Carro",
-          atualizado_em: nowIso,
-          instancia,
-        })
+        toInactivateRecords.push(buildInativoPayload(existing, chave))
         toDeleteIds.push({ Id: existing.Id })
       }
     })
+
+    for (const orphan of orphansToInactivate) {
+      if (String(orphan.atualizado_em || "").trim() !== todayDate) {
+        toInactivateRecords.push(buildInativoPayload(orphan, String(orphan.Id)))
+        toDeleteIds.push({ Id: orphan.Id })
+      }
+    }
 
     // 5. Aplicar operações em lote (bulk) no NocoDB
     for (const chunk of chunkArray(toInsert, BULK_CHUNK_SIZE)) {
