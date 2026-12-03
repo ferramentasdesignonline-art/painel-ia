@@ -520,6 +520,10 @@ export default function AdminOnboardingPage() {
                           <span className="text-gray-900 font-semibold text-sm">{r.nome_empresa || selectedOnboarding.nome_cliente}</span>
                         </div>
                         <div>
+                          <span className="text-gray-400 block font-medium">E-mail de Acesso ao Painel CRM</span>
+                          <span className="text-indigo-700 font-mono font-semibold text-sm">{r.email_acesso || "—"}</span>
+                        </div>
+                        <div>
                           <span className="text-gray-400 block font-medium">Nome da IA (Atendente Virtual)</span>
                           <span className="text-purple-700 font-bold text-sm bg-purple-50 px-2 py-0.5 rounded-md inline-block">
                             ✨ {r.nome_ia || "—"}

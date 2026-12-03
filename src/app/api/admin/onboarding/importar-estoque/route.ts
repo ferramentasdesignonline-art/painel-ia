@@ -29,7 +29,11 @@ function normalizeKm(val: any): string {
 }
 
 function inferTipo(v: any): string {
-  const txt = `${v.tipo || ""} ${v.subcategoria || ""} ${v.marca || ""} ${v.modelo || ""}`.toLowerCase()
+  // Prioriza sempre o tipo escolhido explicitamente pelo cliente no onboarding
+  if (v.tipo && String(v.tipo).trim()) {
+    return String(v.tipo).trim()
+  }
+  const txt = `${v.subcategoria || ""} ${v.marca || ""} ${v.modelo || ""}`.toLowerCase()
   if (
     txt.includes("moto") ||
     txt.includes("scooter") ||
@@ -57,7 +61,7 @@ function inferTipo(v: any): string {
   ) {
     return "Moto"
   }
-  return v.tipo ? String(v.tipo).trim() : "Carro"
+  return "Carro"
 }
 
 export async function POST(request: Request) {

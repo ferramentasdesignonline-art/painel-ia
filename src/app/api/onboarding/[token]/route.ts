@@ -187,6 +187,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
     if (action === "submit") {
       const {
         nome_empresa,
+        email_acesso,
         nome_ia,
         instagram,
         endereco,
@@ -202,6 +203,10 @@ export async function POST(request: Request, { params }: { params: { token: stri
 
       if (!nome_empresa?.trim()) {
         return NextResponse.json({ error: "Nome da concessionária é obrigatório." }, { status: 400 })
+      }
+
+      if (!email_acesso?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email_acesso).trim())) {
+        return NextResponse.json({ error: "E-mail válido para acesso ao painel CRM é obrigatório." }, { status: 400 })
       }
 
       if (!nome_ia?.trim()) {
@@ -229,6 +234,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
 
       const respostas = {
         nome_empresa,
+        email_acesso: String(email_acesso).trim().toLowerCase(),
         nome_ia,
         instagram,
         endereco,

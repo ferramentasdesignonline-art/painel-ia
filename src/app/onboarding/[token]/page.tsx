@@ -278,6 +278,7 @@ export default function OnboardingPublicPage() {
 
   // Formulário - Etapa 1
   const [nomeEmpresa, setNomeEmpresa] = useState("")
+  const [emailAcesso, setEmailAcesso] = useState("")
   const [nomeIa, setNomeIa] = useState("")
   const [instagram, setInstagram] = useState("")
   const [cep, setCep] = useState("")
@@ -588,6 +589,10 @@ export default function OnboardingPublicPage() {
         setStepError("Por favor, preencha o Nome Oficial da Concessionária.")
         return false
       }
+      if (!emailAcesso.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAcesso.trim())) {
+        setStepError("Por favor, informe um E-mail válido para criarmos seu acesso ao painel do CRM.")
+        return false
+      }
       if (!nomeIa.trim()) {
         setStepError("Por favor, digite o Nome da sua IA (atendente virtual).")
         return false
@@ -839,6 +844,7 @@ export default function OnboardingPublicPage() {
       const payload = {
         action: "submit",
         nome_empresa: nomeEmpresa,
+        email_acesso: emailAcesso.trim().toLowerCase(),
         nome_ia: nomeIa,
         instagram: instagram,
         endereco: {
@@ -1031,6 +1037,25 @@ export default function OnboardingPublicPage() {
                     placeholder="Ex: Auto Motors Prime"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500 focus:bg-white transition-all font-medium"
                   />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    E-mail para Acesso ao Painel CRM *
+                  </label>
+                  <input
+                    type="email"
+                    value={emailAcesso}
+                    onChange={(e) => {
+                      setEmailAcesso(e.target.value)
+                      setStepError(null)
+                    }}
+                    placeholder="Ex: contato@suaconcessionaria.com.br"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500 focus:bg-white font-medium transition-all"
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Usaremos este e-mail para criar o seu login no painel do CRM (acompanhar leads, estoque e funil).
+                  </p>
                 </div>
 
                 <div>
