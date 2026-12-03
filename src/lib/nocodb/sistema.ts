@@ -307,6 +307,11 @@ export async function createNocoDBCliente(data: any): Promise<any> {
       ? JSON.stringify(data.estoque_sync_config)
       : (data.estoque_sync_config || null);
   }
+  if (data.etiquetas_backup !== undefined) {
+    payload.etiquetas_backup = data.etiquetas_backup !== null && typeof data.etiquetas_backup === 'object'
+      ? JSON.stringify(data.etiquetas_backup)
+      : (data.etiquetas_backup || null);
+  }
 
   if (data.uuid_antigo) {
     payload.uuid_antigo = data.uuid_antigo;
@@ -441,6 +446,11 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
     payload.estoque_sync_config = data.estoque_sync_config !== null && typeof data.estoque_sync_config === 'object'
       ? JSON.stringify(data.estoque_sync_config)
       : (data.estoque_sync_config || null);
+  }
+  if (data.etiquetas_backup !== undefined) {
+    payload.etiquetas_backup = data.etiquetas_backup !== null && typeof data.etiquetas_backup === 'object'
+      ? JSON.stringify(data.etiquetas_backup)
+      : (data.etiquetas_backup || null);
   }
   if (data.ia_configurada !== undefined) payload.ia_configurada = Boolean(data.ia_configurada);
   if (data.ia_ativa !== undefined) payload.ia_ativa = Boolean(data.ia_ativa);

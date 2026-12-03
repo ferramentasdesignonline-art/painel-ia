@@ -326,6 +326,297 @@ function normalizeLabelName(nome: string): string {
     .toLowerCase();
 }
 
+const SYSTEM_LABEL_NAMES = new Set([
+  'não lidas',
+  'nao lidas',
+  'unread',
+  'favoritos',
+  'favorites',
+  'grupos',
+  'groups',
+]);
+
+export interface UazapiLabelInfo {
+  labelid: string;
+  name: string;
+  color: number;
+  isSystem: boolean;
+}
+
+export interface InspectLabelsResult {
+  ok: boolean;
+  connected: boolean;
+  isBusiness: boolean | null;
+  profileName: string | null;
+  owner: string | null;
+  instanceName: string | null;
+  instanceCreated: string | null;
+  minutesSinceCreated: number | null;
+  existentes: UazapiLabelInfo[];
+  customCount: number;
+  maxLabelId: number;
+  total_padrao: number;
+  ja_existiam: number;
+  faltantes: string[];
+  blockingError: string | null;
+  warnings: string[];
+}
+
+/**
+ * Inspeciona a instância Uazapi (SOMENTE LEITURA) para pré-visualizar etiquetas existentes,
+ * validar se é WhatsApp Business conectado e detectar sinais de sincronização incompleta
+ * antes de qualquer criação.
+ */
+export async function inspectUazapiLabels(instanceToken: string): Promise<InspectLabelsResult> {
+  const cleanToken = String(instanceToken || '').trim();
+  const baseEmpty: InspectLabelsResult = {
+    ok: false,
+    connected: false,
+    isBusiness: null,
+    profileName: null,
+    owner: null,
+    instanceName: null,
+    instanceCreated: null,
+    minutesSinceCreated: null,
+    existentes: [],
+    customCount: 0,
+    maxLabelId: 0,
+    total_padrao: ETIQUETAS_PADRAO_IA.length,
+    ja_existiam: 0,
+    faltantes: [...ETIQUETAS_PADRAO_IA],
+    blockingError: null,
+    warnings: [],
+  };
+
+  if (!cleanToken) {
+    return { ...baseEmpty, blockingError: 'Token da instância não informado.' };
+  }
+
+  const [statusRes, labelsRes] = await Promise.all([
+    fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/instance/status`, {
+      method: 'GET',
+      headers: { Accept: 'application/json', token: cleanToken },
+      cache: 'no-store',
+    }).catch(() => null),
+    fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/labels`, {
+      method: 'GET',
+      headers: { Accept: 'application/json', token: cleanToken },
+      cache: 'no-store',
+    }).catch(() => null),
+  ]);
+
+  let connected = false;
+  let isBusiness: boolean | null = null;
+  let profileName: string | null = null;
+  let owner: string | null = null;
+  let instanceName: string | null = null;
+  let instanceCreated: string | null = null;
+  let minutesSinceCreated: number | null = null;
+
+  if (statusRes && statusRes.ok) {
+    const st = await statusRes.json().catch(() => null);
+    connected = Boolean(st?.status?.connected || st?.instance?.status === 'connected');
+    if (typeof st?.instance?.isBusiness === 'boolean') {
+      isBusiness = st.instance.isBusiness;
+    }
+    profileName = st?.instance?.profileName || null;
+    owner = st?.instance?.owner || null;
+    instanceName = st?.instance?.name || null;
+    instanceCreated = st?.instance?.created || null;
+    if (instanceCreated) {
+      const createdTs = Date.parse(instanceCreated);
+      if (!Number.isNaN(createdTs)) {
+        minutesSinceCreated = Math.max(0, Math.floor((Date.now() - createdTs) / 60000));
+      }
+    }
+  }
+
+  if (!labelsRes || !labelsRes.ok) {
+    return {
+      ...baseEmpty,
+      connected,
+      isBusiness,
+      profileName,
+      owner,
+      instanceName,
+      instanceCreated,
+      minutesSinceCreated,
+      blockingError: `Falha ao consultar etiquetas na Uazapi (HTTP ${labelsRes?.status || 'rede'}).`,
+    };
+  }
+
+  const rawData = await labelsRes.json().catch(() => []);
+  const rawList: any[] = Array.isArray(rawData)
+    ? rawData
+    : Array.isArray(rawData?.data)
+    ? rawData.data
+    : Array.isArray(rawData?.labels)
+    ? rawData.labels
+    : Array.isArray(rawData?.etiquetas)
+    ? rawData.etiquetas
+    : typeof rawData?.name === 'string'
+    ? [rawData]
+    : [];
+
+  const existentes: UazapiLabelInfo[] = rawList
+    .map((et: any) => {
+      const rawName = String(et?.name || '').replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, '').trim();
+      const norm = normalizeLabelName(rawName);
+      return {
+        labelid: String(et?.labelid ?? ''),
+        name: rawName,
+        color: Number(et?.color ?? 0),
+        isSystem: SYSTEM_LABEL_NAMES.has(norm),
+      };
+    })
+    .filter((l) => l.labelid !== '' || l.name !== '')
+    .sort((a, b) => (Number(a.labelid) || 9999) - (Number(b.labelid) || 9999));
+
+  const existingSet = new Set<string>();
+  let maxLabelId = 0;
+  let customCount = 0;
+  for (const et of existentes) {
+    const k = normalizeLabelName(et.name);
+    if (k) existingSet.add(k);
+    const numId = Number(et.labelid);
+    if (!Number.isNaN(numId) && numId > maxLabelId) maxLabelId = numId;
+    if (!et.isSystem) customCount++;
+  }
+
+  const faltantes: string[] = [];
+  let jaExistiam = 0;
+  for (const name of ETIQUETAS_PADRAO_IA) {
+    if (existingSet.has(normalizeLabelName(name))) {
+      jaExistiam++;
+    } else {
+      faltantes.push(name);
+    }
+  }
+
+  let blockingError: string | null = null;
+  const warnings: string[] = [];
+
+  if (statusRes && statusRes.ok && !connected) {
+    blockingError = 'Esta instância do WhatsApp está desconectada. Conecte o aparelho antes de gerenciar etiquetas.';
+  } else if (isBusiness === false) {
+    blockingError = 'Esta conta NÃO é WhatsApp Business. Etiquetas só funcionam no WhatsApp Business.';
+  } else if (existentes.length === 0) {
+    blockingError =
+      'A Uazapi retornou 0 etiquetas (sincronização inicial do aparelho ainda não concluída). Aguarde alguns minutos e clique em "Reconsultar" para evitar sobrescrever etiquetas existentes.';
+  }
+
+  if (!blockingError && customCount === 0) {
+    warnings.push(
+      'Apenas as etiquetas padrão do sistema (Não lidas / Favoritos / Grupos) apareceram até o momento. Se o cliente já utiliza etiquetas próprias no celular, aguarde mais alguns minutos e clique em "Reconsultar" antes de confirmar!'
+    );
+  }
+  if (!blockingError && minutesSinceCreated !== null && minutesSinceCreated < 5) {
+    warnings.push(
+      `Instância criada há apenas ${minutesSinceCreated} minuto(s). Recomendamos aguardar pelo menos 5 minutos após conectar para garantir que todas as etiquetas antigas do celular terminaram de sincronizar.`
+    );
+  }
+
+  return {
+    ok: !blockingError,
+    connected,
+    isBusiness,
+    profileName,
+    owner,
+    instanceName,
+    instanceCreated,
+    minutesSinceCreated,
+    existentes,
+    customCount,
+    maxLabelId,
+    total_padrao: ETIQUETAS_PADRAO_IA.length,
+    ja_existiam: jaExistiam,
+    faltantes,
+    blockingError,
+    warnings,
+  };
+}
+
+/**
+ * Restaura nomes e cores originais de etiquetas a partir de um snapshot salvo (NUNCA envia delete: true).
+ */
+export async function restoreUazapiLabelsSnapshot(
+  instanceToken: string,
+  labels: Array<{ labelid: string; name: string; color: number }>,
+  options?: { offset?: number; maxPerCall?: number }
+): Promise<{
+  ok: boolean;
+  total: number;
+  restauradas: number;
+  pendentes: number;
+  next_offset: number;
+  falhas: number;
+  falhas_detalhes: Array<{ labelid: string; name: string; error: string }>;
+}> {
+  const cleanToken = String(instanceToken || '').trim();
+  const validLabels = (labels || []).filter(
+    (l) => l && String(l.labelid || '').trim() !== '' && String(l.name || '').trim() !== '' && !SYSTEM_LABEL_NAMES.has(normalizeLabelName(l.name))
+  );
+  const offset = Math.max(0, options?.offset || 0);
+  const maxPerCall = options?.maxPerCall && options.maxPerCall > 0 ? options.maxPerCall : 5;
+  const lote = validLabels.slice(offset, offset + maxPerCall);
+  const nextOffset = offset + lote.length;
+  const pendentes = Math.max(0, validLabels.length - nextOffset);
+
+  let restauradas = 0;
+  const falhasDetalhes: Array<{ labelid: string; name: string; error: string }> = [];
+
+  for (let i = 0; i < lote.length; i++) {
+    const item = lote[i];
+    try {
+      const res = await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/label/edit`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          token: cleanToken,
+        },
+        body: JSON.stringify({
+          labelid: String(item.labelid),
+          name: String(item.name).replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, '').trim(),
+          color: Number(item.color ?? 0),
+          delete: false,
+        }),
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        restauradas++;
+      } else {
+        const errText = await res.text().catch(() => '');
+        falhasDetalhes.push({
+          labelid: String(item.labelid),
+          name: item.name,
+          error: `HTTP ${res.status}: ${errText.slice(0, 120)}`,
+        });
+      }
+    } catch (e: any) {
+      falhasDetalhes.push({
+        labelid: String(item.labelid),
+        name: item.name,
+        error: e?.message || 'Erro de rede',
+      });
+    }
+
+    if (i < lote.length - 1) {
+      await new Promise((r) => setTimeout(r, 350));
+    }
+  }
+
+  return {
+    ok: falhasDetalhes.length === 0,
+    total: validLabels.length,
+    restauradas,
+    pendentes,
+    next_offset: nextOffset,
+    falhas: falhasDetalhes.length,
+    falhas_detalhes: falhasDetalhes,
+  };
+}
+
 export interface SyncLabelsResult {
   ok: boolean;
   total_padrao: number;

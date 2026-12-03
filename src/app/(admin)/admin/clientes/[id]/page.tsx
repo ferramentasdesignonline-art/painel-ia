@@ -242,7 +242,80 @@ export default function EditarClientePage() {
   const [followupNaoEnviarMadrugada, setFollowupNaoEnviarMadrugada] = useState(true)
   const [followupEtapas, setFollowupEtapas] = useState<FollowupEtapa[]>(DEFAULT_FOLLOWUP_ETAPAS)
   const [syncingLabels, setSyncingLabels] = useState(false)
+  const [previewingLabels, setPreviewingLabels] = useState(false)
+  const [restoringLabels, setRestoringLabels] = useState(false)
+  const [labelsPreview, setLabelsPreview] = useState<{
+    ok: boolean
+    connected: boolean
+    isBusiness: boolean | null
+    profileName: string | null
+    owner: string | null
+    instanceName: string | null
+    minutesSinceCreated: number | null
+    existentes: Array<{ labelid: string; name: string; color: number; isSystem: boolean }>
+    customCount: number
+    maxLabelId: number
+    total_padrao: number
+    ja_existiam: number
+    faltantes: string[]
+    blockingError: string | null
+    warnings: string[]
+  } | null>(null)
+  const [labelsBackup, setLabelsBackup] = useState<{
+    saved_at: string
+    instancia?: string
+    total_labels: number
+  } | null>(null)
   const [labelsFeedback, setLabelsFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null)
+
+  const handlePreviewStandardLabels = async () => {
+    if (!formData.nome_instancia && !formData.whatsapp_token) {
+      setLabelsFeedback({
+        type: "error",
+        message: "Selecione a instância ou preencha o Token da Uazapi primeiro.",
+      })
+      return
+    }
+    setPreviewingLabels(true)
+    setLabelsFeedback(null)
+    try {
+      const res = await fetch("/api/admin/instancias/etiquetas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "preview",
+          cliente_id: id,
+          nome_instancia: formData.nome_instancia || undefined,
+          token: formData.whatsapp_token || undefined,
+        }),
+      })
+      const rawText = await res.text()
+      let data: any = null
+      try {
+        data = JSON.parse(rawText)
+      } catch {
+        throw new Error(`Resposta inesperada do servidor (HTTP ${res.status}).`)
+      }
+      if (!res.ok && !data?.blockingError) {
+        setLabelsFeedback({
+          type: "error",
+          message: data?.error || "Falha ao consultar etiquetas na Uazapi.",
+        })
+        return
+      }
+      setLabelsPreview(data)
+      if (data?.backup) {
+        setLabelsBackup(data.backup)
+      }
+    } catch (err: any) {
+      setLabelsFeedback({
+        type: "error",
+        message: err?.message || "Erro de rede ao consultar etiquetas.",
+      })
+    } finally {
+      setPreviewingLabels(false)
+    }
+  }
 
   const handleSyncStandardLabels = async () => {
     if (!formData.nome_instancia && !formData.whatsapp_token) {
@@ -264,19 +337,21 @@ export default function EditarClientePage() {
       const jaCriadasNestaSessao: string[] = []
 
       // Executa em lotes sequenciais curtos (5 por chamada) para respeitar o appState do WhatsApp
-      // sem nunca dar timeout 504 na Vercel — e passando skip_names para jamais duplicar uma etiqueta
-      // criada no lote anterior mesmo se a Uazapi demorar alguns milissegundos para refletir no GET /labels.
+      // sem nunca dar timeout 504 na Vercel — salva backup automático no 1º lote e envia skip_names
+      // para jamais duplicar uma etiqueta criada no lote anterior.
       while (pendentes > 0 && tentativas < 10) {
         tentativas++
         const res = await fetch("/api/admin/instancias/etiquetas", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            action: "sync",
             cliente_id: id,
             nome_instancia: formData.nome_instancia || undefined,
             token: formData.whatsapp_token || undefined,
             max_per_call: 5,
             skip_names: jaCriadasNestaSessao,
+            save_backup: tentativas === 1,
           }),
         })
 
@@ -303,6 +378,9 @@ export default function EditarClientePage() {
         if (tentativas === 1) {
           jaExistiamInicial = data.ja_existiam || 0
           totalPadrao = data.total_padrao || 21
+          if (data.backup) {
+            setLabelsBackup(data.backup)
+          }
         }
         if (Array.isArray(data.criadas_nomes)) {
           for (const nome of data.criadas_nomes) {
@@ -327,8 +405,9 @@ export default function EditarClientePage() {
       const falhasText = totalFalhas > 0 ? ` • ${totalFalhas} falha(s)` : ""
       setLabelsFeedback({
         type: totalFalhas > 0 ? "error" : "success",
-        message: `${totalPadrao} etiquetas verificadas: ${jaExistiamInicial} já existiam • ${totalCriadas} criada(s) agora${falhasText}.`,
+        message: `${totalPadrao} etiquetas verificadas: ${jaExistiamInicial} já existiam • ${totalCriadas} criada(s) agora${falhasText}. Backup das etiquetas originais salvo.`,
       })
+      setLabelsPreview(null)
     } catch (err: any) {
       setLabelsFeedback({
         type: "error",
@@ -336,6 +415,73 @@ export default function EditarClientePage() {
       })
     } finally {
       setSyncingLabels(false)
+    }
+  }
+
+  const handleRestoreLabelsBackup = async () => {
+    if (!labelsBackup) return
+    const ok = window.confirm(
+      `Restaurar os nomes e cores das ${labelsBackup.total_labels} etiqueta(s) originais salvas no backup? Nenhuma etiqueta será excluída — apenas os nomes/cores originais dos IDs salvos serão regravados no WhatsApp.`
+    )
+    if (!ok) return
+
+    setRestoringLabels(true)
+    setLabelsFeedback(null)
+    try {
+      let offset = 0
+      let pendentes = 1
+      let totalRestauradas = 0
+      let totalFalhas = 0
+      let tentativas = 0
+
+      while (pendentes > 0 && tentativas < 15) {
+        tentativas++
+        const res = await fetch("/api/admin/instancias/etiquetas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "restore",
+            cliente_id: id,
+            nome_instancia: formData.nome_instancia || undefined,
+            token: formData.whatsapp_token || undefined,
+            offset,
+            max_per_call: 5,
+          }),
+        })
+        const data = await res.json().catch(() => null)
+        if (!res.ok || !data) {
+          setLabelsFeedback({
+            type: "error",
+            message: data?.error || "Falha ao restaurar backup de etiquetas.",
+          })
+          return
+        }
+        totalRestauradas += data.restauradas || 0
+        totalFalhas += data.falhas || 0
+        pendentes = data.pendentes || 0
+        offset = data.next_offset || offset + 5
+
+        if (pendentes > 0) {
+          setLabelsFeedback({
+            type: "success",
+            message: `Restaurando backup... ${totalRestauradas} etiqueta(s) restaurada(s), ${pendentes} restante(s)...`,
+          })
+          await new Promise((r) => setTimeout(r, 600))
+        }
+      }
+
+      setLabelsFeedback({
+        type: totalFalhas > 0 ? "error" : "success",
+        message: `Backup restaurado: ${totalRestauradas} etiqueta(s) original(is) regravada(s) no WhatsApp${totalFalhas > 0 ? ` • ${totalFalhas} falha(s)` : ""}.`,
+      })
+      setLabelsPreview(null)
+    } catch (err: any) {
+      setLabelsFeedback({
+        type: "error",
+        message: err?.message || "Erro de rede ao restaurar backup.",
+      })
+    } finally {
+      setRestoringLabels(false)
     }
   }
 
@@ -670,6 +816,20 @@ export default function EditarClientePage() {
             setNotificacaoInstanciaNome("")
             setNotificacaoInstanciaToken("")
             setNotificacaoWhatsapp(data.notificacao_whatsapp ? formatWhatsApp(data.notificacao_whatsapp) : "")
+          }
+
+          if (data.etiquetas_backup) {
+            try {
+              const bk = typeof data.etiquetas_backup === "string" ? JSON.parse(data.etiquetas_backup) : data.etiquetas_backup
+              const snap = Array.isArray(bk?.original_snapshot) ? bk.original_snapshot : (Array.isArray(bk?.labels) ? bk.labels : [])
+              if (snap.length > 0) {
+                setLabelsBackup({
+                  saved_at: bk.saved_at || "",
+                  instancia: bk.instancia || "",
+                  total_labels: snap.filter((l: any) => !l?.isSystem).length,
+                })
+              }
+            } catch {}
           }
 
           if (data.followup_config) {
@@ -1012,7 +1172,7 @@ export default function EditarClientePage() {
             </div>
 
             {tipoAtendimento === 'com_ia' && (
-              <div className="sm:col-span-2 bg-indigo-50/40 border border-indigo-100 rounded-xl p-3.5 space-y-2.5">
+              <div className="sm:col-span-2 bg-indigo-50/40 border border-indigo-100 rounded-xl p-4 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-start gap-2">
                     <Tag className="w-4 h-4 text-indigo-600 mt-0.5 shrink-0" />
@@ -1021,20 +1181,156 @@ export default function EditarClientePage() {
                         Etiquetas Padrão do WhatsApp Business (21 etiquetas)
                       </span>
                       <span className="text-[11px] text-gray-500 block">
-                        Consulta as etiquetas existentes e adiciona apenas as que faltam (Funil + Canais), sem excluir nenhuma. Aguarde alguns minutos após conectar o WhatsApp para o aparelho sincronizar as etiquetas antigas antes de clicar.
+                        Modo seguro em 2 etapas: primeiro consulta e exibe as etiquetas já existentes na instância, salva um backup automático e só cria as faltantes após sua confirmação. Nunca exclui etiquetas.
                       </span>
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={handleSyncStandardLabels}
-                    disabled={syncingLabels || (!formData.nome_instancia && !formData.whatsapp_token)}
+                    onClick={handlePreviewStandardLabels}
+                    disabled={previewingLabels || syncingLabels || restoringLabels || (!formData.nome_instancia && !formData.whatsapp_token)}
                     className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold text-indigo-700 bg-white hover:bg-indigo-50 border border-indigo-200 shadow-2xs disabled:opacity-50 transition-all cursor-pointer shrink-0"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${syncingLabels ? "animate-spin" : ""}`} />
-                    {syncingLabels ? "Verificando e Criando..." : "Sincronizar Etiquetas Padrão"}
+                    <Eye className={`w-3.5 h-3.5 ${previewingLabels ? "animate-pulse" : ""}`} />
+                    {previewingLabels ? "Consultando instância..." : labelsPreview ? "Reconsultar Etiquetas" : "Verificar Etiquetas"}
                   </button>
                 </div>
+
+                {/* PAINEL DE PRÉ-VISUALIZAÇÃO (PASSO 1 -> CONFIRMAÇÃO NO PASSO 2) */}
+                {labelsPreview && (
+                  <div className="bg-white border border-indigo-200 rounded-xl p-3.5 space-y-3 shadow-2xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold ${labelsPreview.connected ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-red-50 text-red-700 border border-red-200"}`}>
+                          {labelsPreview.connected ? "Conectada" : "Desconectada"}
+                        </span>
+                        {labelsPreview.isBusiness !== null && (
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold ${labelsPreview.isBusiness ? "bg-indigo-50 text-indigo-700 border border-indigo-200" : "bg-red-50 text-red-700 border border-red-200"}`}>
+                            {labelsPreview.isBusiness ? "WhatsApp Business" : "Conta Comum (Sem etiquetas)"}
+                          </span>
+                        )}
+                        <span className="text-gray-500">
+                          {labelsPreview.existentes.length} etiqueta(s) encontrada(s) ({labelsPreview.customCount} própria(s)) • Maior ID: #{labelsPreview.maxLabelId}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setLabelsPreview(null)}
+                        className="text-gray-400 hover:text-gray-600 p-1 rounded cursor-pointer"
+                        title="Fechar pré-visualização"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Erro bloqueante */}
+                    {labelsPreview.blockingError && (
+                      <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                        <span>{labelsPreview.blockingError}</span>
+                      </div>
+                    )}
+
+                    {/* Alertas de segurança (ex: só etiquetas de sistema ou recém conectada) */}
+                    {labelsPreview.warnings.length > 0 && (
+                      <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1">
+                        {labelsPreview.warnings.map((w, idx) => (
+                          <div key={idx} className="flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                            <span>{w}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Lista das etiquetas encontradas agora na instância */}
+                    {labelsPreview.existentes.length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] font-semibold text-gray-700">
+                          Etiquetas detectadas atualmente nesta instância (confira se as etiquetas antigas do cliente já apareceram):
+                        </p>
+                        <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-2 bg-gray-50 rounded-lg border border-gray-100">
+                          {labelsPreview.existentes.map((et) => (
+                            <span
+                              key={`${et.labelid}-${et.name}`}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] border ${
+                                et.isSystem
+                                  ? "bg-gray-100 text-gray-500 border-gray-200"
+                                  : "bg-white text-gray-800 border-indigo-200 font-medium"
+                              }`}
+                            >
+                              <span className="text-[10px] font-mono text-gray-400">#{et.labelid}</span>
+                              {et.name}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Resumo do que falta criar + botão de confirmação */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-gray-100">
+                      <div className="text-xs text-gray-600">
+                        {labelsPreview.faltantes.length === 0 ? (
+                          <span className="text-emerald-700 font-semibold flex items-center gap-1.5">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                            Todas as {labelsPreview.total_padrao} etiquetas padrão já existem nesta instância!
+                          </span>
+                        ) : (
+                          <span>
+                            <strong>{labelsPreview.ja_existiam}</strong> de {labelsPreview.total_padrao} já existem •{" "}
+                            <strong className="text-indigo-700">{labelsPreview.faltantes.length} faltante(s)</strong> serão criadas (com backup automático antes).
+                          </span>
+                        )}
+                      </div>
+
+                      {labelsPreview.faltantes.length > 0 && !labelsPreview.blockingError && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setLabelsPreview(null)}
+                            disabled={syncingLabels}
+                            className="px-3 py-1.5 rounded-lg text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleSyncStandardLabels}
+                            disabled={syncingLabels}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 shadow-2xs cursor-pointer"
+                          >
+                            <RefreshCw className={`w-3.5 h-3.5 ${syncingLabels ? "animate-spin" : ""}`} />
+                            {syncingLabels ? "Criando com Backup..." : `Confirmar e Criar ${labelsPreview.faltantes.length} Faltante(s)`}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* BARRA DE BACKUP SALVO + RESTAURAÇÃO EM 1 CLIQUE */}
+                {labelsBackup && labelsBackup.total_labels > 0 && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white/80 border border-indigo-100 text-[11px] text-gray-600">
+                    <div className="flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>
+                        <strong>Backup original protegido:</strong> {labelsBackup.total_labels} etiqueta(s) própria(s) salvas
+                        {labelsBackup.saved_at
+                          ? ` em ${new Date(labelsBackup.saved_at).toLocaleString("pt-BR")}`
+                          : ""}.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRestoreLabelsBackup}
+                      disabled={restoringLabels || syncingLabels}
+                      className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 disabled:opacity-50 cursor-pointer shrink-0"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${restoringLabels ? "animate-spin" : ""}`} />
+                      {restoringLabels ? "Restaurando..." : "Restaurar Nomes Originais"}
+                    </button>
+                  </div>
+                )}
 
                 {labelsFeedback && (
                   <div
