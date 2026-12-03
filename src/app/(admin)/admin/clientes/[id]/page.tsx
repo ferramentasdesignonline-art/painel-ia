@@ -261,9 +261,11 @@ export default function EditarClientePage() {
       let totalPadrao = 21
       let pendentes = 1
       let tentativas = 0
+      const jaCriadasNestaSessao: string[] = []
 
       // Executa em lotes sequenciais curtos (5 por chamada) para respeitar o appState do WhatsApp
-      // sem nunca dar timeout 504 na Vercel — e só encerra quando confirmar 0 faltantes!
+      // sem nunca dar timeout 504 na Vercel — e passando skip_names para jamais duplicar uma etiqueta
+      // criada no lote anterior mesmo se a Uazapi demorar alguns milissegundos para refletir no GET /labels.
       while (pendentes > 0 && tentativas < 10) {
         tentativas++
         const res = await fetch("/api/admin/instancias/etiquetas", {
@@ -274,6 +276,7 @@ export default function EditarClientePage() {
             nome_instancia: formData.nome_instancia || undefined,
             token: formData.whatsapp_token || undefined,
             max_per_call: 5,
+            skip_names: jaCriadasNestaSessao,
           }),
         })
 
@@ -301,6 +304,13 @@ export default function EditarClientePage() {
           jaExistiamInicial = data.ja_existiam || 0
           totalPadrao = data.total_padrao || 21
         }
+        if (Array.isArray(data.criadas_nomes)) {
+          for (const nome of data.criadas_nomes) {
+            if (nome && !jaCriadasNestaSessao.includes(nome)) {
+              jaCriadasNestaSessao.push(nome)
+            }
+          }
+        }
         totalCriadas += data.criadas || 0
         totalFalhas += data.falhas || 0
         pendentes = data.pendentes || 0
@@ -310,7 +320,7 @@ export default function EditarClientePage() {
             type: "success",
             message: `Criando etiquetas... ${Math.min(totalPadrao, jaExistiamInicial + totalCriadas)} de ${totalPadrao} prontas (${pendentes} restante(s))...`,
           })
-          await new Promise((r) => setTimeout(r, 400))
+          await new Promise((r) => setTimeout(r, 800))
         }
       }
 

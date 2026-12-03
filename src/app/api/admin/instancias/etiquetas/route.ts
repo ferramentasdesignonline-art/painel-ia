@@ -11,7 +11,7 @@ export const maxDuration = 60
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { cliente_id, nome_instancia, token: explicitToken, max_per_call } = body
+    const { cliente_id, nome_instancia, token: explicitToken, max_per_call, skip_names } = body
 
     let resolvedToken = explicitToken ? String(explicitToken).trim() : ""
     let resolvedInstancia = nome_instancia ? String(nome_instancia).trim() : ""
@@ -63,6 +63,7 @@ export async function POST(request: Request) {
     const result = await syncStandardLabelsUazapi(resolvedToken, 2, {
       concurrency: 1,
       maxPerCall: max_per_call ? Number(max_per_call) : 5,
+      skipNames: Array.isArray(skip_names) ? skip_names : undefined,
     })
     return NextResponse.json(result, { status: result.ok || result.criadas > 0 ? 200 : 422 })
   } catch (err: any) {

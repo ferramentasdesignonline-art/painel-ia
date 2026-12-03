@@ -320,6 +320,7 @@ export const ETIQUETAS_PADRAO_IA: string[] = [
 function normalizeLabelName(nome: string): string {
   return String(nome || '')
     .normalize('NFC')
+    .replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, '')
     .trim()
     .replace(/\s+/g, ' ')
     .toLowerCase();
@@ -345,7 +346,7 @@ export interface SyncLabelsResult {
 export async function syncStandardLabelsUazapi(
   instanceToken: string,
   color: number = 2,
-  options?: { concurrency?: number; maxPerCall?: number; forceIfEmpty?: boolean }
+  options?: { concurrency?: number; maxPerCall?: number; forceIfEmpty?: boolean; skipNames?: string[] }
 ): Promise<SyncLabelsResult> {
   if (!instanceToken || !instanceToken.trim()) {
     return {
@@ -405,6 +406,12 @@ export async function syncStandardLabelsUazapi(
   for (const et of existentes) {
     const k = normalizeLabelName(et?.name || '');
     if (k) existingSet.add(k);
+  }
+  if (Array.isArray(options?.skipNames)) {
+    for (const s of options.skipNames) {
+      const k = normalizeLabelName(s);
+      if (k) existingSet.add(k);
+    }
   }
 
   // TRAVA DE SEGURANÇA CONTRA SOBRESCRITA DE ETIQUETAS:
