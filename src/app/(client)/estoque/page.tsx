@@ -209,7 +209,7 @@ export default function EstoquePage() {
       valor_venda: vehicle.valor_venda ? formatCurrency(String(vehicle.valor_venda)) : "",
       fotos: vehicle.fotos || [],
       opcionais: parseOpcionaisArray(vehicle.opcionais),
-      tipo: vehicle.tipo || "",
+      tipo: vehicle.tipo || "Carro",
     })
     setOpcionalInput("")
     setModalOpen(true)
@@ -732,9 +732,16 @@ export default function EstoquePage() {
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
-                          {vehicle.marca}
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+                            {vehicle.marca}
+                          </span>
+                          {vehicle.tipo && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/80">
+                              {vehicle.tipo}
+                            </span>
+                          )}
+                        </div>
                         <h3 className="text-base font-bold text-gray-900 group-hover:text-indigo-600 transition-colors">
                           {vehicle.modelo}
                         </h3>
@@ -864,9 +871,16 @@ export default function EstoquePage() {
                             )}
                           </div>
                           <div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 block">
-                              {vehicle.marca}
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
+                                {vehicle.marca}
+                              </span>
+                              {vehicle.tipo && (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200/80">
+                                  {vehicle.tipo}
+                                </span>
+                              )}
+                            </div>
                             <span className="font-bold text-gray-900 block">{vehicle.modelo}</span>
                             {vehicle.versao && (
                               <span className="text-xs text-gray-400 block line-clamp-1">
@@ -1125,8 +1139,39 @@ export default function EstoquePage() {
                 )}
               </div>
 
+              {/* Tipo de Veículo */}
+              <div className="pt-4 border-t border-gray-100">
+                <label className="block text-xs font-semibold text-gray-700 mb-2">
+                  Tipo de Veículo *
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {["Carro", "Moto", "Caminhão", "Caminhonete"].map((tipoOpt) => {
+                    const selected = (formData.tipo || "Carro") === tipoOpt
+                    return (
+                      <button
+                        key={tipoOpt}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, tipo: tipoOpt })}
+                        className={`px-3 py-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          selected
+                            ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                            : "bg-white text-gray-700 border-gray-300 hover:border-indigo-400 hover:bg-indigo-50/40"
+                        }`}
+                      >
+                        {tipoOpt}
+                      </button>
+                    )
+                  })}
+                </div>
+                {formData.tipo && !["Carro", "Moto", "Caminhão", "Caminhonete"].includes(formData.tipo) && (
+                  <p className="text-[11px] text-amber-700 mt-1.5">
+                    Tipo atual importado: <strong>{formData.tipo}</strong> (selecione uma das opções acima se quiser alterar).
+                  </p>
+                )}
+              </div>
+
               {/* Informações Básicas */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 pt-4 border-t border-gray-100">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">Marca *</label>
                   <input

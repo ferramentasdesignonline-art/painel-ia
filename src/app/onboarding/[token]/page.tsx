@@ -232,6 +232,7 @@ const BANCOS_CONFIG: Record<string, { label: string; fields: BancoField[] }> = {
 
 export interface VeiculoInicial {
   id: string
+  tipo?: string
   marca: string
   modelo: string
   versao: string
@@ -299,6 +300,7 @@ export default function OnboardingPublicPage() {
   // Veículos Iniciais para quem NÃO possui CRM
   const [veiculosIniciais, setVeiculosIniciais] = useState<VeiculoInicial[]>([])
   const [novoCarro, setNovoCarro] = useState<Partial<VeiculoInicial>>({
+    tipo: "Carro",
     marca: "",
     modelo: "",
     versao: "",
@@ -533,6 +535,7 @@ export default function OnboardingPublicPage() {
 
     const veic: VeiculoInicial = {
       id: `veic_${Date.now()}`,
+      tipo: novoCarro.tipo || "Carro",
       marca: novoCarro.marca.trim(),
       modelo: novoCarro.modelo.trim(),
       versao: (novoCarro.versao || "").trim(),
@@ -548,6 +551,7 @@ export default function OnboardingPublicPage() {
 
     setVeiculosIniciais(prev => [...prev, veic])
     setNovoCarro({
+      tipo: novoCarro.tipo || "Carro",
       marca: "",
       modelo: "",
       versao: "",
@@ -641,6 +645,7 @@ export default function OnboardingPublicPage() {
         if (veics.length === 0 && novoCarro.marca && novoCarro.modelo && novoCarro.valor && novoCarro.fotos && novoCarro.fotos.length > 0) {
           const autoVeic: VeiculoInicial = {
             id: `veic_${Date.now()}`,
+            tipo: novoCarro.tipo || "Carro",
             marca: novoCarro.marca.trim(),
             modelo: novoCarro.modelo.trim(),
             versao: (novoCarro.versao || "").trim(),
@@ -1449,8 +1454,32 @@ export default function OnboardingPublicPage() {
                           />
                         </div>
 
+                        {/* Tipo de Veículo */}
+                        <div className="pt-2">
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Tipo de Veículo *</label>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {["Carro", "Moto", "Caminhão", "Caminhonete"].map((tipoOpt) => {
+                              const selected = (novoCarro.tipo || "Carro") === tipoOpt
+                              return (
+                                <button
+                                  key={tipoOpt}
+                                  type="button"
+                                  onClick={() => setNovoCarro(prev => ({ ...prev, tipo: tipoOpt }))}
+                                  className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                                    selected
+                                      ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                                      : "bg-white text-slate-700 border-slate-200 hover:border-indigo-400"
+                                  }`}
+                                >
+                                  {tipoOpt}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+
                         {/* Campos de Texto do Carro */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                           <div>
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Marca *</label>
                             <input
