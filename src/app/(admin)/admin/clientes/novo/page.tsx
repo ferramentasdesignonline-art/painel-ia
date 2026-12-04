@@ -4,8 +4,10 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronDown, RefreshCw, AlertCircle, Bot, UserCheck, Sparkles, MessageCircle, Info, Car, Landmark, Clock, MapPin, Phone, Users, Trash2, Plus, ShieldCheck, X, Eye, EyeOff, KeyRound, Calendar, Moon, Sun, Zap, Send } from "lucide-react"
 import { SimulacaoConfigCard } from "@/components/admin/SimulacaoConfigCard"
+import { JsSimulacaoCredereCard } from "@/components/admin/JsSimulacaoCredereCard"
 import { EstoqueSyncConfigCard } from "@/components/admin/EstoqueSyncConfigCard"
 import { DEFAULT_CREDERE_SIMULACAO_WEBHOOK_URL } from "@/lib/credere/simulation-template"
+import { DEFAULT_JS_SIMULACAO_CREDERE } from "@/lib/credere/js-simulacao-template"
 import type { EstoqueSyncConfig } from "@/lib/estoque/connectors/types"
 
 function formatWhatsApp(val: string): string {
@@ -351,6 +353,8 @@ export default function NovoClientePage() {
   const [simMaxReturn, setSimMaxReturn] = useState(6)
   const [simBankCodes, setSimBankCodes] = useState<string[]>(['394', '655', '336', '341', '623', '033', 'daycoval'])
   const [loadingSimBanks, setLoadingSimBanks] = useState(false)
+  const [jsSimulacaoModo, setJsSimulacaoModo] = useState<"padrao" | "personalizado">("padrao")
+  const [jsSimulacaoCustom, setJsSimulacaoCustom] = useState(DEFAULT_JS_SIMULACAO_CREDERE)
 
   const fetchStoreBanksAndAutoFill = async (storeId: string) => {
     if (!storeId) return
@@ -510,6 +514,11 @@ export default function NovoClientePage() {
           max_return: simMaxReturn,
           bank_febraban_codes: simBankCodes,
         } : null,
+        js_simulacao_credere: moduloBancosAtivo
+          ? (jsSimulacaoModo === "padrao"
+              ? DEFAULT_JS_SIMULACAO_CREDERE
+              : (jsSimulacaoCustom.trim() || DEFAULT_JS_SIMULACAO_CREDERE))
+          : null,
         ia_nome: tipoAtendimento === 'com_ia' ? (iaNome || "Sofia") : null,
         ia_instagram: tipoAtendimento === 'com_ia' ? iaInstagram : null,
         ia_endereco: tipoAtendimento === 'com_ia' ? iaEndereco : null,
@@ -2068,6 +2077,14 @@ export default function NovoClientePage() {
                         onChangeMinReturn={setSimMinReturn}
                         maxReturn={simMaxReturn}
                         onChangeMaxReturn={setSimMaxReturn}
+                      />
+
+                      {/* JavaScript Simulação Credere (Padrão ou Personalizado) */}
+                      <JsSimulacaoCredereCard
+                        mode={jsSimulacaoModo}
+                        onChangeMode={setJsSimulacaoModo}
+                        customCode={jsSimulacaoCustom}
+                        onChangeCustomCode={setJsSimulacaoCustom}
                       />
                     </div>
                   )}

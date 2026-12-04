@@ -221,6 +221,7 @@ export async function createNocoDBCliente(data: any): Promise<any> {
     modulo_bancos_habilitado: Boolean(data.modulo_bancos_habilitado),
     credere_store_id: data.credere_store_id ? String(data.credere_store_id) : null,
     config_simulacao: data.config_simulacao ? (typeof data.config_simulacao === 'object' ? JSON.stringify(data.config_simulacao) : String(data.config_simulacao)) : null,
+    js_simulacao_credere: data.js_simulacao_credere ? String(data.js_simulacao_credere) : null,
   };
 
   if (data.ia_configurada !== undefined) payload.ia_configurada = Boolean(data.ia_configurada);
@@ -369,6 +370,7 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
   if (data.modulo_bancos_habilitado !== undefined) payload.modulo_bancos_habilitado = Boolean(data.modulo_bancos_habilitado);
   if (data.credere_store_id !== undefined) payload.credere_store_id = data.credere_store_id ? String(data.credere_store_id) : null;
   if (data.config_simulacao !== undefined) payload.config_simulacao = data.config_simulacao ? (typeof data.config_simulacao === 'object' ? JSON.stringify(data.config_simulacao) : String(data.config_simulacao)) : null;
+  if (data.js_simulacao_credere !== undefined) payload.js_simulacao_credere = data.js_simulacao_credere ? String(data.js_simulacao_credere) : null;
   if (data.ia_nome !== undefined) payload.ia_nome = data.ia_nome;
   if (data.ia_tom_voz !== undefined) payload.ia_tom_voz = data.ia_tom_voz;
   if (data.ia_regras_prompt !== undefined) payload.ia_regras_prompt = data.ia_regras_prompt;

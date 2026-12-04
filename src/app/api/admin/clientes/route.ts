@@ -24,6 +24,7 @@ export async function POST(request: Request) {
       modulo_bancos_habilitado = false,
       credere_store_id,
       config_simulacao,
+      js_simulacao_credere,
     } = body
 
     const isSemIA = tipo_atendimento === 'sem_ia'
@@ -63,6 +64,7 @@ export async function POST(request: Request) {
         modulo_bancos_habilitado: Boolean(modulo_bancos_habilitado),
         credere_store_id: credere_store_id ? String(credere_store_id) : null,
         config_simulacao: finalConfigJson,
+        js_simulacao_credere: js_simulacao_credere !== undefined ? (js_simulacao_credere ? String(js_simulacao_credere) : null) : null,
         ia_nome: isSemIA ? null : (body.ia_nome || "Sofia"),
         ia_horarios: isSemIA ? null : body.ia_horarios,
         ia_dias_resposta: isSemIA ? null : body.ia_dias_resposta,

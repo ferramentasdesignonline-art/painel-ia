@@ -51,6 +51,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       modulo_bancos_habilitado,
       credere_store_id,
       config_simulacao,
+      js_simulacao_credere,
       ia_nome,
       ia_horarios,
       ia_instagram,
@@ -184,6 +185,9 @@ export async function PUT(request: Request, { params }: { params: { id: string }
         }
       }
       updatePayload.config_simulacao = finalJsonStr;
+    }
+    if (js_simulacao_credere !== undefined) {
+      updatePayload.js_simulacao_credere = js_simulacao_credere ? String(js_simulacao_credere) : null;
     }
 
     if (followup_config !== undefined) {

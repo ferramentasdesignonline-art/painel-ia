@@ -4,8 +4,10 @@ import { useState, useEffect } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { ChevronDown, RefreshCw, AlertCircle, Car, UserCheck, Bot, Info, Landmark, Clock, MapPin, Phone, Users, Trash2, Plus, Sparkles, ShieldCheck, X, Eye, EyeOff, KeyRound, Calendar, Moon, Sun, Zap, Send, Tag, CheckCircle2 } from "lucide-react"
 import { SimulacaoConfigCard } from "@/components/admin/SimulacaoConfigCard"
+import { JsSimulacaoCredereCard } from "@/components/admin/JsSimulacaoCredereCard"
 import { EstoqueSyncConfigCard } from "@/components/admin/EstoqueSyncConfigCard"
 import { DEFAULT_CREDERE_SIMULACAO_WEBHOOK_URL, parseSimulationConfigFromJson } from "@/lib/credere/simulation-template"
+import { DEFAULT_JS_SIMULACAO_CREDERE, isDefaultJsSimulacaoCredere } from "@/lib/credere/js-simulacao-template"
 import { parseEstoqueSyncConfig, type EstoqueSyncConfig } from "@/lib/estoque/connectors/types"
 
 function formatWhatsApp(val: string): string {
@@ -593,6 +595,8 @@ export default function EditarClientePage() {
   const [simMaxReturn, setSimMaxReturn] = useState(6)
   const [simBankCodes, setSimBankCodes] = useState<string[]>(['394', '655', '336', '341', '623', '033', 'daycoval'])
   const [loadingSimBanks, setLoadingSimBanks] = useState(false)
+  const [jsSimulacaoModo, setJsSimulacaoModo] = useState<"padrao" | "personalizado">("padrao")
+  const [jsSimulacaoCustom, setJsSimulacaoCustom] = useState(DEFAULT_JS_SIMULACAO_CREDERE)
 
   const fetchStoreBanksAndAutoFill = async (storeId: string) => {
     if (!storeId) return
@@ -728,6 +732,18 @@ export default function EditarClientePage() {
           }
           if (data.credere_store_id) {
             fetchStoreBanksAndAutoFill(data.credere_store_id)
+          }
+          if (data.js_simulacao_credere) {
+            if (isDefaultJsSimulacaoCredere(data.js_simulacao_credere)) {
+              setJsSimulacaoModo("padrao")
+              setJsSimulacaoCustom(DEFAULT_JS_SIMULACAO_CREDERE)
+            } else {
+              setJsSimulacaoModo("personalizado")
+              setJsSimulacaoCustom(String(data.js_simulacao_credere))
+            }
+          } else {
+            setJsSimulacaoModo("padrao")
+            setJsSimulacaoCustom(DEFAULT_JS_SIMULACAO_CREDERE)
           }
 
           if (data.ia_ativa !== undefined) {
@@ -928,6 +944,11 @@ export default function EditarClientePage() {
           max_return: simMaxReturn,
           bank_febraban_codes: simBankCodes,
         } : null,
+        js_simulacao_credere: moduloBancosAtivo
+          ? (jsSimulacaoModo === "padrao"
+              ? DEFAULT_JS_SIMULACAO_CREDERE
+              : (jsSimulacaoCustom.trim() || DEFAULT_JS_SIMULACAO_CREDERE))
+          : null,
         ia_nome: tipoAtendimento === 'com_ia' ? (iaNome || "Sofia") : null,
         ia_instagram: tipoAtendimento === 'com_ia' ? iaInstagram : null,
         ia_endereco: tipoAtendimento === 'com_ia' ? iaEndereco : null,
@@ -2650,6 +2671,14 @@ export default function EditarClientePage() {
                     onChangeMinReturn={setSimMinReturn}
                     maxReturn={simMaxReturn}
                     onChangeMaxReturn={setSimMaxReturn}
+                  />
+
+                  {/* JavaScript Simulação Credere (Padrão ou Personalizado) */}
+                  <JsSimulacaoCredereCard
+                    mode={jsSimulacaoModo}
+                    onChangeMode={setJsSimulacaoModo}
+                    customCode={jsSimulacaoCustom}
+                    onChangeCustomCode={setJsSimulacaoCustom}
                   />
                 </div>
               )}
