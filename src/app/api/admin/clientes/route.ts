@@ -75,7 +75,7 @@ export async function POST(request: Request) {
         notificacao_vendedores: isSemIA ? null : (body.notificacao_modo === 'roleta' ? (Array.isArray(body.notificacao_vendedores) && body.notificacao_vendedores.length > 0 ? body.notificacao_vendedores : null) : null),
         notificacao_instancia_nome: isSemIA ? null : (body.notificacao_modo === 'instancia_fixa' ? (body.notificacao_instancia_nome ? String(body.notificacao_instancia_nome).trim() : null) : null),
         notificacao_instancia_token: isSemIA ? null : (body.notificacao_modo === 'instancia_fixa' ? (body.notificacao_instancia_token ? String(body.notificacao_instancia_token).trim() : null) : null),
-        ia_ativa: isSemIA ? false : (body.ia_ativa !== undefined ? Boolean(body.ia_ativa) : true),
+        ia_ativa: isSemIA ? false : (body.ia_ativa !== undefined ? Boolean(body.ia_ativa) : false),
         ia_numeros_teste: isSemIA ? null : (body.ia_numeros_teste || body.numeros_teste || null),
         openai_token: isSemIA ? null : (body.openai_token || body.llm_api_key || null),
         llm_api_key: isSemIA ? null : (body.openai_token || body.llm_api_key || null),

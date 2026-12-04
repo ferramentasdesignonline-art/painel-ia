@@ -195,7 +195,7 @@ export default function NovoClientePage() {
   const [isManualCredereStore, setIsManualCredereStore] = useState(false)
 
   // Estados para Configurações de IA do Cliente
-  const [iaAtiva, setIaAtiva] = useState(true)
+  const [iaAtiva, setIaAtiva] = useState(false)
   const [iaNumerosTeste, setIaNumerosTeste] = useState<string[]>([])
   const [novoNumeroTeste, setNovoNumeroTeste] = useState("")
   const [openaiToken, setOpenaiToken] = useState("")
