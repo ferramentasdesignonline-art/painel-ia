@@ -16,6 +16,7 @@ export type EstoqueSyncProvider =
   | "loja_conectada"
   | "nocodb"
   | "webmotors"
+  | "olx"
 
 export interface EstoqueSyncResumo {
   total_origem: number
@@ -65,6 +66,10 @@ export interface EstoqueSyncConfig {
   // --- WebMotors (via Webhook n8n) ---
   webmotors_url?: string
   webmotors_webhook_url?: string
+
+  // --- OLX (via Webhook n8n) ---
+  olx_url?: string
+  olx_webhook_url?: string
 
   // --- Metadados de execução ---
   ultima_sync_em?: string | null
@@ -149,6 +154,12 @@ export const ESTOQUE_PROVIDERS: Array<{
     label: "WebMotors (via Webhook n8n)",
     shortLabel: "WebMotors",
     description: "Consulta estoque da loja na WebMotors usando o webhook padrão do n8n.",
+  },
+  {
+    value: "olx",
+    label: "OLX (via Webhook n8n)",
+    shortLabel: "OLX",
+    description: "Consulta estoque da loja na OLX usando o webhook padrão do n8n.",
   },
 ]
 

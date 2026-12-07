@@ -25,6 +25,8 @@ const DEFAULT_NOCODB_TOKEN =
   process.env.NOCODB_API_TOKEN || "9Qz7ETxba8JnXq3B0e9ybHaSiDar6hLqYBIIkg7u"
 const DEFAULT_WEBMOTORS_WEBHOOK =
   "https://n8n-webhook.vpsdesignonline.com.br/webhook/estoque-api-webmotors"
+const DEFAULT_OLX_WEBHOOK =
+  "https://n8n-webhook.vpsdesignonline.com.br/webhook/estoque-api-olx"
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
@@ -815,6 +817,150 @@ async function fetchWebMotors(
 }
 
 // ============================================================================
+// 9. OLX (via Webhook n8n POST)
+// ============================================================================
+function extractOlxProp(props: any[], keys: string[]): string {
+  if (!Array.isArray(props)) return ""
+  const lowerKeys = keys.map((k) => k.toLowerCase())
+  for (const p of props) {
+    const pName = cleanStr(p?.name || p?.key || p?.label).toLowerCase()
+    if (lowerKeys.includes(pName)) {
+      const val = cleanStr(p?.value ?? p?.values)
+      if (val) return val
+    }
+  }
+  return ""
+}
+
+async function fetchOlx(
+  config: EstoqueSyncConfig,
+  clienteId?: string | number
+): Promise<VeiculoUnificado[]> {
+  const olxUrl = cleanStr(config.olx_url)
+  if (!olxUrl) throw new Error("OLX: informe a URL da loja na OLX.")
+
+  const webhookUrl = cleanStr(config.olx_webhook_url) || DEFAULT_OLX_WEBHOOK
+
+  const res = await fetchWithTimeout(
+    webhookUrl,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        clienteId: clienteId ? String(clienteId) : "",
+        olxUrl,
+      }),
+    },
+    45000
+  )
+  if (!res.ok) throw new Error(`OLX Webhook falhou (HTTP ${res.status})`)
+  const data = await res.json()
+
+  // Suporta tanto array direto quanto wrappers { ads, data, items, results, veiculos }
+  const root = Array.isArray(data)
+    ? data
+    : toArray(data?.ads || data?.veiculos || data?.data || data?.items || data?.results || [])
+
+  // Se o n8n devolver array de páginas [{ ads: [...] }, { ads: [...] }], achata tudo
+  const list: any[] = root.flatMap((entry: any) => {
+    if (entry && Array.isArray(entry.ads)) return entry.ads
+    if (entry && Array.isArray(entry.veiculos)) return entry.veiculos
+    if (entry && Array.isArray(entry.data)) return entry.data
+    return [entry]
+  })
+
+  return list
+    .map((v: any, idx: number): VeiculoUnificado => {
+      const props = Array.isArray(v?.properties) ? v.properties : []
+
+      // Fotos: suporta formato normalizado (foto_principal / fotos[]) e formato bruto OLX (images[] / thumbnail)
+      const rawFotos: any[] = []
+      if (v?.foto_principal) rawFotos.push(v.foto_principal)
+      if (Array.isArray(v?.fotos)) rawFotos.push(...v.fotos)
+      if (Array.isArray(v?.images)) {
+        for (const img of v.images) {
+          if (typeof img === "string") {
+            rawFotos.push(img)
+          } else {
+            const u = img?.original || img?.originalWebp || img?.url || img?.thumbnail
+            if (u) rawFotos.push(u)
+          }
+        }
+      }
+      if (rawFotos.length === 0 && v?.thumbnail) rawFotos.push(v.thumbnail)
+
+      // Opcionais: suporta opcionais[], atributos[] e car_features da OLX
+      const rawOpc: string[] = []
+      if (Array.isArray(v?.opcionais)) {
+        rawOpc.push(...v.opcionais.map((a: any) => cleanStr(a)).filter(Boolean))
+      }
+      if (Array.isArray(v?.atributos)) {
+        rawOpc.push(...v.atributos.map((a: any) => cleanStr(a)).filter(Boolean))
+      }
+      const olxFeatures = extractOlxProp(props, ["car_features", "moto_features", "features", "opcionais"])
+      if (olxFeatures) {
+        rawOpc.push(...olxFeatures.split(/[,;|]+/).map((s) => s.trim()).filter(Boolean))
+      }
+
+      const marca =
+        cleanStr(v?.marca) ||
+        extractOlxProp(props, ["vehicle_brand", "brand", "marca", "cartype_brand"])
+      const modelo =
+        cleanStr(v?.modelo) ||
+        extractOlxProp(props, ["vehicle_model", "model", "modelo"]) ||
+        cleanStr(v?.subject || v?.title)
+      const versao =
+        cleanStr(v?.versao || v?.titulo) ||
+        extractOlxProp(props, ["vehicle_version", "version", "versao"]) ||
+        (marca || modelo ? cleanStr(v?.subject || v?.title) : "")
+      const ano =
+        cleanStr(v?.ano) ||
+        extractOlxProp(props, ["regdate", "year", "ano", "model_year"])
+      const cor =
+        cleanStr(v?.cor) ||
+        extractOlxProp(props, ["vehicle_color", "carcolor", "color", "cor"])
+      const km =
+        v?.quilometragem ??
+        v?.km ??
+        extractOlxProp(props, ["mileage", "km", "quilometragem"])
+      const combustivel =
+        cleanStr(v?.combustivel) ||
+        extractOlxProp(props, ["fuel", "combustivel"])
+      const cambio =
+        cleanStr(v?.cambio) ||
+        extractOlxProp(props, ["gearbox", "transmission", "cambio"])
+      const preco = v?.valor_venda ?? v?.preco ?? v?.valor ?? v?.price ?? v?.priceValue
+      const subcategoria =
+        cleanStr(v?.subcategoria || v?.estilo || v?.categoria || v?.categoryName) ||
+        extractOlxProp(props, ["cartype", "car_type", "body_type", "categoria"])
+      const tipoRaw =
+        cleanStr(v?.tipo || v?.category || v?.categoryName) ||
+        extractOlxProp(props, ["category", "vehicle_type", "tipo"])
+
+      return {
+        chave_externa: cleanStr(v?.chave_externa || v?.id || v?.listId || v?.list_id || v?.adId) || `olx-${idx + 1}`,
+        marca,
+        modelo,
+        versao,
+        ano,
+        cor,
+        quilometragem: normalizeKm(km),
+        combustivel,
+        cambio,
+        valor_venda: normalizePrice(preco),
+        fotos: normalizeFotos(rawFotos),
+        opcionais: normalizeOpcionais(rawOpc),
+        subcategoria,
+        tipo: inferTipo(tipoRaw, subcategoria),
+      }
+    })
+    .filter((v) => v.chave_externa && (v.marca || v.modelo))
+}
+
+// ============================================================================
 // DISPATCHER PRINCIPAL
 // ============================================================================
 export async function fetchInventoryByConnector(
@@ -838,6 +984,8 @@ export async function fetchInventoryByConnector(
       return fetchNocoDbExterno(config)
     case "webmotors":
       return fetchWebMotors(config, clienteId)
+    case "olx":
+      return fetchOlx(config, clienteId)
     case "crm":
     default:
       return []

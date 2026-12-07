@@ -495,6 +495,36 @@ export function EstoqueSyncConfigCard({
             </div>
           )}
 
+          {/* 9. OLX */}
+          {provider === "olx" && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                  URL da Loja na OLX *
+                </label>
+                <input
+                  type="url"
+                  value={value.olx_url || ""}
+                  onChange={(e) => updateField({ olx_url: e.target.value })}
+                  placeholder="https://olx-stores-bff.olx.com.br/v1/web/pro-stores/.../ads"
+                  className="block w-full rounded-md border-gray-300 text-xs p-2 border bg-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                  Webhook n8n Customizado (Opcional)
+                </label>
+                <input
+                  type="url"
+                  value={value.olx_webhook_url || ""}
+                  onChange={(e) => updateField({ olx_webhook_url: e.target.value })}
+                  placeholder="Padrão: .../webhook/estoque-api-olx"
+                  className="block w-full rounded-md border-gray-300 text-xs p-2 border bg-white font-mono"
+                />
+              </div>
+            </div>
+          )}
+
           {/* Rodapé: Status da última sync + Botão Sincronizar Agora (na tela de edição) */}
           <div className="pt-2 border-t border-indigo-100/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-[11px] text-gray-600 space-y-0.5">
