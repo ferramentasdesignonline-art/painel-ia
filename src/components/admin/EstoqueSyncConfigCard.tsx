@@ -525,6 +525,25 @@ export function EstoqueSyncConfigCard({
             </div>
           )}
 
+          {/* 10. ICE Sistemas (Site Próprio) */}
+          {provider === "ice_sistemas" && (
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                URL do Site da Loja (ICE Sistemas) *
+              </label>
+              <input
+                type="url"
+                value={value.ice_sistemas_url || ""}
+                onChange={(e) => updateField({ ice_sistemas_url: e.target.value })}
+                placeholder="https://dominemotors.com.br"
+                className="block w-full rounded-md border-gray-300 text-xs p-2 border bg-white font-mono"
+              />
+              <p className="text-[10px] text-gray-500 mt-1">
+                Basta colar a URL do site (ex: <code className="font-mono">https://dominemotors.com.br</code>). O motor percorre automaticamente todas as páginas de <code className="font-mono">/Anuncio/Busca</code> e extrai ficha técnica, fotos, opcionais e subcategoria.
+              </p>
+            </div>
+          )}
+
           {/* Rodapé: Status da última sync + Botão Sincronizar Agora (na tela de edição) */}
           <div className="pt-2 border-t border-indigo-100/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-[11px] text-gray-600 space-y-0.5">

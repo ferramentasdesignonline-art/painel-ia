@@ -17,6 +17,7 @@ export type EstoqueSyncProvider =
   | "nocodb"
   | "webmotors"
   | "olx"
+  | "ice_sistemas"
 
 export interface EstoqueSyncResumo {
   total_origem: number
@@ -70,6 +71,9 @@ export interface EstoqueSyncConfig {
   // --- OLX (via Webhook n8n) ---
   olx_url?: string
   olx_webhook_url?: string
+
+  // --- ICE Sistemas (Site Próprio /Anuncio/Busca) ---
+  ice_sistemas_url?: string
 
   // --- Metadados de execução ---
   ultima_sync_em?: string | null
@@ -160,6 +164,12 @@ export const ESTOQUE_PROVIDERS: Array<{
     label: "OLX (via Webhook n8n)",
     shortLabel: "OLX",
     description: "Consulta estoque da loja na OLX usando o webhook padrão do n8n.",
+  },
+  {
+    value: "ice_sistemas",
+    label: "ICE Sistemas (Site Próprio /Anuncio/Busca)",
+    shortLabel: "ICE Sistemas",
+    description: "Extrai veículos, fotos e opcionais direto de sites da plataforma ICE Sistemas (ex: dominemotors.com.br).",
   },
 ]
 

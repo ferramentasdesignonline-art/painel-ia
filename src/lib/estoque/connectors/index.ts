@@ -961,6 +961,373 @@ async function fetchOlx(
 }
 
 // ============================================================================
+// 10. ICE Sistemas (Site Próprio /Anuncio/Busca + /Anuncio/Details/{id})
+// ============================================================================
+const ICE_SUBCATEGORIAS: Record<string, Record<string, string>> = {
+  volkswagen: {
+    "t-cross": "SUV", taos: "SUV", tiguan: "SUV", nivus: "SUV", tcross: "SUV",
+    gol: "Hatch", polo: "Hatch", fox: "Hatch", up: "Hatch", "up!": "Hatch", golf: "Hatch",
+    voyage: "Sedan", virtus: "Sedan", jetta: "Sedan", passat: "Sedan",
+    saveiro: "Picape", amarok: "Picape",
+    parati: "Wagon", spacefox: "Wagon", variant: "Wagon",
+  },
+  chevrolet: {
+    "onix plus": "Sedan", onix: "Hatch", prisma: "Sedan", "cruze hatch": "Hatch", cruze: "Sedan",
+    tracker: "SUV", equinox: "SUV", trailblazer: "SUV",
+    spin: "Minivan", meriva: "Minivan", zafira: "Minivan",
+    montana: "Picape", s10: "Picape",
+    joy: "Hatch", cobalt: "Sedan", classic: "Sedan",
+    corsa: "Hatch", celta: "Hatch", astra: "Hatch",
+    "vectra hatch": "Hatch", vectra: "Sedan", agile: "Hatch",
+  },
+  fiat: {
+    mobi: "Hatch", uno: "Hatch", palio: "Hatch", argo: "Hatch", punto: "Hatch", bravo: "Hatch",
+    cronus: "Sedan", cronos: "Sedan", siena: "Sedan", "grand siena": "Sedan", linea: "Sedan",
+    "palio weekend": "Wagon", weekend: "Wagon", idea: "Minivan",
+    freemont: "SUV", pulse: "SUV", fastback: "SUV",
+    toro: "Picape", strada: "Picape", titano: "Picape", ducato: "Van",
+  },
+  ford: {
+    "ka sedan": "Sedan", "ka+": "Sedan", ka: "Hatch",
+    "fiesta sedan": "Sedan", fiesta: "Hatch",
+    "focus sedan": "Sedan", focus: "Hatch",
+    fusion: "Sedan", escort: "Hatch", mondeo: "Sedan",
+    ecosport: "SUV", territory: "SUV", edge: "SUV", bronco: "SUV",
+    ranger: "Picape", maverick: "Picape", transit: "Van",
+  },
+  hyundai: {
+    "hb20 sedan": "Sedan", hb20s: "Sedan", hb20: "Hatch",
+    i30: "Hatch", veloster: "Hatch",
+    azera: "Sedan", elantra: "Sedan", sonata: "Sedan",
+    creta: "SUV", ix35: "SUV", tucson: "SUV", "santa fe": "SUV",
+    hr: "Caminhonete",
+  },
+  toyota: {
+    "corolla cross": "SUV", corolla: "Sedan",
+    "yaris sedan": "Sedan", "yaris hatch": "Hatch", yaris: "Hatch",
+    "etios sedan": "Sedan", etios: "Hatch",
+    sw4: "SUV", rav4: "SUV", hilux: "Picape",
+  },
+  honda: {
+    "city hatch": "Hatch", city: "Sedan", fit: "Hatch",
+    civic: "Sedan", accord: "Sedan",
+    "hr-v": "SUV", hrv: "SUV", "cr-v": "SUV", "wr-v": "SUV",
+  },
+  renault: {
+    kwid: "Hatch", sandero: "Hatch", clio: "Hatch",
+    logan: "Sedan", fluence: "Sedan",
+    duster: "SUV", captur: "SUV", kardian: "SUV",
+    oroch: "Picape", kangoo: "Van", master: "Van",
+  },
+  nissan: {
+    march: "Hatch", versa: "Sedan", sentra: "Sedan",
+    kicks: "SUV", "x-trail": "SUV", frontier: "Picape",
+  },
+  jeep: {
+    "grand cherokee": "SUV", cherokee: "SUV", renegade: "SUV",
+    compass: "SUV", commander: "SUV", wrangler: "SUV", gladiator: "Picape",
+  },
+  bmw: {
+    "série 1": "Hatch", "serie 1": "Hatch",
+    "série 2": "Cupê", "serie 2": "Cupê",
+    "série 3": "Sedan", "serie 3": "Sedan",
+    "série 4": "Cupê", "serie 4": "Cupê",
+    "série 5": "Sedan", "serie 5": "Sedan",
+    "série 7": "Sedan", "serie 7": "Sedan",
+    x1: "SUV", x2: "SUV", x3: "SUV", x4: "SUV", x5: "SUV", x6: "SUV", x7: "SUV",
+    z4: "Conversível", m240i: "Cupê",
+  },
+  audi: {
+    a3: "Sedan", a4: "Sedan", a5: "Cupê", a6: "Sedan", a8: "Sedan",
+    q3: "SUV", q5: "SUV", q7: "SUV", q8: "SUV", tt: "Cupê",
+  },
+  mitsubishi: {
+    "eclipse cross": "SUV", "pajero sport": "SUV",
+    asx: "SUV", outlander: "SUV", pajero: "SUV", l200: "Picape",
+  },
+  "mercedes-benz": {
+    "classe a": "Hatch",
+    "classe c": "Sedan", "classe e": "Sedan", "classe s": "Sedan",
+    gla: "SUV", glb: "SUV", glc: "SUV", gle: "SUV", gls: "SUV",
+  },
+  volvo: {
+    xc40: "SUV", xc60: "SUV", xc90: "SUV",
+    s60: "Sedan", s90: "Sedan", v40: "Hatch", v60: "Wagon", v90: "Wagon",
+  },
+  porsche: {
+    "911": "Esportivo", "718": "Esportivo", cayman: "Esportivo",
+    boxster: "Conversível", macan: "SUV", cayenne: "SUV", panamera: "Sedan",
+  },
+  dodge: { journey: "SUV", charger: "Sedan", challenger: "Cupê" },
+  kia: { sportage: "SUV", sorento: "SUV", cerato: "Sedan", picanto: "Hatch", carnival: "Minivan" },
+  lexus: { "nx-300": "SUV", "nx 300": "SUV" },
+  "caoa chery": { tiggo: "SUV", arrizo: "Sedan" },
+  chery: { tiggo: "SUV", arrizo: "Sedan" },
+  peugeot: { "208": "Hatch", "2008": "SUV", "3008": "SUV", "5008": "SUV" },
+  citroen: { c3: "Hatch", "c4 cactus": "SUV", aircross: "SUV" },
+}
+
+function iceNorm(texto = ""): string {
+  return String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+function iceNormMarca(texto = ""): string {
+  return iceNorm(texto).replace(/[^a-z0-9]/g, "")
+}
+
+function iceNormModelo(texto = ""): string {
+  return iceNorm(texto)
+    .replace(/([a-z])(\d)/g, "$1 $2")
+    .replace(/(\d)([a-z])/g, "$1 $2")
+    .replace(/[^a-z0-9+]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+function classifyIceSubcategoria(marca: string, modelo: string, versao: string): string {
+  const mKey = iceNormMarca(marca)
+  for (const [brandKey, models] of Object.entries(ICE_SUBCATEGORIAS)) {
+    if (iceNormMarca(brandKey) !== mKey) continue
+    const regras = Object.entries(models)
+      .map(([mod, cat]) => [iceNormModelo(mod), cat] as [string, string])
+      .sort((a, b) => b[0].length - a[0].length)
+    const alvo = ` ${iceNormModelo(`${modelo} ${versao}`)} `
+    const found = regras.find(([modNorm]) => alvo.includes(` ${modNorm} `))
+    if (found) return found[1]
+  }
+  return ""
+}
+
+function decodeHtmlEntities(text = ""): string {
+  return String(text || "")
+    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(Number(num)))
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0?39;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&atilde;/gi, "ã")
+    .replace(/&otilde;/gi, "õ")
+    .replace(/&aacute;/gi, "á")
+    .replace(/&agrave;/gi, "à")
+    .replace(/&acirc;/gi, "â")
+    .replace(/&eacute;/gi, "é")
+    .replace(/&ecirc;/gi, "ê")
+    .replace(/&iacute;/gi, "í")
+    .replace(/&oacute;/gi, "ó")
+    .replace(/&ocirc;/gi, "ô")
+    .replace(/&uacute;/gi, "ú")
+    .replace(/&ccedil;/gi, "ç")
+    .trim()
+}
+
+function stripHtmlTags(text = ""): string {
+  return decodeHtmlEntities(
+    String(text || "")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|li)>/gi, "\n")
+      .replace(/<[^>]*>/g, " ")
+  )
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s*\n\s*/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+}
+
+function getIceTableValue(html: string, label: string): string {
+  const tableMatch = html.match(/<table[^>]+id=["']detalhes["'][^>]*>([\s\S]*?)<\/table>/i)
+  if (!tableMatch) return ""
+  const rows = tableMatch[1].match(/<tr[\s\S]*?<\/tr>/gi) || []
+  const alvo = iceNorm(label)
+  for (const row of rows) {
+    const cells = row.match(/<td[^>]*>([\s\S]*?)<\/td>/gi)
+    if (!cells || cells.length < 2) continue
+    if (iceNorm(stripHtmlTags(cells[0])).includes(alvo)) {
+      return stripHtmlTags(cells[1])
+    }
+  }
+  return ""
+}
+
+function getIceMeta(html: string, property: string): string {
+  const r1 = new RegExp(`<meta[^>]+property=["']${property}["'][^>]+content=["']([^"']+)["']`, "i")
+  const r2 = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+property=["']${property}["']`, "i")
+  const m = html.match(r1) || html.match(r2)
+  return m ? decodeHtmlEntities(m[1]) : ""
+}
+
+async function fetchIceSistemas(config: EstoqueSyncConfig): Promise<VeiculoUnificado[]> {
+  const rawUrl = cleanStr(config.ice_sistemas_url)
+  if (!rawUrl) throw new Error("ICE Sistemas: informe a URL do site da loja (ex: https://dominemotors.com.br).")
+
+  const withProto = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`
+  const parsedUrl = new URL(withProto)
+  const origin = parsedUrl.origin
+
+  const headers: Record<string, string> = {
+    "User-Agent":
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8",
+  }
+
+  const extractIdsFromHtml = (html: string): string[] => {
+    const found: string[] = []
+    const regex = /\/Anuncio\/Details\/(\d+)/gi
+    let m: RegExpExecArray | null
+    while ((m = regex.exec(html)) !== null) {
+      if (m[1] && !found.includes(m[1])) found.push(m[1])
+    }
+    return found
+  }
+
+  // 1. Descobre o formato de paginação que retorna anúncios na página 1
+  const pageUrlTemplates = [
+    (p: number) => `${origin}/Anuncio/Busca?ordenacao=marca_modelo&pagina=${p}`,
+    (p: number) => `${origin}/Anuncio/Busca?blindagem=False&ordenacao=marca_modelo&pagina=${p}&valorFinal=0&valorInicial=0`,
+  ]
+
+  const uniqueIds = new Set<string>()
+  let activeTemplate = pageUrlTemplates[0]
+
+  for (const tpl of pageUrlTemplates) {
+    const res1 = await fetchWithTimeout(tpl(1), { method: "GET", headers }, 15000)
+    if (!res1.ok) continue
+    const html1 = await res1.text()
+    const ids1 = extractIdsFromHtml(html1)
+    if (ids1.length > 0) {
+      activeTemplate = tpl
+      for (const id of ids1) uniqueIds.add(id)
+      break
+    }
+  }
+
+  // Fallback para /Anuncio/Busca sem query se os dois templates vierem vazios
+  if (uniqueIds.size === 0) {
+    const resRoot = await fetchWithTimeout(`${origin}/Anuncio/Busca`, { method: "GET", headers }, 15000)
+    if (resRoot.ok) {
+      const htmlRoot = await resRoot.text()
+      for (const id of extractIdsFromHtml(htmlRoot)) uniqueIds.add(id)
+    }
+  }
+
+  // 2. Continua paginando a partir da página 2 até não encontrar novos IDs
+  if (uniqueIds.size > 0) {
+    for (let pagina = 2; pagina <= 30; pagina++) {
+      const resP = await fetchWithTimeout(activeTemplate(pagina), { method: "GET", headers }, 15000)
+      if (!resP.ok) break
+      const htmlP = await resP.text()
+      const idsP = extractIdsFromHtml(htmlP)
+      let added = 0
+      for (const id of idsP) {
+        if (!uniqueIds.has(id)) {
+          uniqueIds.add(id)
+          added++
+        }
+      }
+      if (added === 0) break
+    }
+  }
+
+  const idList = Array.from(uniqueIds)
+  if (idList.length === 0) return []
+
+  // 3. Busca detalhes de cada veículo em paralelo controlado (concorrência 6)
+  const results: VeiculoUnificado[] = []
+  let cursor = 0
+
+  async function worker() {
+    while (cursor < idList.length) {
+      const id = idList[cursor++]
+      try {
+        const detailUrl = `${origin}/Anuncio/Details/${id}`
+        const res = await fetchWithTimeout(detailUrl, { method: "GET", headers }, 15000)
+        if (!res.ok) continue
+        const html = await res.text()
+
+        const marca = getIceTableValue(html, "Marca")
+        const modelo = getIceTableValue(html, "Modelo")
+        const versao = getIceTableValue(html, "Versão")
+        const anoOriginal = getIceTableValue(html, "Ano de fabricação / modelo")
+        const kmOriginal = getIceTableValue(html, "Km rodados")
+        const combustivel = getIceTableValue(html, "Combustível")
+        const cambio = getIceTableValue(html, "Câmbio")
+        const cor = getIceTableValue(html, "Cor")
+        const tipoRaw = getIceTableValue(html, "Tipo do veículo")
+        const opcionaisTexto = getIceTableValue(html, "Opcionais")
+        const idAnuncio = getIceTableValue(html, "Número do anúncio") || id
+
+        // Ano "2021 / 2022" -> "2021/2022"
+        const anoMatch = anoOriginal.match(/(\d{4})\s*\/\s*(\d{4})/)
+        const ano = anoMatch
+          ? normalizeYear(anoMatch[1], anoMatch[2])
+          : normalizeYear(undefined, undefined, anoOriginal)
+
+        // Preço
+        const priceMatch =
+          html.match(/<div[^>]+class=["'][^"']*valor-detalhes[^"']*["'][^>]*>[\s\S]*?R\$\s*([\d.]+,\d{2})/i) ||
+          html.match(/R\$\s*([\d.]+,\d{2})/)
+        const valorVenda = priceMatch ? normalizePrice(priceMatch[1]) : ""
+
+        // Fotos (lightbox + fallback og:image)
+        const rawFotos: string[] = []
+        const photoRegex = /<a[^>]+class=["'][^"']*lightbox[^"']*["'][^>]+href=["']([^"']+)["']/gi
+        let pm: RegExpExecArray | null
+        while ((pm = photoRegex.exec(html)) !== null) {
+          if (pm[1]) {
+            const fullPhoto = pm[1].startsWith("http") ? pm[1] : new URL(pm[1], origin).href
+            rawFotos.push(fullPhoto)
+          }
+        }
+        if (rawFotos.length === 0) {
+          const ogImg = getIceMeta(html, "og:image")
+          if (ogImg) rawFotos.push(ogImg)
+        }
+
+        // Opcionais
+        const rawOpc = opcionaisTexto
+          ? opcionaisTexto.split(",").map((s) => s.replace(/\s+/g, " ").trim()).filter(Boolean)
+          : []
+
+        const subcategoria = classifyIceSubcategoria(marca, modelo, versao)
+
+        if (marca || modelo) {
+          results.push({
+            chave_externa: cleanStr(idAnuncio) || id,
+            marca,
+            modelo,
+            versao,
+            ano,
+            cor,
+            quilometragem: normalizeKm(kmOriginal),
+            combustivel,
+            cambio,
+            valor_venda: valorVenda,
+            fotos: normalizeFotos(rawFotos),
+            opcionais: normalizeOpcionais(rawOpc),
+            subcategoria,
+            tipo: inferTipo(tipoRaw, subcategoria),
+          })
+        }
+      } catch (e) {
+        console.warn(`[ICE Sistemas] Aviso ao ler veículo ${id}:`, e)
+      }
+    }
+  }
+
+  const concurrency = Math.min(6, idList.length)
+  await Promise.all(Array.from({ length: concurrency }, () => worker()))
+
+  return results.filter((v) => v.chave_externa && (v.marca || v.modelo))
+}
+
+// ============================================================================
 // DISPATCHER PRINCIPAL
 // ============================================================================
 export async function fetchInventoryByConnector(
@@ -986,6 +1353,8 @@ export async function fetchInventoryByConnector(
       return fetchWebMotors(config, clienteId)
     case "olx":
       return fetchOlx(config, clienteId)
+    case "ice_sistemas":
+      return fetchIceSistemas(config)
     case "crm":
     default:
       return []
