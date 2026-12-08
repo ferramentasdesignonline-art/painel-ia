@@ -527,19 +527,35 @@ export function EstoqueSyncConfigCard({
 
           {/* 10. ICE Sistemas (Site Próprio) */}
           {provider === "ice_sistemas" && (
-            <div>
-              <label className="block text-[11px] font-semibold text-gray-700 mb-1">
-                URL do Site da Loja (ICE Sistemas) *
-              </label>
-              <input
-                type="url"
-                value={value.ice_sistemas_url || ""}
-                onChange={(e) => updateField({ ice_sistemas_url: e.target.value })}
-                placeholder="https://dominemotors.com.br"
-                className="block w-full rounded-md border-gray-300 text-xs p-2 border bg-white font-mono"
-              />
-              <p className="text-[10px] text-gray-500 mt-1">
-                Basta colar a URL do site (ex: <code className="font-mono">https://dominemotors.com.br</code>). O motor percorre automaticamente todas as páginas de <code className="font-mono">/Anuncio/Busca</code> e extrai ficha técnica, fotos, opcionais e subcategoria.
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                    URL do Site da Loja (ICE Sistemas) *
+                  </label>
+                  <input
+                    type="url"
+                    value={value.ice_sistemas_url || ""}
+                    onChange={(e) => updateField({ ice_sistemas_url: e.target.value })}
+                    placeholder="https://dominemotors.com.br"
+                    className="block w-full rounded-md border-gray-300 text-xs p-2 border bg-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                    Webhook n8n (Opcional — se o site bloquear IP da Vercel)
+                  </label>
+                  <input
+                    type="url"
+                    value={value.ice_sistemas_webhook_url || ""}
+                    onChange={(e) => updateField({ ice_sistemas_webhook_url: e.target.value })}
+                    placeholder="Deixe vazio para buscar direto do site"
+                    className="block w-full rounded-md border-gray-300 text-xs p-2 border bg-white font-mono"
+                  />
+                </div>
+              </div>
+              <p className="text-[10px] text-gray-500">
+                Basta colar a URL do site (ex: <code className="font-mono">https://dominemotors.com.br</code>). O motor percorre automaticamente <code className="font-mono">/Anuncio/Busca</code> e extrai ficha técnica, fotos, opcionais e subcategoria.
               </p>
             </div>
           )}

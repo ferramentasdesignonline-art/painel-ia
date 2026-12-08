@@ -1162,9 +1162,72 @@ function getIceMeta(html: string, property: string): string {
   return m ? decodeHtmlEntities(m[1]) : ""
 }
 
-async function fetchIceSistemas(config: EstoqueSyncConfig): Promise<VeiculoUnificado[]> {
+async function fetchIceSistemas(
+  config: EstoqueSyncConfig,
+  clienteId?: string | number
+): Promise<VeiculoUnificado[]> {
   const rawUrl = cleanStr(config.ice_sistemas_url)
-  if (!rawUrl) throw new Error("ICE Sistemas: informe a URL do site da loja (ex: https://dominemotors.com.br).")
+  const webhookUrl = cleanStr(config.ice_sistemas_webhook_url)
+  if (!rawUrl && !webhookUrl) {
+    throw new Error("ICE Sistemas: informe a URL do site da loja (ex: https://dominemotors.com.br).")
+  }
+
+  // Modo Webhook n8n (opcional — ideal se o site da loja bloquear IPs da Vercel via Cloudflare)
+  if (webhookUrl) {
+    const res = await fetchWithTimeout(
+      webhookUrl,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          clienteId: clienteId ? String(clienteId) : "",
+          siteUrl: rawUrl,
+        }),
+      },
+      45000
+    )
+    if (!res.ok) throw new Error(`ICE Sistemas Webhook falhou (HTTP ${res.status})`)
+    const data = await res.json()
+    const list = Array.isArray(data)
+      ? data
+      : toArray(data?.veiculos || data?.data || data?.items || data?.results || [])
+
+    return list
+      .map((v: any, idx: number): VeiculoUnificado => {
+        const marca = cleanStr(v?.marca)
+        const modelo = cleanStr(v?.modelo)
+        const versao = cleanStr(v?.versao || v?.titulo)
+        const rawFotos: any[] = []
+        if (v?.imagem_principal) rawFotos.push(v.imagem_principal)
+        if (Array.isArray(v?.fotos)) rawFotos.push(...v.fotos)
+        const rawOpc = Array.isArray(v?.opcionais)
+          ? v.opcionais.map((o: any) => cleanStr(o)).filter(Boolean)
+          : []
+        const subcategoria =
+          cleanStr(v?.subcategoria && v.subcategoria !== "Não classificado" ? v.subcategoria : "") ||
+          classifyIceSubcategoria(marca, modelo, versao)
+        return {
+          chave_externa: cleanStr(v?.id_anuncio || v?.chave_externa || v?.id) || `ice-${idx + 1}`,
+          marca,
+          modelo,
+          versao,
+          ano: normalizeYear(v?.ano_fabricacao, v?.ano_modelo, v?.ano_original || v?.ano),
+          cor: cleanStr(v?.cor),
+          quilometragem: normalizeKm(v?.km ?? v?.quilometragem ?? v?.km_original),
+          combustivel: cleanStr(v?.combustivel),
+          cambio: cleanStr(v?.cambio),
+          valor_venda: normalizePrice(v?.preco ?? v?.valor_venda ?? v?.preco_formatado),
+          fotos: normalizeFotos(rawFotos),
+          opcionais: normalizeOpcionais(rawOpc),
+          subcategoria,
+          tipo: inferTipo(cleanStr(v?.tipo || v?.categoria), subcategoria),
+        }
+      })
+      .filter((v) => v.chave_externa && (v.marca || v.modelo))
+  }
 
   const withProto = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`
   const parsedUrl = new URL(withProto)
@@ -1187,6 +1250,11 @@ async function fetchIceSistemas(config: EstoqueSyncConfig): Promise<VeiculoUnifi
     return found
   }
 
+  const extractTitle = (html: string): string => {
+    const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
+    return m ? decodeHtmlEntities(m[1]).replace(/\s+/g, " ").trim().slice(0, 80) : ""
+  }
+
   // 1. Descobre o formato de paginação que retorna anúncios na página 1
   const pageUrlTemplates = [
     (p: number) => `${origin}/Anuncio/Busca?ordenacao=marca_modelo&pagina=${p}`,
@@ -1195,26 +1263,43 @@ async function fetchIceSistemas(config: EstoqueSyncConfig): Promise<VeiculoUnifi
 
   const uniqueIds = new Set<string>()
   let activeTemplate = pageUrlTemplates[0]
+  const diagLogs: string[] = []
 
   for (const tpl of pageUrlTemplates) {
-    const res1 = await fetchWithTimeout(tpl(1), { method: "GET", headers }, 15000)
-    if (!res1.ok) continue
-    const html1 = await res1.text()
-    const ids1 = extractIdsFromHtml(html1)
-    if (ids1.length > 0) {
-      activeTemplate = tpl
-      for (const id of ids1) uniqueIds.add(id)
-      break
+    const attemptUrl = tpl(1)
+    try {
+      const res1 = await fetchWithTimeout(attemptUrl, { method: "GET", headers }, 15000)
+      const html1 = await res1.text()
+      const ids1 = res1.ok ? extractIdsFromHtml(html1) : []
+      diagLogs.push(`HTTP ${res1.status} (${ids1.length} ids, title="${extractTitle(html1)}")`)
+      if (ids1.length > 0) {
+        activeTemplate = tpl
+        for (const id of ids1) uniqueIds.add(id)
+        break
+      }
+    } catch (err: any) {
+      diagLogs.push(`ERR(${err?.message || "timeout"})`)
     }
   }
 
   // Fallback para /Anuncio/Busca sem query se os dois templates vierem vazios
   if (uniqueIds.size === 0) {
-    const resRoot = await fetchWithTimeout(`${origin}/Anuncio/Busca`, { method: "GET", headers }, 15000)
-    if (resRoot.ok) {
+    try {
+      const resRoot = await fetchWithTimeout(`${origin}/Anuncio/Busca`, { method: "GET", headers }, 15000)
       const htmlRoot = await resRoot.text()
-      for (const id of extractIdsFromHtml(htmlRoot)) uniqueIds.add(id)
+      const idsRoot = resRoot.ok ? extractIdsFromHtml(htmlRoot) : []
+      diagLogs.push(`root HTTP ${resRoot.status} (${idsRoot.length} ids, title="${extractTitle(htmlRoot)}")`)
+      for (const id of idsRoot) uniqueIds.add(id)
+    } catch (err: any) {
+      diagLogs.push(`root ERR(${err?.message || "timeout"})`)
     }
+  }
+
+  // Se não achou nenhum anúncio, lança erro explícito (NUNCA inativa estoque silenciosamente)
+  if (uniqueIds.size === 0) {
+    throw new Error(
+      `ICE Sistemas (${origin}): nenhum veículo retornado pelo site. Diagnóstico: ${diagLogs.join(" | ")}. Se o site estiver bloqueando o IP do servidor (Cloudflare 403), preencha o campo "Webhook n8n (Opcional)".`
+    )
   }
 
   // 2. Continua paginando a partir da página 2 até não encontrar novos IDs
@@ -1354,7 +1439,7 @@ export async function fetchInventoryByConnector(
     case "olx":
       return fetchOlx(config, clienteId)
     case "ice_sistemas":
-      return fetchIceSistemas(config)
+      return fetchIceSistemas(config, clienteId)
     case "crm":
     default:
       return []

@@ -74,6 +74,7 @@ export interface EstoqueSyncConfig {
 
   // --- ICE Sistemas (Site Próprio /Anuncio/Busca) ---
   ice_sistemas_url?: string
+  ice_sistemas_webhook_url?: string
 
   // --- Metadados de execução ---
   ultima_sync_em?: string | null

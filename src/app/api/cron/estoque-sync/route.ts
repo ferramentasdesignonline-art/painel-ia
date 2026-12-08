@@ -8,6 +8,7 @@ import { updateNocoDBCliente } from "@/lib/nocodb/sistema"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
+export const preferredRegion = ["gru1"]
 
 const DEFAULT_SYNC_SECRET = "autodesign-estoque-sync-2026"
 
