@@ -832,39 +832,17 @@ function extractOlxProp(props: any[], keys: string[]): string {
   return ""
 }
 
-async function fetchOlx(
-  config: EstoqueSyncConfig,
-  clienteId?: string | number
-): Promise<VeiculoUnificado[]> {
-  const olxUrl = cleanStr(config.olx_url)
-  if (!olxUrl) throw new Error("OLX: informe a URL da loja na OLX.")
-
-  const webhookUrl = cleanStr(config.olx_webhook_url) || DEFAULT_OLX_WEBHOOK
-
-  const res = await fetchWithTimeout(
-    webhookUrl,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        clienteId: clienteId ? String(clienteId) : "",
-        olxUrl,
-      }),
-    },
-    45000
-  )
-  if (!res.ok) throw new Error(`OLX Webhook falhou (HTTP ${res.status})`)
-  const data = await res.json()
-
-  // Suporta tanto array direto quanto wrappers { ads, data, items, results, veiculos }
+/**
+ * Normaliza qualquer payload JSON vindo da OLX (tanto o JSON normalizado do n8n
+ * com `anuncio_id / ad_id / foto_capa / tipo_veiculo / preco / km` quanto o JSON
+ * bruto da OLX BFF com `listId / properties / images`).
+ * Também serve para payloads genéricos enviados via POST `/api/cron/estoque-sync/push`.
+ */
+export function normalizeOlxPayload(data: any): VeiculoUnificado[] {
   const root = Array.isArray(data)
     ? data
     : toArray(data?.ads || data?.veiculos || data?.data || data?.items || data?.results || [])
 
-  // Se o n8n devolver array de páginas [{ ads: [...] }, { ads: [...] }], achata tudo
   const list: any[] = root.flatMap((entry: any) => {
     if (entry && Array.isArray(entry.ads)) return entry.ads
     if (entry && Array.isArray(entry.veiculos)) return entry.veiculos
@@ -876,9 +854,11 @@ async function fetchOlx(
     .map((v: any, idx: number): VeiculoUnificado => {
       const props = Array.isArray(v?.properties) ? v.properties : []
 
-      // Fotos: suporta formato normalizado (foto_principal / fotos[]) e formato bruto OLX (images[] / thumbnail)
+      // Fotos: suporta foto_capa, foto_principal, imagem_principal, fotos[] e images[]
       const rawFotos: any[] = []
+      if (v?.foto_capa) rawFotos.push(v.foto_capa)
       if (v?.foto_principal) rawFotos.push(v.foto_principal)
+      if (v?.imagem_principal) rawFotos.push(v.imagem_principal)
       if (Array.isArray(v?.fotos)) rawFotos.push(...v.fotos)
       if (Array.isArray(v?.images)) {
         for (const img of v.images) {
@@ -913,11 +893,11 @@ async function fetchOlx(
         extractOlxProp(props, ["vehicle_model", "model", "modelo"]) ||
         cleanStr(v?.subject || v?.title)
       const versao =
-        cleanStr(v?.versao || v?.titulo) ||
+        cleanStr(v?.versao || v?.modelo_completo || v?.titulo) ||
         extractOlxProp(props, ["vehicle_version", "version", "versao"]) ||
         (marca || modelo ? cleanStr(v?.subject || v?.title) : "")
       const ano =
-        cleanStr(v?.ano) ||
+        normalizeYear(v?.ano_fabricacao, v?.ano_modelo, v?.ano_original || v?.ano) ||
         extractOlxProp(props, ["regdate", "year", "ano", "model_year"])
       const cor =
         cleanStr(v?.cor) ||
@@ -925,6 +905,7 @@ async function fetchOlx(
       const km =
         v?.quilometragem ??
         v?.km ??
+        v?.km_original ??
         extractOlxProp(props, ["mileage", "km", "quilometragem"])
       const combustivel =
         cleanStr(v?.combustivel) ||
@@ -932,16 +913,27 @@ async function fetchOlx(
       const cambio =
         cleanStr(v?.cambio) ||
         extractOlxProp(props, ["gearbox", "transmission", "cambio"])
-      const preco = v?.valor_venda ?? v?.preco ?? v?.valor ?? v?.price ?? v?.priceValue
+      const preco = v?.valor_venda ?? v?.preco ?? v?.preco_texto ?? v?.valor ?? v?.price ?? v?.priceValue
       const subcategoria =
-        cleanStr(v?.subcategoria || v?.estilo || v?.categoria || v?.categoryName) ||
+        cleanStr(v?.subcategoria || v?.tipo_veiculo || v?.estilo || v?.categoria || v?.categoryName) ||
         extractOlxProp(props, ["cartype", "car_type", "body_type", "categoria"])
+      const urlHintsMoto = /\/motos\b/i.test(String(v?.url || ""))
       const tipoRaw =
-        cleanStr(v?.tipo || v?.category || v?.categoryName) ||
+        cleanStr(v?.tipo || (urlHintsMoto ? "Moto" : "") || v?.category || v?.categoryName) ||
         extractOlxProp(props, ["category", "vehicle_type", "tipo"])
 
       return {
-        chave_externa: cleanStr(v?.chave_externa || v?.id || v?.listId || v?.list_id || v?.adId) || `olx-${idx + 1}`,
+        chave_externa:
+          cleanStr(
+            v?.chave_externa ||
+              v?.anuncio_id ||
+              v?.id_anuncio ||
+              v?.ad_id ||
+              v?.id ||
+              v?.listId ||
+              v?.list_id ||
+              v?.adId
+          ) || `olx-${idx + 1}`,
         marca,
         modelo,
         versao,
@@ -958,6 +950,35 @@ async function fetchOlx(
       }
     })
     .filter((v) => v.chave_externa && (v.marca || v.modelo))
+}
+
+async function fetchOlx(
+  config: EstoqueSyncConfig,
+  clienteId?: string | number
+): Promise<VeiculoUnificado[]> {
+  const olxUrl = cleanStr(config.olx_url)
+  if (!olxUrl) throw new Error("OLX: informe a URL da loja na OLX.")
+
+  const webhookUrl = cleanStr(config.olx_webhook_url) || DEFAULT_OLX_WEBHOOK
+
+  const res = await fetchWithTimeout(
+    webhookUrl,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        clienteId: clienteId ? String(clienteId) : "",
+        olxUrl,
+      }),
+    },
+    50000
+  )
+  if (!res.ok) throw new Error(`OLX Webhook falhou (HTTP ${res.status})`)
+  const data = await res.json()
+  return normalizeOlxPayload(data)
 }
 
 // ============================================================================

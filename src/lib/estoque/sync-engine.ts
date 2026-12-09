@@ -174,7 +174,11 @@ export interface ClienteSyncResult {
  */
 export async function syncClienteEstoque(
   clienteOrId: any,
-  options?: { overrideConfig?: EstoqueSyncConfig; allowEmpty?: boolean }
+  options?: {
+    overrideConfig?: EstoqueSyncConfig
+    allowEmpty?: boolean
+    preFetchedVehicles?: VeiculoUnificado[]
+  }
 ): Promise<ClienteSyncResult> {
   const startedAt = Date.now()
 
@@ -212,7 +216,7 @@ export async function syncClienteEstoque(
     }
   }
 
-  if (!config.provider || config.provider === "crm") {
+  if (!options?.preFetchedVehicles && (!config.provider || config.provider === "crm")) {
     return {
       cliente_id: clienteId,
       nome,
@@ -227,8 +231,10 @@ export async function syncClienteEstoque(
   const todayDate = getTodayDateBR()
 
   try {
-    // 1. Buscar veículos no sistema de origem via conector
-    const rawVehicles = await fetchInventoryByConnector(config, clienteId)
+    // 1. Buscar veículos no sistema de origem via conector (ou usar lista já enviada via Push)
+    const rawVehicles = options?.preFetchedVehicles
+      ? options.preFetchedVehicles
+      : await fetchInventoryByConnector(config, clienteId)
 
     // Deduplicar por chave_externa
     const incomingMap = new Map<string, VeiculoUnificado>()
