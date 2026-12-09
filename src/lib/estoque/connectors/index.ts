@@ -833,6 +833,19 @@ function extractOlxProp(props: any[], keys: string[]): string {
 }
 
 /**
+ * Corrige URLs de imagem da OLX que vêm sem o prefixo `/images/`
+ * Ex: https://img.olx.com.br/37/377610558052431.jpg -> https://img.olx.com.br/images/37/377610558052431.jpg
+ */
+function fixOlxImageUrl(rawUrl: any): string {
+  const s = cleanStr(rawUrl)
+  if (!s) return ""
+  return s.replace(
+    /^(https?:\/\/img\.olx\.com\.br)\/(?!images\/|thumbs)/i,
+    "$1/images/"
+  )
+}
+
+/**
  * Normaliza qualquer payload JSON vindo da OLX (tanto o JSON normalizado do n8n
  * com `anuncio_id / ad_id / foto_capa / tipo_veiculo / preco / km` quanto o JSON
  * bruto da OLX BFF com `listId / properties / images`).
@@ -943,7 +956,7 @@ export function normalizeOlxPayload(data: any): VeiculoUnificado[] {
         combustivel,
         cambio,
         valor_venda: normalizePrice(preco),
-        fotos: normalizeFotos(rawFotos),
+        fotos: normalizeFotos(rawFotos.map(fixOlxImageUrl)),
         opcionais: normalizeOpcionais(rawOpc),
         subcategoria,
         tipo: inferTipo(tipoRaw, subcategoria),
