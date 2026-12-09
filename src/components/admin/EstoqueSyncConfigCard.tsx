@@ -497,71 +497,47 @@ export function EstoqueSyncConfigCard({
 
           {/* 9. OLX */}
           {provider === "olx" && (
-            <div className="space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="sm:col-span-2">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-gray-700">
-                      Auth (Token OLX — apenas o valor, sem &quot;Bearer&quot;) *
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setShowSecrets((v) => !v)}
-                      className="text-[10px] text-indigo-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      {showSecrets ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                      {showSecrets ? "Ocultar" : "Mostrar"}
-                    </button>
-                  </div>
-                  <input
-                    type={showSecrets ? "text" : "password"}
-                    value={value.olx_auth || ""}
-                    onChange={(e) =>
-                      updateField({ olx_auth: e.target.value.replace(/^Bearer\s+/i, "") })
-                    }
-                    placeholder="Cole apenas o valor do token (ex: eyJhbGci... ou token da conta)"
-                    className="block w-full rounded-md border-gray-300 text-xs p-2 border bg-white font-mono"
-                  />
-                  <p className="text-[10px] text-gray-500 mt-1">
-                    Enviado como campo <code className="font-mono text-indigo-700">auth</code> no body JSON para{" "}
-                    <code className="font-mono">https://n8n-webhook.vpsdesignonline.com.br/webhook/estoque-api-olx</code>.
-                  </p>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-gray-700 mb-1">
-                    URL da Loja na OLX (Opcional)
+            <div className="space-y-3">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-semibold text-gray-700">
+                    Auth (Token OLX — apenas o valor, sem &quot;Bearer&quot;) *
                   </label>
-                  <input
-                    type="url"
-                    value={value.olx_url || ""}
-                    onChange={(e) => updateField({ olx_url: e.target.value })}
-                    placeholder="https://olx-stores-bff.olx.com.br/v1/web/pro-stores/.../ads"
-                    className="block w-full rounded-md border-gray-300 text-xs p-2 border bg-white font-mono"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowSecrets((v) => !v)}
+                    className="text-[10px] text-indigo-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    {showSecrets ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                    {showSecrets ? "Ocultar" : "Mostrar"}
+                  </button>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-gray-700 mb-1">
-                    Webhook n8n Customizado (Opcional)
-                  </label>
-                  <input
-                    type="url"
-                    value={value.olx_webhook_url || ""}
-                    onChange={(e) => updateField({ olx_webhook_url: e.target.value })}
-                    placeholder="Padrão: .../webhook/estoque-api-olx"
-                    className="block w-full rounded-md border-gray-300 text-xs p-2 border bg-white font-mono"
-                  />
-                </div>
+                <input
+                  type={showSecrets ? "text" : "password"}
+                  value={value.olx_auth || ""}
+                  onChange={(e) =>
+                    updateField({ olx_auth: e.target.value.replace(/^Bearer\s+/i, "") })
+                  }
+                  placeholder="Cole apenas o valor do token (sem 'Bearer')"
+                  className="block w-full rounded-md border-gray-300 text-xs p-2 border bg-white font-mono"
+                />
               </div>
-              <div className="p-2.5 rounded-lg bg-indigo-50/70 border border-indigo-200/70 text-[11px] text-indigo-900 space-y-1">
-                <span className="font-semibold block">
-                  Modo Assíncrono (opcional — caso o fluxo n8n demore mais de 60s):
-                </span>
-                <span className="block text-indigo-800">
-                  No último nó do n8n faça um <code className="font-mono font-bold">POST</code> enviando o array JSON de veículos para:
-                </span>
-                <code className="block bg-white px-2 py-1 rounded border border-indigo-200 font-mono text-[10px] break-all select-all">
-                  {`https://crm.autodesignonline.com.br/api/cron/estoque-sync/push?secret=autodesign-estoque-sync-2026&instancia=${encodeURIComponent(instanciaNome || "NOME_INSTANCIA")}&provider=olx`}
-                </code>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                  Webhook n8n (Fixa — POST automático)
+                </label>
+                <input
+                  type="url"
+                  readOnly
+                  value="https://n8n-webhook.vpsdesignonline.com.br/webhook/estoque-api-olx"
+                  className="block w-full rounded-md border-gray-200 text-xs p-2 border bg-gray-100 text-gray-600 font-mono cursor-not-allowed"
+                />
+                <p className="text-[10px] text-gray-500 mt-1">
+                  Tanto no botão <strong>Sincronizar Estoque Agora</strong> quanto na rotina diária, envia{" "}
+                  <code className="font-mono text-indigo-700">POST</code> com{" "}
+                  <code className="font-mono">{`{ clienteId, auth }`}</code> para esta webhook.
+                </p>
               </div>
             </div>
           )}

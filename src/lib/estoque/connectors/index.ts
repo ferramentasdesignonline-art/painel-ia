@@ -970,12 +970,12 @@ async function fetchOlx(
   clienteId?: string | number
 ): Promise<VeiculoUnificado[]> {
   const olxAuth = cleanStr(config.olx_auth).replace(/^Bearer\s+/i, "").trim()
-  const olxUrl = cleanStr(config.olx_url)
-  if (!olxAuth && !olxUrl) {
+  if (!olxAuth) {
     throw new Error("OLX: informe o campo Auth (token) da loja na OLX.")
   }
 
-  const webhookUrl = cleanStr(config.olx_webhook_url) || DEFAULT_OLX_WEBHOOK
+  // Webhook travada no endpoint oficial da OLX no n8n
+  const webhookUrl = DEFAULT_OLX_WEBHOOK
 
   const res = await fetchWithTimeout(
     webhookUrl,
@@ -988,12 +988,16 @@ async function fetchOlx(
       body: JSON.stringify({
         clienteId: clienteId ? String(clienteId) : "",
         auth: olxAuth,
-        olxUrl,
       }),
     },
-    50000
+    55000
   )
-  if (!res.ok) throw new Error(`OLX Webhook falhou (HTTP ${res.status})`)
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "")
+    throw new Error(
+      `OLX Webhook falhou (HTTP ${res.status})${errText ? `: ${errText.slice(0, 200)}` : ""}`
+    )
+  }
   const data = await res.json()
   return normalizeOlxPayload(data)
 }
