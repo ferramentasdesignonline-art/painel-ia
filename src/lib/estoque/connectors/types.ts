@@ -69,6 +69,7 @@ export interface EstoqueSyncConfig {
   webmotors_webhook_url?: string
 
   // --- OLX (via Webhook n8n) ---
+  olx_auth?: string
   olx_url?: string
   olx_webhook_url?: string
 

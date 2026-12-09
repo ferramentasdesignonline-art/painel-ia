@@ -969,8 +969,11 @@ async function fetchOlx(
   config: EstoqueSyncConfig,
   clienteId?: string | number
 ): Promise<VeiculoUnificado[]> {
+  const olxAuth = cleanStr(config.olx_auth).replace(/^Bearer\s+/i, "").trim()
   const olxUrl = cleanStr(config.olx_url)
-  if (!olxUrl) throw new Error("OLX: informe a URL da loja na OLX.")
+  if (!olxAuth && !olxUrl) {
+    throw new Error("OLX: informe o campo Auth (token) da loja na OLX.")
+  }
 
   const webhookUrl = cleanStr(config.olx_webhook_url) || DEFAULT_OLX_WEBHOOK
 
@@ -984,6 +987,7 @@ async function fetchOlx(
       },
       body: JSON.stringify({
         clienteId: clienteId ? String(clienteId) : "",
+        auth: olxAuth,
         olxUrl,
       }),
     },

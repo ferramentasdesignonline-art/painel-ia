@@ -499,9 +499,37 @@ export function EstoqueSyncConfigCard({
           {provider === "olx" && (
             <div className="space-y-2.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="sm:col-span-2">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[11px] font-semibold text-gray-700">
+                      Auth (Token OLX — apenas o valor, sem &quot;Bearer&quot;) *
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowSecrets((v) => !v)}
+                      className="text-[10px] text-indigo-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      {showSecrets ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                      {showSecrets ? "Ocultar" : "Mostrar"}
+                    </button>
+                  </div>
+                  <input
+                    type={showSecrets ? "text" : "password"}
+                    value={value.olx_auth || ""}
+                    onChange={(e) =>
+                      updateField({ olx_auth: e.target.value.replace(/^Bearer\s+/i, "") })
+                    }
+                    placeholder="Cole apenas o valor do token (ex: eyJhbGci... ou token da conta)"
+                    className="block w-full rounded-md border-gray-300 text-xs p-2 border bg-white font-mono"
+                  />
+                  <p className="text-[10px] text-gray-500 mt-1">
+                    Enviado como campo <code className="font-mono text-indigo-700">auth</code> no body JSON para{" "}
+                    <code className="font-mono">https://n8n-webhook.vpsdesignonline.com.br/webhook/estoque-api-olx</code>.
+                  </p>
+                </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-gray-700 mb-1">
-                    URL da Loja na OLX *
+                    URL da Loja na OLX (Opcional)
                   </label>
                   <input
                     type="url"
@@ -526,10 +554,10 @@ export function EstoqueSyncConfigCard({
               </div>
               <div className="p-2.5 rounded-lg bg-indigo-50/70 border border-indigo-200/70 text-[11px] text-indigo-900 space-y-1">
                 <span className="font-semibold block">
-                  Modo Assíncrono (para fluxos OLX demorados &gt; 60s no n8n):
+                  Modo Assíncrono (opcional — caso o fluxo n8n demore mais de 60s):
                 </span>
                 <span className="block text-indigo-800">
-                  Agende o fluxo no n8n e no último nó faça um <code className="font-mono font-bold">POST</code> enviando o array JSON de veículos para:
+                  No último nó do n8n faça um <code className="font-mono font-bold">POST</code> enviando o array JSON de veículos para:
                 </span>
                 <code className="block bg-white px-2 py-1 rounded border border-indigo-200 font-mono text-[10px] break-all select-all">
                   {`https://crm.autodesignonline.com.br/api/cron/estoque-sync/push?secret=autodesign-estoque-sync-2026&instancia=${encodeURIComponent(instanciaNome || "NOME_INSTANCIA")}&provider=olx`}
