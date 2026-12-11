@@ -79,7 +79,7 @@ export interface EstoqueSyncConfig {
 
   // --- Metadados de execução ---
   ultima_sync_em?: string | null
-  ultimo_status?: "sucesso" | "erro" | null
+  ultimo_status?: "sucesso" | "erro" | "processando" | null
   ultimo_erro?: string | null
   ultimo_resumo?: EstoqueSyncResumo | null
 }

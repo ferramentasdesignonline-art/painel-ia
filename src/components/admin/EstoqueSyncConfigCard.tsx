@@ -94,6 +94,22 @@ export function EstoqueSyncConfigCard({
         return
       }
 
+      if (data.async) {
+        setSyncFeedback({
+          type: "success",
+          message:
+            data.message ||
+            "Sincronização disparada em segundo plano! O n8n enviará o estoque automaticamente ao finalizar.",
+        })
+        onChange({
+          ...value,
+          ultima_sync_em: new Date().toISOString(),
+          ultimo_status: "processando",
+          ultimo_erro: null,
+        })
+        return
+      }
+
       const r = data.resumo
       setSyncFeedback({
         type: "success",
@@ -534,9 +550,9 @@ export function EstoqueSyncConfigCard({
                   className="block w-full rounded-md border-gray-200 text-xs p-2 border bg-gray-100 text-gray-600 font-mono cursor-not-allowed"
                 />
                 <p className="text-[10px] text-gray-500 mt-1">
-                  Tanto no botão <strong>Sincronizar Estoque Agora</strong> quanto na rotina diária, envia{" "}
+                  Modo assíncrono (sem timeout): ao clicar em <strong>Sincronizar Estoque Agora</strong> ou no cron noturno, o CRM envia{" "}
                   <code className="font-mono text-indigo-700">POST</code> com{" "}
-                  <code className="font-mono">{`{ clienteId, auth }`}</code> para esta webhook.
+                  <code className="font-mono">{`{ cliente_id, instancia, auth, callback_url }`}</code>. O n8n responde na hora e, ao terminar (~7–8 min), faz um <code className="font-mono">POST</code> na <code className="font-mono text-indigo-700">callback_url</code> devolvendo os veículos.
                 </p>
               </div>
             </div>
@@ -588,6 +604,10 @@ export function EstoqueSyncConfigCard({
                     {value.ultimo_status === "sucesso" ? (
                       <span className="inline-flex items-center gap-0.5 text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-full text-[10px] font-bold">
                         <CheckCircle2 className="w-3 h-3" /> Sucesso
+                      </span>
+                    ) : value.ultimo_status === "processando" ? (
+                      <span className="inline-flex items-center gap-0.5 text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded-full text-[10px] font-bold">
+                        <RefreshCw className="w-3 h-3 animate-spin" /> Processando no n8n...
                       </span>
                     ) : value.ultimo_status === "erro" ? (
                       <span className="inline-flex items-center gap-0.5 text-red-700 bg-red-50 border border-red-200 px-1.5 py-0.2 rounded-full text-[10px] font-bold">

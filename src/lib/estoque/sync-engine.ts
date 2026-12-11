@@ -20,7 +20,7 @@ import {
   getNocoDBClientes,
   updateNocoDBCliente,
 } from "@/lib/nocodb/sistema"
-import { fetchInventoryByConnector } from "./connectors"
+import { fetchInventoryByConnector, triggerOlxAsyncWorkflow } from "./connectors"
 import {
   parseEstoqueSyncConfig,
   type EstoqueSyncConfig,
@@ -165,6 +165,8 @@ export interface ClienteSyncResult {
   instancia: string
   provider: string
   success: boolean
+  async?: boolean
+  message?: string
   error?: string
   resumo?: EstoqueSyncResumo
 }
@@ -232,9 +234,44 @@ export async function syncClienteEstoque(
 
   try {
     // 1. Buscar veículos no sistema de origem via conector (ou usar lista já enviada via Push)
-    const rawVehicles = options?.preFetchedVehicles
-      ? options.preFetchedVehicles
-      : await fetchInventoryByConnector(config, clienteId)
+    let rawVehicles: VeiculoUnificado[] = []
+    if (options?.preFetchedVehicles) {
+      rawVehicles = options.preFetchedVehicles
+    } else if (config.provider === "olx") {
+      // Fluxo OLX é assíncrono (7-8 min no n8n): dispara rápido com callback_url e não trava a Vercel
+      const triggered = await triggerOlxAsyncWorkflow(config, {
+        clienteId,
+        instancia,
+        nome,
+      })
+
+      if (triggered.async) {
+        const processingConfig: EstoqueSyncConfig = {
+          ...config,
+          ultima_sync_em: nowIso,
+          ultimo_status: "processando",
+          ultimo_erro: null,
+        }
+        try {
+          await updateNocoDBCliente(clienteId, { estoque_sync_config: processingConfig })
+        } catch {}
+
+        return {
+          cliente_id: clienteId,
+          nome,
+          instancia,
+          provider: "olx",
+          success: true,
+          async: true,
+          message:
+            "Sincronização OLX disparada em segundo plano! O n8n está coletando os veículos (~7–8 min) e atualizará o estoque automaticamente assim que concluir.",
+        }
+      }
+
+      rawVehicles = triggered.vehicles
+    } else {
+      rawVehicles = await fetchInventoryByConnector(config, clienteId)
+    }
 
     // Deduplicar por chave_externa
     const incomingMap = new Map<string, VeiculoUnificado>()

@@ -227,6 +227,10 @@ async function fetchBndv(config: EstoqueSyncConfig): Promise<VeiculoUnificado[]>
   }
 
   return list
+    .filter((v: any) => {
+      const st = cleanStr(v?.status).toLowerCase()
+      return st !== "error" && st !== "erro" && st !== "failed"
+    })
     .map((v: any, idx: number): VeiculoUnificado => {
       // Extrai fotos de pictureJs
       let rawFotos: any[] = []
@@ -368,6 +372,10 @@ async function fetchAutoCerto(config: EstoqueSyncConfig): Promise<VeiculoUnifica
   }
 
   return list
+    .filter((v: any) => {
+      const st = cleanStr(v?.status).toLowerCase()
+      return st !== "error" && st !== "erro" && st !== "failed"
+    })
     .map((v: any, idx: number): VeiculoUnificado => {
       const sortedFotos = [...toArray(v?.Fotos)].sort(
         (a: any, b: any) => (Number(a?.Posicao) || 999) - (Number(b?.Posicao) || 999)
@@ -596,6 +604,10 @@ async function fetchLojaConectada(config: EstoqueSyncConfig): Promise<VeiculoUni
   const list = toArray(root?.results || (Array.isArray(data) && !root?.results ? data : []))
 
   return list
+    .filter((v: any) => {
+      const st = cleanStr(v?.status).toLowerCase()
+      return st !== "error" && st !== "erro" && st !== "failed"
+    })
     .map((v: any, idx: number): VeiculoUnificado => {
       const rawFotos = toArray(v?.photos).map((p: any) => (typeof p === "string" ? p : p?.photo || p?.url || ""))
       const rawOpc = toArray(v?.optionals).map((o: any) => (typeof o === "string" ? o : o?.name || ""))
@@ -779,6 +791,10 @@ async function fetchWebMotors(
     : toArray(data?.data || data?.items || data?.results || [])
 
   return list
+    .filter((v: any) => {
+      const st = cleanStr(v?.status).toLowerCase()
+      return st !== "error" && st !== "erro" && st !== "failed"
+    })
     .map((v: any, idx: number): VeiculoUnificado => {
       const rawFotos: any[] = []
       if (v?.foto_principal) rawFotos.push(v.foto_principal)
@@ -864,6 +880,10 @@ export function normalizeOlxPayload(data: any): VeiculoUnificado[] {
   })
 
   return list
+    .filter((v: any) => {
+      const st = cleanStr(v?.status).toLowerCase()
+      return st !== "error" && st !== "erro" && st !== "failed"
+    })
     .map((v: any, idx: number): VeiculoUnificado => {
       const props = Array.isArray(v?.properties) ? v.properties : []
 
@@ -929,7 +949,8 @@ export function normalizeOlxPayload(data: any): VeiculoUnificado[] {
       const preco = v?.valor_venda ?? v?.preco ?? v?.preco_texto ?? v?.valor ?? v?.price ?? v?.priceValue
       const subcategoria =
         cleanStr(v?.subcategoria || v?.tipo_veiculo || v?.estilo || v?.categoria || v?.categoryName) ||
-        extractOlxProp(props, ["cartype", "car_type", "body_type", "categoria"])
+        extractOlxProp(props, ["cartype", "car_type", "body_type", "categoria"]) ||
+        classifyIceSubcategoria(marca, modelo, versao)
       const urlHintsMoto = /\/motos\b/i.test(String(v?.url || ""))
       const tipoRaw =
         cleanStr(v?.tipo || (urlHintsMoto ? "Moto" : "") || v?.category || v?.categoryName) ||
@@ -963,6 +984,83 @@ export function normalizeOlxPayload(data: any): VeiculoUnificado[] {
       }
     })
     .filter((v) => v.chave_externa && (v.marca || v.modelo))
+}
+
+/**
+ * Dispara o fluxo assíncrono da OLX no n8n enviando o token `auth` + identificação completa do cliente
+ * + `callback_url` pronta para o n8n devolver o array final de veículos ao terminar (7-8 min),
+ * sem estourar o limite de 60s da Vercel.
+ */
+export async function triggerOlxAsyncWorkflow(
+  config: EstoqueSyncConfig,
+  meta: { clienteId: string | number; instancia: string; nome: string }
+): Promise<
+  | { async: true; callbackUrl: string; n8nResponse?: any }
+  | { async: false; vehicles: VeiculoUnificado[] }
+> {
+  const olxAuth = cleanStr(config.olx_auth).replace(/^Bearer\s+/i, "").trim()
+  if (!olxAuth) {
+    throw new Error("OLX: informe o campo Auth (token) da loja na OLX.")
+  }
+
+  const appBaseUrl = (
+    process.env.NEXT_PUBLIC_APP_URL || "https://crm.autodesignonline.com.br"
+  ).replace(/\/+$/, "")
+  const secret =
+    process.env.ESTOQUE_SYNC_SECRET ||
+    process.env.CRON_SECRET ||
+    "autodesign-estoque-sync-2026"
+
+  const callbackUrl = `${appBaseUrl}/api/cron/estoque-sync/push?secret=${encodeURIComponent(
+    secret
+  )}&cliente_id=${encodeURIComponent(String(meta.clienteId))}&instancia=${encodeURIComponent(
+    meta.instancia
+  )}&provider=olx`
+
+  const res = await fetchWithTimeout(
+    DEFAULT_OLX_WEBHOOK,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        cliente_id: String(meta.clienteId),
+        clienteId: String(meta.clienteId),
+        instancia: meta.instancia,
+        nome_cliente: meta.nome,
+        auth: olxAuth,
+        callback_url: callbackUrl,
+      }),
+    },
+    15000
+  )
+
+  const rawText = await res.text().catch(() => "")
+  if (!res.ok) {
+    throw new Error(
+      `OLX Webhook falhou (HTTP ${res.status})${rawText ? `: ${rawText.slice(0, 200)}` : ""}`
+    )
+  }
+
+  let parsed: any = null
+  try {
+    parsed = rawText ? JSON.parse(rawText) : null
+  } catch {
+    parsed = null
+  }
+
+  // Se o n8n responder imediatamente com uma lista real de veículos, já aproveita de forma síncrona
+  if (parsed) {
+    const maybeVehicles = normalizeOlxPayload(parsed)
+    if (maybeVehicles.length > 0) {
+      return { async: false, vehicles: maybeVehicles }
+    }
+  }
+
+  // Caso padrão (Webhook n8n com Respond = Immediately -> {"message":"Workflow was started"}):
+  return { async: true, callbackUrl, n8nResponse: parsed }
 }
 
 async function fetchOlx(
