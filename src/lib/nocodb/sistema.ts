@@ -226,6 +226,7 @@ export async function createNocoDBCliente(data: any): Promise<any> {
 
   if (data.ia_configurada !== undefined) payload.ia_configurada = Boolean(data.ia_configurada);
   if (data.ia_ativa !== undefined) payload.ia_ativa = Boolean(data.ia_ativa);
+  if (data.ia_falar_assistente_virtual !== undefined) payload.ia_falar_assistente_virtual = Boolean(data.ia_falar_assistente_virtual);
   if (data.ia_numeros_teste !== undefined || data.numeros_teste !== undefined) {
     const rawNum = data.ia_numeros_teste !== undefined ? data.ia_numeros_teste : data.numeros_teste;
     payload.ia_numeros_teste = typeof rawNum === 'object' ? JSON.stringify(rawNum) : (rawNum ? String(rawNum) : null);
@@ -456,6 +457,7 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
   }
   if (data.ia_configurada !== undefined) payload.ia_configurada = Boolean(data.ia_configurada);
   if (data.ia_ativa !== undefined) payload.ia_ativa = Boolean(data.ia_ativa);
+  if (data.ia_falar_assistente_virtual !== undefined) payload.ia_falar_assistente_virtual = Boolean(data.ia_falar_assistente_virtual);
   if (data.ia_numeros_teste !== undefined || data.numeros_teste !== undefined) {
     const rawNum = data.ia_numeros_teste !== undefined ? data.ia_numeros_teste : data.numeros_teste;
     payload.ia_numeros_teste = typeof rawNum === 'object' ? JSON.stringify(rawNum) : (rawNum ? String(rawNum) : null);

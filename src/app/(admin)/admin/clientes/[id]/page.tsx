@@ -213,6 +213,7 @@ export default function EditarClientePage() {
     'gpt-5.4-mini': '',
   })
   const [iaNome, setIaNome] = useState("Sofia")
+  const [iaFalarAssistenteVirtual, setIaFalarAssistenteVirtual] = useState(true)
   const [iaInstagram, setIaInstagram] = useState("")
   const [iaEndereco, setIaEndereco] = useState({
     cep: "",
@@ -776,6 +777,13 @@ export default function EditarClientePage() {
             'gpt-5.4-mini': data['gpt-5.4-mini'] || data.gpt_5_4_mini || '',
           })
           if (data.ia_nome) setIaNome(data.ia_nome)
+          if (data.ia_falar_assistente_virtual !== undefined && data.ia_falar_assistente_virtual !== null) {
+            setIaFalarAssistenteVirtual(
+              data.ia_falar_assistente_virtual === true ||
+              data.ia_falar_assistente_virtual === "true" ||
+              data.ia_falar_assistente_virtual === 1
+            )
+          }
           if (data.ia_instagram) setIaInstagram(data.ia_instagram)
           if (data.ia_horarios) {
             try {
@@ -950,6 +958,7 @@ export default function EditarClientePage() {
               : (jsSimulacaoCustom.trim() || DEFAULT_JS_SIMULACAO_CREDERE))
           : null,
         ia_nome: tipoAtendimento === 'com_ia' ? (iaNome || "Sofia") : null,
+        ia_falar_assistente_virtual: tipoAtendimento === 'com_ia' ? iaFalarAssistenteVirtual : false,
         ia_instagram: tipoAtendimento === 'com_ia' ? iaInstagram : null,
         ia_endereco: tipoAtendimento === 'com_ia' ? iaEndereco : null,
         ia_horarios: tipoAtendimento === 'com_ia' ? iaHorarios : null,
@@ -1446,6 +1455,53 @@ export default function EditarClientePage() {
                   />
                 </div>
                 <p className="text-[11px] text-gray-400 mt-1">Perfil oficial utilizado pela IA para referenciar e divulgar a loja.</p>
+              </div>
+
+              {/* Opção: Se identificar ou não como Assistente Virtual */}
+              <div className="sm:col-span-2 bg-white rounded-lg p-3.5 border border-gray-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-gray-800">
+                      Identificar-se como Assistente Virtual
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                        iaFalarAssistenteVirtual
+                          ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                          : "bg-gray-100 text-gray-600 border-gray-200"
+                      }`}
+                    >
+                      {iaFalarAssistenteVirtual ? "Sim (Fala que é assistente virtual)" : "Não (Apresentação humana)"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-gray-500">
+                    {iaFalarAssistenteVirtual ? (
+                      <>
+                        Apresentação:{" "}
+                        <span className="italic text-gray-700">
+                          &ldquo;Olá! Tudo bem? Eu sou a {iaNome || "Sofia"}, assistente virtual da {formData.nome || "concessionária"}.&rdquo;
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        Apresentação:{" "}
+                        <span className="italic text-gray-700">
+                          &ldquo;Olá! Tudo bem? Eu sou a {iaNome || "Sofia"}, da {formData.nome || "concessionária"}.&rdquo;
+                        </span>{" "}
+                        (não menciona que é IA / assistente virtual).
+                      </>
+                    )}
+                  </p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={iaFalarAssistenteVirtual}
+                    onChange={(e) => setIaFalarAssistenteVirtual(e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600" />
+                </label>
               </div>
             </div>
 
