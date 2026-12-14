@@ -158,7 +158,7 @@ export function IaPromptCard({
               )}
             </div>
             <p className="text-[11px] text-gray-500 mt-0.5">
-              Salvo na coluna <code className="font-mono text-indigo-600">ia_prompt</code>. Preenche automaticamente nome da loja, agente, site, Instagram, endereço, horários, regra de assistente virtual e o estoque exclusivo deste cliente (sem data/hora, que fica no n8n).
+              Salvo na coluna <code className="font-mono text-indigo-600">ia_prompt</code>. Preenche automaticamente nome da loja, agente, site, Instagram, endereço, horários, regra de assistente virtual e o estoque exclusivo deste cliente (mantendo as variáveis de data/hora do n8n intactas).
             </p>
           </div>
         </div>
