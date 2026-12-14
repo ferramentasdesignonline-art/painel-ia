@@ -196,6 +196,15 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     if (js_simulacao_credere !== undefined) {
       updatePayload.js_simulacao_credere = js_simulacao_credere ? String(js_simulacao_credere) : null;
     }
+    if (body.modulo_zinix_habilitado !== undefined) {
+      updatePayload.modulo_zinix_habilitado = Boolean(body.modulo_zinix_habilitado);
+    }
+    if (body.id_loja_zinix !== undefined) {
+      updatePayload.id_loja_zinix = body.id_loja_zinix ? String(body.id_loja_zinix).trim() : null;
+    }
+    if (body.js_simulacao_zinix !== undefined) {
+      updatePayload.js_simulacao_zinix = body.js_simulacao_zinix ? String(body.js_simulacao_zinix) : null;
+    }
 
     if (followup_config !== undefined) {
       updatePayload.followup_config = typeof followup_config === 'object' && followup_config !== null

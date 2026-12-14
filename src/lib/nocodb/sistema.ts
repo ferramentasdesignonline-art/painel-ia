@@ -222,6 +222,9 @@ export async function createNocoDBCliente(data: any): Promise<any> {
     credere_store_id: data.credere_store_id ? String(data.credere_store_id) : null,
     config_simulacao: data.config_simulacao ? (typeof data.config_simulacao === 'object' ? JSON.stringify(data.config_simulacao) : String(data.config_simulacao)) : null,
     js_simulacao_credere: data.js_simulacao_credere ? String(data.js_simulacao_credere) : null,
+    modulo_zinix_habilitado: Boolean(data.modulo_zinix_habilitado),
+    id_loja_zinix: data.id_loja_zinix ? String(data.id_loja_zinix).trim() : null,
+    js_simulacao_zinix: data.js_simulacao_zinix ? String(data.js_simulacao_zinix) : null,
   };
 
   if (data.ia_configurada !== undefined) payload.ia_configurada = Boolean(data.ia_configurada);
@@ -375,6 +378,9 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
   if (data.credere_store_id !== undefined) payload.credere_store_id = data.credere_store_id ? String(data.credere_store_id) : null;
   if (data.config_simulacao !== undefined) payload.config_simulacao = data.config_simulacao ? (typeof data.config_simulacao === 'object' ? JSON.stringify(data.config_simulacao) : String(data.config_simulacao)) : null;
   if (data.js_simulacao_credere !== undefined) payload.js_simulacao_credere = data.js_simulacao_credere ? String(data.js_simulacao_credere) : null;
+  if (data.modulo_zinix_habilitado !== undefined) payload.modulo_zinix_habilitado = Boolean(data.modulo_zinix_habilitado);
+  if (data.id_loja_zinix !== undefined) payload.id_loja_zinix = data.id_loja_zinix ? String(data.id_loja_zinix).trim() : null;
+  if (data.js_simulacao_zinix !== undefined) payload.js_simulacao_zinix = data.js_simulacao_zinix ? String(data.js_simulacao_zinix) : null;
   if (data.ia_nome !== undefined) payload.ia_nome = data.ia_nome;
   if (data.ia_site !== undefined) payload.ia_site = data.ia_site ? String(data.ia_site).trim() : null;
   if (data.ia_prompt !== undefined) payload.ia_prompt = data.ia_prompt ? String(data.ia_prompt) : null;

@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation"
 import { ChevronDown, RefreshCw, AlertCircle, Bot, UserCheck, Sparkles, MessageCircle, Info, Car, Landmark, Clock, MapPin, Phone, Users, Trash2, Plus, ShieldCheck, X, Eye, EyeOff, KeyRound, Calendar, Moon, Sun, Zap, Send } from "lucide-react"
 import { SimulacaoConfigCard } from "@/components/admin/SimulacaoConfigCard"
 import { JsSimulacaoCredereCard } from "@/components/admin/JsSimulacaoCredereCard"
+import { JsSimulacaoZinixCard } from "@/components/admin/JsSimulacaoZinixCard"
 import { EstoqueSyncConfigCard } from "@/components/admin/EstoqueSyncConfigCard"
 import { IaPromptCard } from "@/components/admin/IaPromptCard"
 import { DEFAULT_CREDERE_SIMULACAO_WEBHOOK_URL } from "@/lib/credere/simulation-template"
 import { DEFAULT_JS_SIMULACAO_CREDERE } from "@/lib/credere/js-simulacao-template"
+import { DEFAULT_JS_SIMULACAO_ZINIX } from "@/lib/zinix/js-simulacao-template"
 import type { EstoqueSyncConfig } from "@/lib/estoque/connectors/types"
 
 function formatWhatsApp(val: string): string {
@@ -194,6 +196,13 @@ export default function NovoClientePage() {
   const [credereStores, setCredereStores] = useState<any[]>([])
   const [loadingCredereStores, setLoadingCredereStores] = useState(false)
   const [isManualCredereStore, setIsManualCredereStore] = useState(false)
+  const [moduloZinixAtivo, setModuloZinixAtivo] = useState(false)
+  const [idLojaZinix, setIdLojaZinix] = useState("")
+  const [zinixStores, setZinixStores] = useState<any[]>([])
+  const [loadingZinixStores, setLoadingZinixStores] = useState(false)
+  const [isManualZinixStore, setIsManualZinixStore] = useState(false)
+  const [jsSimulacaoZinixModo, setJsSimulacaoZinixModo] = useState<"padrao" | "personalizado">("padrao")
+  const [jsSimulacaoZinixCustom, setJsSimulacaoZinixCustom] = useState(DEFAULT_JS_SIMULACAO_ZINIX)
 
   // Estados para Configurações de IA do Cliente
   const [iaAtiva, setIaAtiva] = useState(false)
@@ -447,6 +456,21 @@ export default function NovoClientePage() {
     }
   }
 
+  const fetchZinixStores = async () => {
+    setLoadingZinixStores(true)
+    try {
+      const res = await fetch("/api/admin/zinix/stores")
+      const json = await res.json()
+      if (json.stores && Array.isArray(json.stores)) {
+        setZinixStores(json.stores)
+      }
+    } catch (e) {
+      console.error("Erro ao carregar lojas da Zinix:", e)
+    } finally {
+      setLoadingZinixStores(false)
+    }
+  }
+
   useEffect(() => {
     fetchTables()
     fetchInstancias()
@@ -523,6 +547,13 @@ export default function NovoClientePage() {
           ? (jsSimulacaoModo === "padrao"
               ? DEFAULT_JS_SIMULACAO_CREDERE
               : (jsSimulacaoCustom.trim() || DEFAULT_JS_SIMULACAO_CREDERE))
+          : null,
+        modulo_zinix_habilitado: moduloZinixAtivo,
+        id_loja_zinix: moduloZinixAtivo ? (idLojaZinix.trim() || null) : null,
+        js_simulacao_zinix: moduloZinixAtivo
+          ? (jsSimulacaoZinixModo === "padrao"
+              ? DEFAULT_JS_SIMULACAO_ZINIX
+              : (jsSimulacaoZinixCustom.trim() || DEFAULT_JS_SIMULACAO_ZINIX))
           : null,
         ia_nome: tipoAtendimento === 'com_ia' ? (iaNome || "Sofia") : null,
         ia_site: tipoAtendimento === 'com_ia' ? (iaSite.trim() || null) : null,
@@ -2172,6 +2203,122 @@ export default function NovoClientePage() {
                         onChangeMode={setJsSimulacaoModo}
                         customCode={jsSimulacaoCustom}
                         onChangeCustomCode={setJsSimulacaoCustom}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* 1B. MÓDULO BANCOS (ZINIX) */}
+                <div className="p-4 sm:p-5 rounded-xl border border-gray-200 bg-white shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-start gap-3">
+                      <div className="p-2.5 bg-violet-50 text-violet-600 rounded-xl shrink-0 mt-0.5">
+                        <Landmark className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-sm font-semibold text-gray-900">Integração Bancária — Zinix</h4>
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
+                            Novo
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          Vincula a loja na plataforma Zinix (id_loja_zinix) e configura o script JavaScript da simulação bancária.
+                        </p>
+                      </div>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer ml-4">
+                      <input
+                        type="checkbox"
+                        checked={moduloZinixAtivo}
+                        onChange={(e) => {
+                          const ativo = e.target.checked
+                          setModuloZinixAtivo(ativo)
+                          if (ativo && zinixStores.length === 0) {
+                            fetchZinixStores()
+                          }
+                          if (!ativo) {
+                            setIdLojaZinix("")
+                          }
+                        }}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-violet-600"></div>
+                    </label>
+                  </div>
+
+                  {moduloZinixAtivo && (
+                    <div className="mt-4 pt-4 border-t border-gray-100">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <div className="flex items-center gap-2">
+                          <label className="block text-xs font-semibold text-gray-700">
+                            Loja na Zinix (id_loja_zinix)
+                          </label>
+                          <button
+                            type="button"
+                            onClick={fetchZinixStores}
+                            disabled={loadingZinixStores}
+                            className="text-[10px] text-gray-400 hover:text-violet-600 flex items-center gap-1 font-medium cursor-pointer"
+                            title="Atualizar lista de lojas da Zinix"
+                          >
+                            <RefreshCw className={`w-3 h-3 ${loadingZinixStores ? "animate-spin" : ""}`} />
+                            Atualizar
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setIsManualZinixStore(!isManualZinixStore)}
+                          className="text-[10px] text-violet-600 hover:underline font-medium cursor-pointer"
+                        >
+                          {isManualZinixStore ? "Selecionar da lista Zinix" : "Digitar ID manualmente"}
+                        </button>
+                      </div>
+
+                      {isManualZinixStore ? (
+                        <input
+                          type="text"
+                          required={moduloZinixAtivo}
+                          value={idLojaZinix}
+                          onChange={(e) => setIdLojaZinix(e.target.value)}
+                          className="block w-full rounded-lg border-gray-300 shadow-xs focus:border-violet-500 focus:ring-violet-500 sm:text-xs p-2.5 border font-mono"
+                          placeholder="Ex: 11338436-a796-4022-b56a-12cb919c73f6"
+                        />
+                      ) : (
+                        <div className="relative">
+                          <select
+                            required={moduloZinixAtivo}
+                            value={idLojaZinix}
+                            onChange={(e) => setIdLojaZinix(e.target.value)}
+                            className="block w-full rounded-lg border-gray-300 shadow-xs focus:border-violet-500 focus:ring-violet-500 sm:text-xs p-2.5 pr-8 bg-white border font-mono appearance-none"
+                          >
+                            <option value="">
+                              {loadingZinixStores ? "Carregando lojas da Zinix..." : "-- Selecione a loja correspondente na Zinix --"}
+                            </option>
+                            {zinixStores.map((st) => (
+                              <option key={st.id} value={st.id}>
+                                {st.trade_name || st.legal_name} ({st.cnpj_masked ? `${st.cnpj_masked} • ` : ""}{st.id})
+                              </option>
+                            ))}
+                          </select>
+                          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-gray-500">
+                            {loadingZinixStores ? (
+                              <RefreshCw className="h-4 w-4 animate-spin text-gray-400" />
+                            ) : (
+                              <ChevronDown className="h-4 w-4" />
+                            )}
+                          </div>
+                        </div>
+                      )}
+                      <p className="text-[11px] text-gray-400 mt-1.5">
+                        ID da entidade jurídica na Zinix salvo na coluna <code className="font-mono text-violet-600">id_loja_zinix</code>.
+                      </p>
+
+                      {/* JavaScript Simulação Zinix (Padrão ou Personalizado) */}
+                      <JsSimulacaoZinixCard
+                        mode={jsSimulacaoZinixModo}
+                        onChangeMode={setJsSimulacaoZinixModo}
+                        customCode={jsSimulacaoZinixCustom}
+                        onChangeCustomCode={setJsSimulacaoZinixCustom}
                       />
                     </div>
                   )}

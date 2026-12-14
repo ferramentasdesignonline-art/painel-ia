@@ -25,6 +25,9 @@ export async function POST(request: Request) {
       credere_store_id,
       config_simulacao,
       js_simulacao_credere,
+      modulo_zinix_habilitado = false,
+      id_loja_zinix,
+      js_simulacao_zinix,
     } = body
 
     const isSemIA = tipo_atendimento === 'sem_ia'
@@ -65,6 +68,9 @@ export async function POST(request: Request) {
         credere_store_id: credere_store_id ? String(credere_store_id) : null,
         config_simulacao: finalConfigJson,
         js_simulacao_credere: js_simulacao_credere !== undefined ? (js_simulacao_credere ? String(js_simulacao_credere) : null) : null,
+        modulo_zinix_habilitado: Boolean(modulo_zinix_habilitado),
+        id_loja_zinix: id_loja_zinix ? String(id_loja_zinix).trim() : null,
+        js_simulacao_zinix: js_simulacao_zinix !== undefined ? (js_simulacao_zinix ? String(js_simulacao_zinix) : null) : null,
         ia_nome: isSemIA ? null : (body.ia_nome || "Sofia"),
         ia_site: isSemIA ? null : (body.ia_site ? String(body.ia_site).trim() : null),
         ia_prompt_modo: isSemIA ? null : (body.ia_prompt_modo === 'personalizado' ? 'personalizado' : 'padrao'),
