@@ -20,6 +20,7 @@ import {
   getNocoDBClientes,
   updateNocoDBCliente,
 } from "@/lib/nocodb/sistema"
+import { syncClientePrompt } from "@/lib/ia/prompt-builder"
 import { fetchInventoryByConnector, triggerOlxAsyncWorkflow } from "./connectors"
 import {
   parseEstoqueSyncConfig,
@@ -443,6 +444,13 @@ export async function syncClienteEstoque(
       await updateNocoDBCliente(clienteId, { estoque_sync_config: updatedConfig })
     } catch (saveErr) {
       console.warn(`[EstoqueSync] Erro ao salvar status no cliente ${clienteId}:`, saveErr)
+    }
+
+    // 7. Atualizar automaticamente o ia_prompt deste cliente específico com o estoque recém-sincronizado
+    try {
+      await syncClientePrompt(cliente)
+    } catch (promptErr) {
+      console.warn(`[EstoqueSync] Aviso ao atualizar ia_prompt do cliente ${clienteId}:`, promptErr)
     }
 
     return {

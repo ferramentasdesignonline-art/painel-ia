@@ -66,6 +66,9 @@ export async function POST(request: Request) {
         config_simulacao: finalConfigJson,
         js_simulacao_credere: js_simulacao_credere !== undefined ? (js_simulacao_credere ? String(js_simulacao_credere) : null) : null,
         ia_nome: isSemIA ? null : (body.ia_nome || "Sofia"),
+        ia_site: isSemIA ? null : (body.ia_site ? String(body.ia_site).trim() : null),
+        ia_prompt_modo: isSemIA ? null : (body.ia_prompt_modo === 'personalizado' ? 'personalizado' : 'padrao'),
+        ia_prompt: isSemIA ? null : (body.ia_prompt_modo === 'personalizado' && body.ia_prompt ? String(body.ia_prompt) : null),
         ia_horarios: isSemIA ? null : body.ia_horarios,
         ia_dias_resposta: isSemIA ? null : body.ia_dias_resposta,
         ia_instagram: isSemIA ? null : body.ia_instagram,
@@ -93,6 +96,16 @@ export async function POST(request: Request) {
       if (nocoClient?.Id) {
         // Criar funil padrão e 8 etapas no NocoDB
         await criarFunilPadraoNocoDB(nocoClient.Id)
+
+        // Gerar e salvar o prompt oficial preenchido automaticamente (somente clientes com IA)
+        if (!isSemIA) {
+          try {
+            const { syncClientePrompt } = await import('@/lib/ia/prompt-builder')
+            await syncClientePrompt(nocoClient.Id)
+          } catch (promptErr) {
+            console.warn("Aviso ao gerar ia_prompt na criação do cliente:", promptErr)
+          }
+        }
       }
     } catch (nocoErr) {
       console.error("Erro ao criar cliente no NocoDB:", nocoErr)

@@ -232,6 +232,9 @@ export async function createNocoDBCliente(data: any): Promise<any> {
     payload.ia_numeros_teste = typeof rawNum === 'object' ? JSON.stringify(rawNum) : (rawNum ? String(rawNum) : null);
   }
   if (data.ia_nome !== undefined) payload.ia_nome = data.ia_nome;
+  if (data.ia_site !== undefined) payload.ia_site = data.ia_site ? String(data.ia_site).trim() : null;
+  if (data.ia_prompt !== undefined) payload.ia_prompt = data.ia_prompt ? String(data.ia_prompt) : null;
+  if (data.ia_prompt_modo !== undefined) payload.ia_prompt_modo = data.ia_prompt_modo ? String(data.ia_prompt_modo) : null;
   if (data.ia_tom_voz !== undefined) payload.ia_tom_voz = data.ia_tom_voz;
   if (data.ia_regras_prompt !== undefined) payload.ia_regras_prompt = data.ia_regras_prompt;
   if (data.ia_endereco !== undefined) payload.ia_endereco = typeof data.ia_endereco === 'object' ? JSON.stringify(data.ia_endereco) : data.ia_endereco;
@@ -373,6 +376,9 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
   if (data.config_simulacao !== undefined) payload.config_simulacao = data.config_simulacao ? (typeof data.config_simulacao === 'object' ? JSON.stringify(data.config_simulacao) : String(data.config_simulacao)) : null;
   if (data.js_simulacao_credere !== undefined) payload.js_simulacao_credere = data.js_simulacao_credere ? String(data.js_simulacao_credere) : null;
   if (data.ia_nome !== undefined) payload.ia_nome = data.ia_nome;
+  if (data.ia_site !== undefined) payload.ia_site = data.ia_site ? String(data.ia_site).trim() : null;
+  if (data.ia_prompt !== undefined) payload.ia_prompt = data.ia_prompt ? String(data.ia_prompt) : null;
+  if (data.ia_prompt_modo !== undefined) payload.ia_prompt_modo = data.ia_prompt_modo ? String(data.ia_prompt_modo) : null;
   if (data.ia_tom_voz !== undefined) payload.ia_tom_voz = data.ia_tom_voz;
   if (data.ia_regras_prompt !== undefined) payload.ia_regras_prompt = data.ia_regras_prompt;
   if (data.ia_endereco !== undefined) payload.ia_endereco = typeof data.ia_endereco === 'object' ? JSON.stringify(data.ia_endereco) : data.ia_endereco;

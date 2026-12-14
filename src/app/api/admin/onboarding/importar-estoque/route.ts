@@ -162,6 +162,23 @@ export async function POST(request: Request) {
         throw new Error(`Erro ao gravar em ia_concessionarias_estoque (${res.status}): ${errTxt.slice(0, 250)}`)
       }
 
+      // Se o cliente já existir com essa instância, já atualiza o ia_prompt dele automaticamente
+      try {
+        const { getNocoDBClientes } = await import("@/lib/nocodb/sistema")
+        const { syncClientePrompt } = await import("@/lib/ia/prompt-builder")
+        const clientes = await getNocoDBClientes()
+        const matched = clientes.find(
+          (c: any) =>
+            String(c.nome_instancia || "").trim().toLowerCase() === cleanInstancia.toLowerCase() ||
+            String(c.whatsapp_instancia || "").trim().toLowerCase() === cleanInstancia.toLowerCase()
+        )
+        if (matched) {
+          await syncClientePrompt(matched)
+        }
+      } catch (promptErr) {
+        console.warn("[importar-estoque] Aviso ao atualizar ia_prompt:", promptErr)
+      }
+
       return NextResponse.json({
         success: true,
         importados: records.length,

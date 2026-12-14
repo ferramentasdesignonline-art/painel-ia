@@ -27,6 +27,16 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     const body = await request.json()
     const ativo = body.ativo !== false
     const updated = await editarVeiculo(clientConfig.tabela_estoque, params.id, ativo, body)
+
+    if (clientConfig.id) {
+      try {
+        const { syncClientePrompt } = await import("@/lib/ia/prompt-builder")
+        await syncClientePrompt(clientConfig.id)
+      } catch (promptErr) {
+        console.warn("[PATCH /api/estoque/[id]] Aviso ao atualizar ia_prompt:", promptErr)
+      }
+    }
+
     return NextResponse.json({ success: true, vehicle: updated })
   } catch (error: any) {
     console.error("Erro ao editar veículo:", error)
@@ -64,6 +74,16 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
     const chave = searchParams.get("chave") || undefined
 
     const result = await excluirVeiculo(clientConfig.tabela_estoque, params.id, ativo, chave)
+
+    if (clientConfig.id) {
+      try {
+        const { syncClientePrompt } = await import("@/lib/ia/prompt-builder")
+        await syncClientePrompt(clientConfig.id)
+      } catch (promptErr) {
+        console.warn("[DELETE /api/estoque/[id]] Aviso ao atualizar ia_prompt:", promptErr)
+      }
+    }
+
     return NextResponse.json(result)
   } catch (error: any) {
     console.error("Erro ao excluir veículo:", error)

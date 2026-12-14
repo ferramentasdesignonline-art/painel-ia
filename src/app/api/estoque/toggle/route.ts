@@ -31,6 +31,16 @@ export async function POST(request: Request) {
 
     const instancia = clientConfig.nome_instancia || clientConfig.whatsapp_instancia || clientConfig.slug
     const result = await alternarStatusVeiculo(clientConfig.tabela_estoque, id, tornarAtivo, chave_externa, instancia)
+
+    if (clientConfig.id) {
+      try {
+        const { syncClientePrompt } = await import("@/lib/ia/prompt-builder")
+        await syncClientePrompt(clientConfig.id)
+      } catch (promptErr) {
+        console.warn("[POST /api/estoque/toggle] Aviso ao atualizar ia_prompt:", promptErr)
+      }
+    }
+
     return NextResponse.json(result)
   } catch (error: any) {
     console.error("Erro ao alternar status do veículo:", error)

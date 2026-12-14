@@ -92,6 +92,11 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     if (modulo_bancos_habilitado !== undefined) updatePayload.modulo_bancos_habilitado = Boolean(modulo_bancos_habilitado)
     if (credere_store_id !== undefined) updatePayload.credere_store_id = credere_store_id ? String(credere_store_id) : null
     if (ia_nome !== undefined) updatePayload.ia_nome = ia_nome
+    if (body.ia_site !== undefined) updatePayload.ia_site = body.ia_site ? String(body.ia_site).trim() : null
+    if (body.ia_prompt_modo !== undefined) updatePayload.ia_prompt_modo = body.ia_prompt_modo === 'personalizado' ? 'personalizado' : 'padrao'
+    if (body.ia_prompt !== undefined && body.ia_prompt_modo === 'personalizado') {
+      updatePayload.ia_prompt = body.ia_prompt ? String(body.ia_prompt) : null
+    }
     if (ia_falar_assistente_virtual !== undefined) updatePayload.ia_falar_assistente_virtual = Boolean(ia_falar_assistente_virtual)
     if (ia_horarios !== undefined) updatePayload.ia_horarios = typeof ia_horarios === 'object' ? JSON.stringify(ia_horarios) : ia_horarios
     if (ia_dias_resposta !== undefined) updatePayload.ia_dias_resposta = typeof ia_dias_resposta === 'object' ? JSON.stringify(ia_dias_resposta) : ia_dias_resposta
@@ -211,6 +216,27 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       await updateNocoDBCliente(params.id, updatePayload)
     } catch (nocoErr) {
       console.warn("Aviso ao atualizar cliente no NocoDB:", nocoErr)
+    }
+
+    // 1B. Atualizar automaticamente o ia_prompt com os dados cadastrais + estoque exclusivo do cliente
+    if (tipo_atendimento !== 'sem_ia') {
+      try {
+        const { syncClientePrompt } = await import('@/lib/ia/prompt-builder')
+        await syncClientePrompt(params.id, {
+          overrideModo:
+            body.ia_prompt_modo === 'personalizado'
+              ? 'personalizado'
+              : body.ia_prompt_modo === 'padrao'
+              ? 'padrao'
+              : undefined,
+          overridePrompt:
+            body.ia_prompt_modo === 'personalizado' && body.ia_prompt !== undefined
+              ? body.ia_prompt
+              : undefined,
+        })
+      } catch (promptErr) {
+        console.warn("Aviso ao atualizar ia_prompt na edição do cliente:", promptErr)
+      }
     }
 
     // 2. Se houver nome_instancia, garante vínculo e token real da Uazapi sem duplicar

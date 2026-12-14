@@ -75,6 +75,17 @@ export async function POST(request: Request) {
     const body = await request.json()
     const instancia = clientConfig.nome_instancia || clientConfig.whatsapp_instancia || clientConfig.slug
     const created = await criarVeiculo(clientConfig.tabela_estoque, { ...body, nome_instancia: instancia })
+
+    // Atualiza o ia_prompt deste cliente com o novo veículo em estoque
+    if (clientConfig.id) {
+      try {
+        const { syncClientePrompt } = await import("@/lib/ia/prompt-builder")
+        await syncClientePrompt(clientConfig.id)
+      } catch (promptErr) {
+        console.warn("[POST /api/estoque] Aviso ao atualizar ia_prompt:", promptErr)
+      }
+    }
+
     return NextResponse.json({ success: true, vehicle: created })
   } catch (error: any) {
     console.error("Erro ao cadastrar veículo:", error)

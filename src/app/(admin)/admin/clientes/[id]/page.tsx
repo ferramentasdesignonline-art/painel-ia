@@ -6,6 +6,7 @@ import { ChevronDown, RefreshCw, AlertCircle, Car, UserCheck, Bot, Info, Landmar
 import { SimulacaoConfigCard } from "@/components/admin/SimulacaoConfigCard"
 import { JsSimulacaoCredereCard } from "@/components/admin/JsSimulacaoCredereCard"
 import { EstoqueSyncConfigCard } from "@/components/admin/EstoqueSyncConfigCard"
+import { IaPromptCard } from "@/components/admin/IaPromptCard"
 import { DEFAULT_CREDERE_SIMULACAO_WEBHOOK_URL, parseSimulationConfigFromJson } from "@/lib/credere/simulation-template"
 import { DEFAULT_JS_SIMULACAO_CREDERE, isDefaultJsSimulacaoCredere } from "@/lib/credere/js-simulacao-template"
 import { parseEstoqueSyncConfig, type EstoqueSyncConfig } from "@/lib/estoque/connectors/types"
@@ -213,6 +214,9 @@ export default function EditarClientePage() {
     'gpt-5.4-mini': '',
   })
   const [iaNome, setIaNome] = useState("Sofia")
+  const [iaSite, setIaSite] = useState("")
+  const [iaPromptModo, setIaPromptModo] = useState<"padrao" | "personalizado">("padrao")
+  const [iaPrompt, setIaPrompt] = useState("")
   const [iaFalarAssistenteVirtual, setIaFalarAssistenteVirtual] = useState(true)
   const [iaInstagram, setIaInstagram] = useState("")
   const [iaEndereco, setIaEndereco] = useState({
@@ -777,6 +781,13 @@ export default function EditarClientePage() {
             'gpt-5.4-mini': data['gpt-5.4-mini'] || data.gpt_5_4_mini || '',
           })
           if (data.ia_nome) setIaNome(data.ia_nome)
+          if (data.ia_site) setIaSite(data.ia_site)
+          if (data.ia_prompt_modo === "personalizado") {
+            setIaPromptModo("personalizado")
+          } else {
+            setIaPromptModo("padrao")
+          }
+          if (typeof data.ia_prompt === "string") setIaPrompt(data.ia_prompt)
           if (data.ia_falar_assistente_virtual !== undefined && data.ia_falar_assistente_virtual !== null) {
             setIaFalarAssistenteVirtual(
               data.ia_falar_assistente_virtual === true ||
@@ -958,6 +969,9 @@ export default function EditarClientePage() {
               : (jsSimulacaoCustom.trim() || DEFAULT_JS_SIMULACAO_CREDERE))
           : null,
         ia_nome: tipoAtendimento === 'com_ia' ? (iaNome || "Sofia") : null,
+        ia_site: tipoAtendimento === 'com_ia' ? (iaSite.trim() || null) : null,
+        ia_prompt_modo: tipoAtendimento === 'com_ia' ? iaPromptModo : null,
+        ia_prompt: tipoAtendimento === 'com_ia' && iaPromptModo === 'personalizado' ? iaPrompt : undefined,
         ia_falar_assistente_virtual: tipoAtendimento === 'com_ia' ? iaFalarAssistenteVirtual : false,
         ia_instagram: tipoAtendimento === 'com_ia' ? iaInstagram : null,
         ia_endereco: tipoAtendimento === 'com_ia' ? iaEndereco : null,
@@ -1457,6 +1471,20 @@ export default function EditarClientePage() {
                 <p className="text-[11px] text-gray-400 mt-1">Perfil oficial utilizado pela IA para referenciar e divulgar a loja.</p>
               </div>
 
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Site Oficial da Loja (opcional)
+                </label>
+                <input
+                  type="text"
+                  value={iaSite}
+                  onChange={(e) => setIaSite(e.target.value)}
+                  placeholder="Ex: https://www.suaconcessionaria.com.br"
+                  className="block w-full rounded-lg border-gray-300 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 sm:text-xs p-2.5 border bg-white"
+                />
+                <p className="text-[11px] text-gray-400 mt-1">Preenchido automaticamente no campo <code className="font-mono">&lt;site_empresa&gt;</code> do prompt da IA.</p>
+              </div>
+
               {/* Opção: Se identificar ou não como Assistente Virtual */}
               <div className="sm:col-span-2 bg-white rounded-lg p-3.5 border border-gray-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-0.5">
@@ -1504,6 +1532,24 @@ export default function EditarClientePage() {
                 </label>
               </div>
             </div>
+
+            {/* Prompt Oficial da IA (preenchido automaticamente com cadastro + estoque do cliente) */}
+            <IaPromptCard
+              clienteId={id}
+              mode={iaPromptModo}
+              onChangeMode={setIaPromptModo}
+              promptValue={iaPrompt}
+              onChangePromptValue={setIaPrompt}
+              clientPreviewData={{
+                nome: formData.nome,
+                ia_nome: iaNome,
+                ia_site: iaSite,
+                ia_instagram: iaInstagram,
+                ia_endereco: iaEndereco,
+                ia_horarios: iaHorarios,
+                ia_falar_assistente_virtual: iaFalarAssistenteVirtual,
+              }}
+            />
 
             {/* Token OpenAI e Modelos */}
             <div className="bg-white rounded-lg p-4 border border-gray-200/80 shadow-2xs space-y-4">
