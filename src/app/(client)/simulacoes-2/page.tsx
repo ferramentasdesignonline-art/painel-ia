@@ -19,7 +19,6 @@ import {
   FileText,
   Building2,
   Calendar,
-  MessageCircle,
   ShieldCheck,
   Loader2,
   ShieldAlert,
@@ -136,14 +135,6 @@ function formatPhoneDisplay(val?: string | null) {
   return val
 }
 
-function getWhatsAppUrl(val?: string | null) {
-  if (!val) return null
-  const n = String(val).replace(/\D/g, "")
-  if (n.length < 10) return null
-  const full = n.startsWith("55") ? n : `55${n}`
-  return `https://wa.me/${full}`
-}
-
 function formatDateTime(iso?: string | null, fallback?: string | null) {
   if (iso) {
     try {
@@ -202,10 +193,9 @@ export default function Simulacoes2Page() {
     processando: 0,
   })
 
-  // Paginação por cursor
-  const [cursorStack, setCursorStack] = useState<(string | undefined)[]>([undefined])
-  const [currentPageIdx, setCurrentPageIdx] = useState(0)
-  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  // Paginação
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
   const [hasMore, setHasMore] = useState(false)
 
   // Filtros
@@ -222,15 +212,15 @@ export default function Simulacoes2Page() {
   const [refreshingDetail, setRefreshingDetail] = useState(false)
 
   const fetchSimulations = useCallback(
-    async (cursor?: string, isRefresh = false) => {
+    async (pageToLoad = 1, isRefresh = false) => {
       if (isRefresh) setRefreshing(true)
       else setLoading(true)
       setErrorMessage(null)
 
       try {
         const params = new URLSearchParams()
+        params.set("page", String(pageToLoad))
         params.set("limit", "15")
-        if (cursor) params.set("cursor", cursor)
         if (appliedSearch.trim()) params.set("search", appliedSearch.trim())
         if (ofertaFilter !== "todos") params.set("oferta", ofertaFilter)
         if (dataInicio) params.set("from", dataInicio)
@@ -262,8 +252,9 @@ export default function Simulacoes2Page() {
         setStorePendente(false)
         setClienteNome(data.cliente_nome || "")
         setSimulations(data.simulations || [])
+        setCurrentPage(data.pagination?.page || pageToLoad)
+        setTotalPages(data.pagination?.total_pages || 1)
         setHasMore(Boolean(data.pagination?.has_more))
-        setNextCursor(data.pagination?.next_cursor || null)
         setResumo(
           data.resumo_pagina || {
             total: (data.simulations || []).length,
@@ -283,9 +274,8 @@ export default function Simulacoes2Page() {
   )
 
   useEffect(() => {
-    setCursorStack([undefined])
-    setCurrentPageIdx(0)
-    fetchSimulations(undefined)
+    setCurrentPage(1)
+    fetchSimulations(1)
   }, [fetchSimulations])
 
   const handleApplyPeriod = (preset: "todos" | "hoje" | "7d" | "30d") => {
@@ -307,18 +297,13 @@ export default function Simulacoes2Page() {
   }
 
   const handleNextPage = () => {
-    if (!hasMore || !nextCursor) return
-    const nextStack = [...cursorStack.slice(0, currentPageIdx + 1), nextCursor]
-    setCursorStack(nextStack)
-    setCurrentPageIdx(nextStack.length - 1)
-    fetchSimulations(nextCursor)
+    if (!hasMore) return
+    fetchSimulations(currentPage + 1)
   }
 
   const handlePrevPage = () => {
-    if (currentPageIdx <= 0) return
-    const prevIdx = currentPageIdx - 1
-    setCurrentPageIdx(prevIdx)
-    fetchSimulations(cursorStack[prevIdx])
+    if (currentPage <= 1) return
+    fetchSimulations(currentPage - 1)
   }
 
   const handleRefreshSelectedDetail = async () => {
@@ -427,7 +412,7 @@ export default function Simulacoes2Page() {
 
         <Button
           variant="outline"
-          onClick={() => fetchSimulations(cursorStack[currentPageIdx], true)}
+          onClick={() => fetchSimulations(currentPage, true)}
           disabled={refreshing || loading}
           className="gap-2 bg-white cursor-pointer self-start sm:self-auto"
         >
@@ -447,7 +432,7 @@ export default function Simulacoes2Page() {
               : "border-gray-200 hover:border-violet-300"
           }`}
         >
-          <span className="text-xs font-semibold text-gray-500">Total (página)</span>
+          <span className="text-xs font-semibold text-gray-500">Total de Simulações</span>
           <p className="text-2xl font-bold text-gray-900 mt-1.5">{resumo.total}</p>
           <p className="text-[11px] text-gray-400">Simulações listadas</p>
         </button>
@@ -511,7 +496,7 @@ export default function Simulacoes2Page() {
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Buscar por nome do cliente, CPF, telefone, veículo ou ID..."
+                placeholder="Buscar por nome do cliente, CPF, telefone ou veículo..."
                 className="w-full rounded-lg border border-gray-300 pl-9 pr-3 py-2 text-sm focus:border-violet-500 focus:ring-2 focus:ring-violet-100 outline-none"
               />
             </div>
@@ -610,7 +595,6 @@ export default function Simulacoes2Page() {
       ) : (
         <div className="space-y-3.5">
           {simulations.map((sim) => {
-            const waUrl = getWhatsAppUrl(sim.telefone)
             return (
               <div
                 key={sim.id}
@@ -625,15 +609,12 @@ export default function Simulacoes2Page() {
                         <Clock className="w-3.5 h-3.5" />
                         {formatDateTime(sim.created_at, sim.data_simulacao)}
                       </span>
-                      <span className="text-[11px] font-mono text-gray-400 bg-gray-100 px-2 py-0.5 rounded">
-                        #{sim.id.slice(0, 8)}
-                      </span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                       <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                         <User className="w-4 h-4 text-violet-600 shrink-0" />
-                        {sim.nome_cliente || "Cliente não identificado (simulação direta)"}
+                        {sim.nome_cliente || "Cliente"}
                       </h3>
                       {sim.cpf_cnpj && (
                         <span className="text-xs text-gray-500 flex items-center gap-1 font-mono">
@@ -642,22 +623,10 @@ export default function Simulacoes2Page() {
                         </span>
                       )}
                       {sim.telefone && (
-                        waUrl ? (
-                          <a
-                            href={waUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-200"
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                            {formatPhoneDisplay(sim.telefone)}
-                          </a>
-                        ) : (
-                          <span className="text-xs text-gray-500 flex items-center gap-1">
-                            <Phone className="w-3.5 h-3.5 text-gray-400" />
-                            {formatPhoneDisplay(sim.telefone)}
-                          </span>
-                        )
+                        <span className="text-xs text-gray-500 flex items-center gap-1">
+                          <Phone className="w-3.5 h-3.5 text-gray-400" />
+                          {formatPhoneDisplay(sim.telefone)}
+                        </span>
                       )}
                     </div>
 
@@ -743,34 +712,36 @@ export default function Simulacoes2Page() {
             )
           })}
 
-          {/* Paginação por cursor */}
-          <div className="flex items-center justify-between pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={currentPageIdx === 0 || loading}
-              onClick={handlePrevPage}
-              className="gap-1.5 bg-white cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              Página Anterior
-            </Button>
+          {/* Paginação */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={currentPage <= 1 || loading}
+                onClick={handlePrevPage}
+                className="gap-1.5 bg-white cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Página Anterior
+              </Button>
 
-            <span className="text-xs text-gray-500 font-medium">
-              Página {currentPageIdx + 1}
-            </span>
+              <span className="text-xs text-gray-500 font-medium">
+                Página {currentPage} de {totalPages}
+              </span>
 
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!hasMore || !nextCursor || loading}
-              onClick={handleNextPage}
-              className="gap-1.5 bg-white cursor-pointer"
-            >
-              Próxima Página
-              <ChevronRight className="w-4 h-4" />
-            </Button>
-          </div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!hasMore || loading}
+                onClick={handleNextPage}
+                className="gap-1.5 bg-white cursor-pointer"
+              >
+                Próxima Página
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
@@ -787,8 +758,8 @@ export default function Simulacoes2Page() {
                   </h2>
                   {getMainStatusBadge(selectedSim.status_geral)}
                 </div>
-                <p className="text-xs text-gray-500 mt-0.5 font-mono">
-                  ID: {selectedSim.id} • {formatDateTime(selectedSim.created_at, selectedSim.data_simulacao)}
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {formatDateTime(selectedSim.created_at, selectedSim.data_simulacao)}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -834,21 +805,10 @@ export default function Simulacoes2Page() {
                     </p>
                   )}
                   {selectedSim.telefone && (
-                    <div className="pt-0.5">
-                      {getWhatsAppUrl(selectedSim.telefone) ? (
-                        <a
-                          href={getWhatsAppUrl(selectedSim.telefone)!}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold hover:underline"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                          {formatPhoneDisplay(selectedSim.telefone)} (Abrir WhatsApp)
-                        </a>
-                      ) : (
-                        <span className="text-gray-600">{formatPhoneDisplay(selectedSim.telefone)}</span>
-                      )}
-                    </div>
+                    <p className="text-gray-600 flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5 text-gray-400" />
+                      {formatPhoneDisplay(selectedSim.telefone)}
+                    </p>
                   )}
                 </div>
 
