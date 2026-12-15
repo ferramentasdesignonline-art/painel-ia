@@ -19,12 +19,14 @@ const ROUTE_NAMES: Record<string, string> = {
   "/whatsapp": "Conexão WhatsApp",
   "/bancos": "Bancos & Financiamento",
   "/simulacoes": "Simulações de Financiamento",
+  "/bancos-2": "Bancos 2",
+  "/simulacoes-2": "Simulações 2",
   "/bloqueios": "Bloqueios",
   "/analise-ia": "Análise com IA",
   "/estoque": "Estoque de Veículos",
 }
 
-export function Header({ clientName, clientEmail, tipoAtendimento, hasEstoque, hasBancos }: { clientName?: string, clientEmail?: string, tipoAtendimento?: string, hasEstoque?: boolean, hasBancos?: boolean }) {
+export function Header({ clientName, clientEmail, tipoAtendimento, hasEstoque, hasBancos, hasZinix }: { clientName?: string, clientEmail?: string, tipoAtendimento?: string, hasEstoque?: boolean, hasBancos?: boolean, hasZinix?: boolean }) {
   const pathname = usePathname()
 
   const currentRouteName = useMemo(() => {
@@ -44,7 +46,7 @@ export function Header({ clientName, clientEmail, tipoAtendimento, hasEstoque, h
               <Menu className="h-6 w-6" />
             </SheetTrigger>
             <SheetContent side="left" className="p-0 w-72 border-none">
-              <Sidebar className="flex w-full" tipoAtendimento={tipoAtendimento} hasEstoque={hasEstoque} hasBancos={hasBancos} />
+              <Sidebar className="flex w-full" tipoAtendimento={tipoAtendimento} hasEstoque={hasEstoque} hasBancos={hasBancos} hasZinix={hasZinix} />
             </SheetContent>
           </Sheet>
           

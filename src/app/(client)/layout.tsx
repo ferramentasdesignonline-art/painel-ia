@@ -30,6 +30,12 @@ export default async function ClientLayout({
   const clientConfig = await getActiveClientConfig(supabase)
   const hasEstoque = Boolean(clientConfig?.tabela_estoque)
   const hasBancos = Boolean(clientConfig?.modulo_bancos_habilitado)
+  const hasZinix = Boolean(
+    clientConfig?.modulo_zinix_habilitado === true ||
+      clientConfig?.modulo_zinix_habilitado === "true" ||
+      clientConfig?.modulo_zinix_habilitado === 1 ||
+      (clientConfig?.id_loja_zinix && String(clientConfig.id_loja_zinix).trim() !== "")
+  )
 
   return (
     <GuiaProvider
@@ -41,9 +47,9 @@ export default async function ClientLayout({
         {isImpersonating && clientConfig && <AdminBar clientName={clientConfig.nome} />}
         
         <div className="flex flex-1 overflow-hidden">
-          <Sidebar tipoAtendimento={clientConfig?.tipo_atendimento} hasEstoque={hasEstoque} hasBancos={hasBancos} />
+          <Sidebar tipoAtendimento={clientConfig?.tipo_atendimento} hasEstoque={hasEstoque} hasBancos={hasBancos} hasZinix={hasZinix} />
           <div className="flex flex-col flex-1 w-full overflow-hidden">
-            <Header clientName={clientConfig?.nome} clientEmail={clientConfig?.email} tipoAtendimento={clientConfig?.tipo_atendimento} hasEstoque={hasEstoque} hasBancos={hasBancos} />
+            <Header clientName={clientConfig?.nome} clientEmail={clientConfig?.email} tipoAtendimento={clientConfig?.tipo_atendimento} hasEstoque={hasEstoque} hasBancos={hasBancos} hasZinix={hasZinix} />
             <main className="flex-1 relative overflow-y-auto focus:outline-none">
               <div className="py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
                 {children}

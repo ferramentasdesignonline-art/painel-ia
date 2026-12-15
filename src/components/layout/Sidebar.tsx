@@ -16,11 +16,13 @@ const navigation = [
   { name: "WhatsApp Web", href: "/whatsapp-web", icon: MessageSquare },
   { name: "Bancos", href: "/bancos", icon: Landmark },
   { name: "Simulações", href: "/simulacoes", icon: Calculator },
+  { name: "Bancos 2", href: "/bancos-2", icon: Landmark },
+  { name: "Simulações 2", href: "/simulacoes-2", icon: Calculator },
   { name: "Bloqueios", href: "/bloqueios", icon: ShieldBan },
   { name: "Conexão WhatsApp", href: "/whatsapp", icon: MessageCircle },
 ]
 
-export function Sidebar({ className, tipoAtendimento, hasEstoque, hasBancos }: { className?: string; tipoAtendimento?: string; hasEstoque?: boolean; hasBancos?: boolean }) {
+export function Sidebar({ className, tipoAtendimento, hasEstoque, hasBancos, hasZinix }: { className?: string; tipoAtendimento?: string; hasEstoque?: boolean; hasBancos?: boolean; hasZinix?: boolean }) {
   const pathname = usePathname()
 
   const navItems = navigation.filter(item => {
@@ -31,6 +33,9 @@ export function Sidebar({ className, tipoAtendimento, hasEstoque, hasBancos }: {
       return false
     }
     if ((item.href === '/bancos' || item.href === '/simulacoes') && !hasBancos) {
+      return false
+    }
+    if ((item.href === '/bancos-2' || item.href === '/simulacoes-2') && !hasZinix) {
       return false
     }
     return true
