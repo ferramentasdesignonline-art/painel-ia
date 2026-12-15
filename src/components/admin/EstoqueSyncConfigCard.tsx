@@ -593,6 +593,27 @@ export function EstoqueSyncConfigCard({
             </div>
           )}
 
+          {/* 11. Rota 10 Motos (API /api/v1/motorcycles) */}
+          {provider === "rota10_motos" && (
+            <div className="space-y-2">
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                  URL do Site ou API (/api/v1/motorcycles) *
+                </label>
+                <input
+                  type="url"
+                  value={value.rota10_motos_url || ""}
+                  onChange={(e) => updateField({ rota10_motos_url: e.target.value })}
+                  placeholder="https://rota10motos.com.br"
+                  className="block w-full rounded-md border-gray-300 text-xs p-2 border bg-white font-mono"
+                />
+              </div>
+              <p className="text-[10px] text-gray-500">
+                Cole a URL do site (ex: <code className="font-mono">https://rota10motos.com.br</code>) ou da API. Busca automaticamente em lotes de 50 motos (com paginação automática até 500 motos), já marcando todas como tipo <strong>Moto</strong> com fotos e ficha técnica.
+              </p>
+            </div>
+          )}
+
           {/* Rodapé: Status da última sync + Botão Sincronizar Agora (na tela de edição) */}
           <div className="pt-2 border-t border-indigo-100/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-[11px] text-gray-600 space-y-0.5">

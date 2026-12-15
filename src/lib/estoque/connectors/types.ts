@@ -18,6 +18,7 @@ export type EstoqueSyncProvider =
   | "webmotors"
   | "olx"
   | "ice_sistemas"
+  | "rota10_motos"
 
 export interface EstoqueSyncResumo {
   total_origem: number
@@ -76,6 +77,9 @@ export interface EstoqueSyncConfig {
   // --- ICE Sistemas (Site Próprio /Anuncio/Busca) ---
   ice_sistemas_url?: string
   ice_sistemas_webhook_url?: string
+
+  // --- Rota 10 Motos / API Catálogo Motos (/api/v1/motorcycles) ---
+  rota10_motos_url?: string
 
   // --- Metadados de execução ---
   ultima_sync_em?: string | null
@@ -172,6 +176,12 @@ export const ESTOQUE_PROVIDERS: Array<{
     label: "ICE Sistemas (Site Próprio /Anuncio/Busca)",
     shortLabel: "ICE Sistemas",
     description: "Extrai veículos, fotos e opcionais direto de sites da plataforma ICE Sistemas (ex: dominemotors.com.br).",
+  },
+  {
+    value: "rota10_motos",
+    label: "Rota 10 Motos (API /api/v1/motorcycles)",
+    shortLabel: "Rota 10 Motos",
+    description: "Sincroniza motos, ficha técnica e fotos direto da API JSON /api/v1/motorcycles com paginação automática (50 por página).",
   },
 ]
 

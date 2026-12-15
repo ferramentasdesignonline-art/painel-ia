@@ -1553,6 +1553,110 @@ async function fetchIceSistemas(
 }
 
 // ============================================================================
+// 11. ROTA 10 MOTOS (API JSON /api/v1/motorcycles — paginação automática de 50)
+// ============================================================================
+async function fetchRota10Motos(config: EstoqueSyncConfig): Promise<VeiculoUnificado[]> {
+  const rawUrl = cleanStr(config.rota10_motos_url) || "https://rota10motos.com.br"
+  let endpointBase: string
+  try {
+    const u = new URL(rawUrl.startsWith("http") ? rawUrl : `https://${rawUrl}`)
+    endpointBase = u.pathname.includes("/api/v1/motorcycles")
+      ? `${u.origin}${u.pathname}`
+      : `${u.origin}/api/v1/motorcycles`
+  } catch {
+    throw new Error("Rota 10 Motos: informe uma URL válida (ex: https://rota10motos.com.br).")
+  }
+
+  const pageSize = 50
+  const maxPages = 10 // até 500 motos automaticamente
+  const collected: any[] = []
+  let offset = 0
+  let totalExpected: number | null = null
+
+  for (let page = 0; page < maxPages; page++) {
+    const url = `${endpointBase}?limit=${pageSize}&offset=${offset}&sort=recent`
+    const res = await fetchWithTimeout(
+      url,
+      {
+        method: "GET",
+        headers: {
+          Accept: "application/json, text/plain, */*",
+          "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        },
+        cache: "no-store",
+      },
+      25000
+    )
+
+    if (!res.ok) {
+      throw new Error(`Rota 10 Motos API falhou (HTTP ${res.status}) em ${url}`)
+    }
+
+    const json = await res.json()
+    const items = Array.isArray(json)
+      ? json
+      : Array.isArray(json?.data)
+      ? json.data
+      : Array.isArray(json?.items)
+      ? json.items
+      : []
+
+    if (typeof json?.meta?.total === "number") {
+      totalExpected = json.meta.total
+    }
+
+    if (items.length === 0) break
+    collected.push(...items)
+    offset += items.length
+
+    if (items.length < pageSize) break
+    if (totalExpected !== null && collected.length >= totalExpected) break
+  }
+
+  const formatColor = (c?: string | null) => {
+    const s = cleanStr(c)
+    if (!s) return ""
+    return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
+  }
+
+  return collected
+    .map((m: any): VeiculoUnificado => {
+      const opcionais: string[] = []
+      if (m.starter_type) opcionais.push(`Partida ${cleanStr(m.starter_type)}`)
+      if (m.gear_count) opcionais.push(`${m.gear_count} marchas`)
+      if (m.displacement_cc) opcionais.push(`${m.displacement_cc}cc`)
+      if (m.cooling) opcionais.push(`Refrigeração ${cleanStr(m.cooling)}`)
+      if (m.engine_type) opcionais.push(`Motor ${cleanStr(m.engine_type)}`)
+
+      const fotos = Array.isArray(m.photos)
+        ? m.photos.map((u: any) => cleanStr(u)).filter(Boolean)
+        : Array.isArray(m.photos_thumb)
+        ? m.photos_thumb.map((u: any) => cleanStr(u)).filter(Boolean)
+        : []
+
+      return {
+        chave_externa: cleanStr(m.id),
+        marca: cleanStr(m.brand?.name || m.brand),
+        modelo: cleanStr(m.model?.name || m.model),
+        versao: cleanStr(m.version || ""),
+        ano: m.year ? String(m.year) : "",
+        cor: formatColor(m.color?.name || m.color),
+        quilometragem: normalizeKm(m.mileage_km),
+        combustivel: cleanStr(m.fuel_system) || "Gasolina",
+        cambio: cleanStr(m.gear_type) || "Manual",
+        valor_venda: normalizePrice(m.price),
+        fotos,
+        opcionais,
+        subcategoria: cleanStr(m.style) || "Moto",
+        tipo: "Moto",
+      }
+    })
+    .filter((v) => v.chave_externa && (v.marca || v.modelo))
+}
+
+// ============================================================================
 // DISPATCHER PRINCIPAL
 // ============================================================================
 export async function fetchInventoryByConnector(
@@ -1580,6 +1684,8 @@ export async function fetchInventoryByConnector(
       return fetchOlx(config, clienteId)
     case "ice_sistemas":
       return fetchIceSistemas(config, clienteId)
+    case "rota10_motos":
+      return fetchRota10Motos(config)
     case "crm":
     default:
       return []
