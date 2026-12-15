@@ -74,7 +74,7 @@ const DEFAULT_FOLLOWUP_ETAPAS: FollowupEtapa[] = [
   {
     id: "fu-2",
     ordem: 2,
-    tempo_valor: 4,
+    tempo_valor: 5,
     tempo_unidade: "horas",
     tipo_mensagem: "ia_contextual",
     instrucao_ia: "Gatilho de oportunidade e escassez, lembrando que o veículo tem alta procura e convidando para conhecer ou fazer um test-drive.",
@@ -83,8 +83,8 @@ const DEFAULT_FOLLOWUP_ETAPAS: FollowupEtapa[] = [
   {
     id: "fu-3",
     ordem: 3,
-    tempo_valor: 24,
-    tempo_unidade: "horas",
+    tempo_valor: 1,
+    tempo_unidade: "dias",
     tipo_mensagem: "ia_contextual",
     instrucao_ia: "Condições facilitadas de entrada/financiamento ou oferta de opções semelhantes no estoque da loja.",
     mensagem_fixa: "Oi {nome}, temos condições especiais de entrada e taxas diferenciadas nesta semana. Se quiser, posso rodar uma simulação rápida sem compromisso!",
@@ -92,11 +92,20 @@ const DEFAULT_FOLLOWUP_ETAPAS: FollowupEtapa[] = [
   {
     id: "fu-4",
     ordem: 4,
-    tempo_valor: 48,
-    tempo_unidade: "horas",
+    tempo_valor: 3,
+    tempo_unidade: "dias",
     tipo_mensagem: "ia_contextual",
     instrucao_ia: "Fechamento respeitoso, avisando que vai pausar o contato para não incomodar, mas permanecendo à disposição.",
     mensagem_fixa: "{nome}, para não te incomodar, vou pausar as mensagens por aqui. Se ainda tiver interesse no veículo, é só me dar um toque que retomo seu atendimento!",
+  },
+  {
+    id: "fu-5",
+    ordem: 5,
+    tempo_valor: 5,
+    tempo_unidade: "dias",
+    tipo_mensagem: "ia_contextual",
+    instrucao_ia: "Reengajamento da etapa 5 com abordagem consultiva e convidando para conhecer a loja ou simular entrada.",
+    mensagem_fixa: "Olá {nome}! Tudo bem? Gostaria de saber se ainda tem interesse nas condições do veículo ou se posso te apresentar outras opções?",
   },
 ]
 
@@ -245,6 +254,7 @@ export default function EditarClientePage() {
   const [iaDiasResposta, setIaDiasResposta] = useState<Record<DiaChave, DiaConfig>>(DEFAULT_DIAS_RESPOSTA)
   const [notificacaoModo, setNotificacaoModo] = useState<"loja_fixo" | "roleta" | "instancia_fixa">("loja_fixo")
   const [notificacaoWhatsapp, setNotificacaoWhatsapp] = useState("")
+  const [notificacaoWhatsappsFixos, setNotificacaoWhatsappsFixos] = useState<string[]>([""])
   const [notificacaoVendedores, setNotificacaoVendedores] = useState<Array<{ nome: string; telefone: string }>>([])
   const [notificacaoInstanciaNome, setNotificacaoInstanciaNome] = useState("")
   const [notificacaoInstanciaToken, setNotificacaoInstanciaToken] = useState("")
@@ -867,6 +877,7 @@ export default function EditarClientePage() {
 
           if (modoNotif === 'roleta') {
             setNotificacaoWhatsapp("")
+            setNotificacaoWhatsappsFixos([""])
             setNotificacaoInstanciaNome("")
             setNotificacaoInstanciaToken("")
             if (data.notificacao_vendedores) {
@@ -890,15 +901,40 @@ export default function EditarClientePage() {
             }
           } else if (modoNotif === 'instancia_fixa') {
             setNotificacaoVendedores([])
+            setNotificacaoWhatsappsFixos([""])
             setNotificacaoWhatsapp(data.notificacao_whatsapp ? formatWhatsApp(data.notificacao_whatsapp) : "")
             setNotificacaoInstanciaNome(data.notificacao_instancia_nome || "")
             setNotificacaoInstanciaToken(data.notificacao_instancia_token || "")
           } else {
-            // loja_fixo
+            // loja_fixo (suporta 1 ou vários números separados por vírgula / ponto-e-vírgula / quebra de linha ou JSON array)
             setNotificacaoVendedores([])
             setNotificacaoInstanciaNome("")
             setNotificacaoInstanciaToken("")
-            setNotificacaoWhatsapp(data.notificacao_whatsapp ? formatWhatsApp(data.notificacao_whatsapp) : "")
+            let parsedFixos: string[] = []
+            if (data.notificacao_whatsapp) {
+              const raw = data.notificacao_whatsapp
+              if (Array.isArray(raw)) {
+                parsedFixos = raw.map((n: any) => formatWhatsApp(String(n))).filter(Boolean)
+              } else if (typeof raw === "string") {
+                const trimmed = raw.trim()
+                if (trimmed.startsWith("[")) {
+                  try {
+                    const arr = JSON.parse(trimmed)
+                    if (Array.isArray(arr)) {
+                      parsedFixos = arr.map((n: any) => formatWhatsApp(String(n))).filter(Boolean)
+                    }
+                  } catch {}
+                }
+                if (parsedFixos.length === 0) {
+                  parsedFixos = trimmed
+                    .split(/[,;\n]+/)
+                    .map((n) => formatWhatsApp(n.trim()))
+                    .filter(Boolean)
+                }
+              }
+            }
+            setNotificacaoWhatsappsFixos(parsedFixos.length > 0 ? parsedFixos : [""])
+            setNotificacaoWhatsapp(parsedFixos[0] || "")
           }
 
           if (data.etiquetas_backup) {
@@ -1033,7 +1069,13 @@ export default function EditarClientePage() {
         ia_horarios: tipoAtendimento === 'com_ia' ? iaHorarios : null,
         ia_dias_resposta: tipoAtendimento === 'com_ia' ? iaDiasResposta : null,
         notificacao_modo: tipoAtendimento === 'com_ia' ? notificacaoModo : null,
-        notificacao_whatsapp: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'roleta' ? null : (notificacaoWhatsapp.trim() || null)) : null,
+        notificacao_whatsapp: tipoAtendimento === 'com_ia'
+          ? (notificacaoModo === 'roleta'
+              ? null
+              : notificacaoModo === 'loja_fixo'
+              ? (notificacaoWhatsappsFixos.map((n) => n.trim()).filter(Boolean).join(", ") || null)
+              : (notificacaoWhatsapp.trim() || null))
+          : null,
         notificacao_vendedores: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'roleta' ? (notificacaoVendedores.filter(v => v.nome.trim() || v.telefone.trim()).length > 0 ? notificacaoVendedores.filter(v => v.nome.trim() || v.telefone.trim()) : null) : null) : null,
         notificacao_instancia_nome: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'instancia_fixa' ? (notificacaoInstanciaNome.trim() || null) : null) : null,
         notificacao_instancia_token: tipoAtendimento === 'com_ia' ? (notificacaoModo === 'instancia_fixa' ? (notificacaoInstanciaToken.trim() || null) : null) : null,
@@ -2131,21 +2173,55 @@ export default function EditarClientePage() {
                 </div>
               </div>
 
-              {/* Campo para WhatsApp Fixo */}
+              {/* Campo para WhatsApp Fixo (suporta 1 ou mais números) */}
               {notificacaoModo === 'loja_fixo' && (
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">
-                    WhatsApp do Gerente / Loja (com DDD)
-                  </label>
-                  <input
-                    type="text"
-                    value={notificacaoWhatsapp}
-                    onChange={(e) => setNotificacaoWhatsapp(formatWhatsApp(e.target.value))}
-                    placeholder="(11) 99999-9999"
-                    maxLength={15}
-                    className="block w-full max-w-sm rounded-md border-gray-300 sm:text-xs p-2.5 border font-medium font-mono"
-                  />
-                  <p className="text-[11px] text-gray-400 mt-1">Formato automático com máscara: (DDD) 9XXXX-XXXX</p>
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-medium text-gray-700">
+                      WhatsApp do Gerente / Loja (com DDD)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setNotificacaoWhatsappsFixos((prev) => [...prev, ""])}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Adicionar número
+                    </button>
+                  </div>
+                  <div className="space-y-2">
+                    {notificacaoWhatsappsFixos.map((num, idx) => (
+                      <div key={idx} className="flex items-center gap-2 max-w-md">
+                        <input
+                          type="text"
+                          value={num}
+                          onChange={(e) => {
+                            const formatted = formatWhatsApp(e.target.value)
+                            setNotificacaoWhatsappsFixos((prev) =>
+                              prev.map((item, i) => (i === idx ? formatted : item))
+                            )
+                          }}
+                          placeholder="(11) 99999-9999"
+                          maxLength={15}
+                          className="block w-full rounded-md border-gray-300 sm:text-xs p-2.5 border font-medium font-mono"
+                        />
+                        {notificacaoWhatsappsFixos.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setNotificacaoWhatsappsFixos((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            title="Remover número"
+                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-gray-400">
+                    Formato automático: (DDD) 9XXXX-XXXX. Você pode adicionar mais de um número para avisar vários responsáveis.
+                  </p>
                 </div>
               )}
 
