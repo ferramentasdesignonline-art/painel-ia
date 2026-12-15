@@ -18,7 +18,7 @@ export async function GET(request: Request) {
       return NextResponse.json({
         pendente: true,
         error:
-          "Integração pendente: o ID da loja na Zinix (id_loja_zinix) ainda não foi vinculado pelo administrador.",
+          "Integração pendente: o ID da loja bancária ainda não foi vinculado pelo administrador.",
         cliente_nome: ctx.clientConfig.nome || "Lojista",
         bancos: [],
         resumo: {
@@ -46,7 +46,7 @@ export async function GET(request: Request) {
   } catch (err: any) {
     console.error("[GET /api/zinix/bancos] Erro:", err)
     return NextResponse.json(
-      { error: err?.message || "Falha ao consultar bancos na Zinix." },
+      { error: err?.message || "Falha ao consultar bancos." },
       { status: err?.status || 500 }
     )
   }

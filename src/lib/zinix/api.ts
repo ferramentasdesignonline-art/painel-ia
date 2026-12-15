@@ -209,6 +209,18 @@ export interface ZinixSimulationPage {
   request_id?: string
 }
 
+function sanitizeWhiteLabelMessage(msg?: string | null): string | null {
+  if (!msg) return null
+  return String(msg)
+    .replace(/\bsuporte\s+zinix\b/gi, "suporte")
+    .replace(/\bequipe\s+zinix\b/gi, "equipe técnica")
+    .replace(/\bapi\s+zinix\b/gi, "API bancária")
+    .replace(/\bna\s+zinix\b/gi, "no sistema bancário")
+    .replace(/\bda\s+zinix\b/gi, "do sistema bancário")
+    .replace(/\bzinix\b/gi, "sistema bancário")
+    .trim()
+}
+
 async function zinixRequest<T = any>(
   method: "GET" | "POST" | "PUT" | "PATCH",
   path: string,
@@ -236,8 +248,8 @@ async function zinixRequest<T = any>(
   } catch {}
 
   if (!res.ok) {
-    const apiMsg = parsed?.error?.message || parsed?.message || txt.slice(0, 250)
-    const err: any = new Error(apiMsg || `API Zinix respondeu HTTP ${res.status}`)
+    const apiMsg = sanitizeWhiteLabelMessage(parsed?.error?.message || parsed?.message || txt.slice(0, 250))
+    const err: any = new Error(apiMsg || `API bancária respondeu HTTP ${res.status}`)
     err.status = res.status
     err.code = parsed?.error?.code
     err.details = parsed?.error?.details
@@ -326,7 +338,7 @@ export async function getZinixStoreBanksComplete(legalEntityId: string) {
       enabled_for_simulation: b.enabled_for_simulation,
       health: h?.health || "unknown",
       credential_status: h?.credential_status || "unknown",
-      message: h?.message || null,
+      message: sanitizeWhiteLabelMessage(h?.message),
       last_result_status: h?.last_result_status || null,
       last_observed_at: h?.last_observed_at || null,
       last_error_code: s?.last_error_code || null,

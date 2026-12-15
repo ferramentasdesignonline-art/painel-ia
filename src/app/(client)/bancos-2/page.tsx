@@ -338,9 +338,6 @@ export default function Bancos2Page() {
               <Landmark className="w-5 h-5" />
             </div>
             <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Bancos 2</h1>
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200">
-              Zinix
-            </span>
           </div>
           <p className="text-sm text-gray-500 mt-1">
             Gerencie os bancos conectados e credenciais de financiamento de{" "}

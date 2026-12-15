@@ -17,7 +17,7 @@ export async function PUT(
 
     if (!ctx.idLojaZinix) {
       return NextResponse.json(
-        { error: "ID da loja na Zinix não configurado para esta concessionária." },
+        { error: "ID da loja bancária não configurado para esta concessionária." },
         { status: 400 }
       )
     }
@@ -72,14 +72,14 @@ export async function PUT(
       bank: saved,
       message:
         Object.keys(secrets).length > 0
-          ? "Credenciais enviadas com sucesso para a Zinix! O banco entrará em validação pela equipe Zinix."
-          : "Configuração do banco atualizada com sucesso na Zinix!",
+          ? "Credenciais enviadas com sucesso! O banco entrará em validação pela equipe técnica."
+          : "Configuração do banco atualizada com sucesso!",
     })
   } catch (err: any) {
     console.error("[PUT /api/zinix/bancos/[code]] Erro:", err)
     return NextResponse.json(
       {
-        error: err?.message || "Falha ao salvar credenciais do banco na Zinix.",
+        error: err?.message || "Falha ao salvar credenciais do banco.",
         details: err?.details,
       },
       { status: err?.status || 500 }

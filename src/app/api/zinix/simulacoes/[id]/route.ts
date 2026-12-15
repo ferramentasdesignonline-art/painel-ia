@@ -20,7 +20,7 @@ export async function GET(
 
     if (!ctx.idLojaZinix) {
       return NextResponse.json(
-        { error: "ID da loja na Zinix não configurado." },
+        { error: "ID da loja bancária não configurado." },
         { status: 400 }
       )
     }
@@ -55,7 +55,7 @@ export async function GET(
   } catch (err: any) {
     console.error("[GET /api/zinix/simulacoes/[id]] Erro:", err)
     return NextResponse.json(
-      { error: err?.message || "Falha ao consultar detalhe da simulação na Zinix." },
+      { error: err?.message || "Falha ao consultar detalhe da simulação." },
       { status: err?.status || 500 }
     )
   }

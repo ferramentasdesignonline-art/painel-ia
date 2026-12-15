@@ -19,7 +19,7 @@ export async function GET(
 
     if (!ctx.idLojaZinix) {
       return NextResponse.json(
-        { error: "ID da loja na Zinix não configurado." },
+        { error: "ID da loja bancária não configurado." },
         { status: 400 }
       )
     }
@@ -52,7 +52,7 @@ export async function GET(
   } catch (err: any) {
     console.error("[GET /api/zinix/bancos/[code]/fields] Erro:", err)
     return NextResponse.json(
-      { error: err?.message || "Falha ao carregar campos de conexão do banco na Zinix." },
+      { error: err?.message || "Falha ao carregar campos de conexão do banco." },
       { status: err?.status || 500 }
     )
   }

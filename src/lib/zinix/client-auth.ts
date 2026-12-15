@@ -59,7 +59,7 @@ export async function resolveZinixClientContext(
       ok: false,
       status: 403,
       error:
-        "O módulo Bancos 2 / Simulações 2 (Zinix) não está habilitado para esta loja. Entre em contato com o administrador.",
+        "O módulo Bancos 2 / Simulações 2 não está habilitado para esta loja. Entre em contato com o administrador.",
     }
   }
 
