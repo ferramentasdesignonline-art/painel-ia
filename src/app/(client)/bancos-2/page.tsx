@@ -33,6 +33,7 @@ type StatusFilter = "todos" | "conectados" | "com_erro" | "em_validacao" | "disp
 // Bancos que operam de forma simplificada (apenas credenciais principais + retorno opcional)
 const SIMPLIFIED_BANK_PRIMARY_KEYS: Record<string, string[]> = {
   pan: ["usuario", "senha", "retorno_percentual"],
+  bradesco: ["login", "senha", "retorno_percentual"],
 }
 
 interface ZinixBanksResumo {
