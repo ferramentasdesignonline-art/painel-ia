@@ -30,6 +30,11 @@ import type {
 
 type StatusFilter = "todos" | "conectados" | "com_erro" | "em_validacao" | "disponiveis"
 
+// Bancos que operam de forma simplificada (apenas credenciais principais + retorno opcional)
+const SIMPLIFIED_BANK_PRIMARY_KEYS: Record<string, string[]> = {
+  pan: ["usuario", "senha", "retorno_percentual"],
+}
+
 interface ZinixBanksResumo {
   total: number
   conectados: number
@@ -73,9 +78,30 @@ export default function Bancos2Page() {
   const [configuredSecrets, setConfiguredSecrets] = useState<string[]>([])
   const [formValues, setFormValues] = useState<Record<string, string>>({})
   const [showSecret, setShowSecret] = useState<Record<string, boolean>>({})
+  const [showAdvancedFields, setShowAdvancedFields] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
+
+  const { primaryFields, advancedFields } = useMemo(() => {
+    const bankCode = selectedBank?.code?.toLowerCase() || ""
+    const simplifiedKeys = SIMPLIFIED_BANK_PRIMARY_KEYS[bankCode]
+    if (!simplifiedKeys) {
+      return { primaryFields: fields, advancedFields: [] as ZinixBankConfigurationField[] }
+    }
+    const primary: ZinixBankConfigurationField[] = []
+    for (const k of simplifiedKeys) {
+      const found = fields.find((f) => f.key === k)
+      if (found) primary.push(found)
+    }
+    const advanced = fields
+      .filter((f) => !simplifiedKeys.includes(f.key))
+      .map((f) => ({ ...f, optional: true }))
+    return {
+      primaryFields: primary.length > 0 ? primary : fields,
+      advancedFields: primary.length > 0 ? advanced : [],
+    }
+  }, [fields, selectedBank])
 
   const fetchBancos = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true)
@@ -139,6 +165,7 @@ export default function Bancos2Page() {
     setConfiguredSecrets(bank.configured_secret_fields || [])
     setFormValues({})
     setShowSecret({})
+    setShowAdvancedFields(false)
     setSaveSuccess(null)
     setSaveError(null)
 
@@ -175,9 +202,9 @@ export default function Bancos2Page() {
     e.preventDefault()
     if (!selectedBank) return
 
-    // Validação amigável de campos obrigatórios quando o banco ainda não tem secret salvo
+    // Validação amigável apenas dos campos principais obrigatórios (quando ainda não salvos)
     const missing: string[] = []
-    for (const f of fields) {
+    for (const f of primaryFields) {
       if (f.optional) continue
       const val = (formValues[f.key] || "").trim()
       const alreadySavedSecret = f.sensitive && configuredSecrets.includes(f.key)
@@ -644,7 +671,7 @@ export default function Bancos2Page() {
                     </div>
                   </div>
 
-                  {fields.map((field) => {
+                  {(showAdvancedFields ? [...primaryFields, ...advancedFields] : primaryFields).map((field) => {
                     const isSavedSecret =
                       field.sensitive && configuredSecrets.includes(field.key)
                     const isPasswordInput =
@@ -714,6 +741,20 @@ export default function Bancos2Page() {
                       </div>
                     )
                   })}
+
+                  {advancedFields.length > 0 && (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setShowAdvancedFields((v) => !v)}
+                        className="text-xs font-semibold text-violet-600 hover:text-violet-800 hover:underline cursor-pointer"
+                      >
+                        {showAdvancedFields
+                          ? "Ocultar campos avançados"
+                          : `Mostrar campos avançados opcionais (${advancedFields.length})`}
+                      </button>
+                    </div>
+                  )}
 
                   {saveError && (
                     <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2">
