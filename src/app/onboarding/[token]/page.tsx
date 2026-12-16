@@ -282,7 +282,7 @@ export default function OnboardingPage() {
         if (data.connected) {
           setWhatsappConectado(true)
           setWhatsappPaircode(null)
-          if (data.owner) setWhatsappNumeroConectado(maskPhone(data.owner))
+          if (data.owner) setWhatsappNumeroConectado(maskPhone(normPhoneDigits(data.owner)))
           if (pollTimerRef.current) clearInterval(pollTimerRef.current)
         }
       } catch {}
@@ -353,7 +353,7 @@ export default function OnboardingPage() {
       if (data.connected) {
         setWhatsappConectado(true)
         setWhatsappPaircode(null)
-        if (data.owner) setWhatsappNumeroConectado(maskPhone(data.owner))
+        if (data.owner) setWhatsappNumeroConectado(maskPhone(normPhoneDigits(data.owner)))
         if (pollTimerRef.current) clearInterval(pollTimerRef.current)
       } else {
         alert("Ainda não detectamos a conexão. Insira o código no WhatsApp do aparelho e tente novamente.")
@@ -705,6 +705,16 @@ export default function OnboardingPage() {
                       type="text"
                       value={endereco.numero}
                       onChange={(e) => setEndereco((p) => ({ ...p, numero: e.target.value }))}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Complemento</label>
+                    <input
+                      type="text"
+                      value={endereco.complemento}
+                      onChange={(e) => setEndereco((p) => ({ ...p, complemento: e.target.value }))}
+                      placeholder="Ex: Sala 2, Loja B, Galpão..."
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                     />
                   </div>
@@ -1362,21 +1372,29 @@ export default function OnboardingPage() {
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {iaNumerosTeste.map((n) => (
-                    <span
-                      key={n}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-indigo-200 text-xs font-mono text-indigo-700"
-                    >
-                      {n}
-                      <button
-                        type="button"
-                        onClick={() => setIaNumerosTeste((p) => p.filter((x) => x !== n))}
-                        className="text-slate-400 hover:text-red-600 cursor-pointer"
+                  {iaNumerosTeste.map((n) => {
+                    const isFixo = normPhoneDigits(n) === "11939151925"
+                    return (
+                      <span
+                        key={n}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-indigo-200 text-xs font-mono text-indigo-700"
                       >
-                        ×
-                      </button>
-                    </span>
-                  ))}
+                        {isFixo && <Lock className="w-3 h-3 text-indigo-500" />}
+                        {n}
+                        {isFixo ? (
+                          <span className="text-[10px] font-sans font-semibold text-indigo-500">Fixo</span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setIaNumerosTeste((p) => p.filter((x) => x !== n))}
+                            className="text-slate-400 hover:text-red-600 cursor-pointer"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </span>
+                    )
+                  })}
                 </div>
               </div>
             </div>
