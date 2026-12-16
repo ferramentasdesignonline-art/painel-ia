@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Sparkles, LayoutDashboard, Users, Calendar, Car, ShieldBan, LogOut, Trophy, MessageCircle, MessageSquare, Landmark, Calculator } from "lucide-react"
+import { Sparkles, LayoutDashboard, Users, Calendar, Car, ShieldBan, LogOut, Trophy, MessageCircle, MessageSquare, Landmark, Calculator, Settings } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { logout } from "@/app/(auth)/logout/actions"
 import { GuiaSidebarButton } from "@/components/guia/GuiaTriggerButton"
@@ -20,6 +20,7 @@ const navigation = [
   { name: "Simulações 2", href: "/simulacoes-2", icon: Calculator },
   { name: "Bloqueios", href: "/bloqueios", icon: ShieldBan },
   { name: "Conexão WhatsApp", href: "/whatsapp", icon: MessageCircle },
+  { name: "Configurações", href: "/configuracoes", icon: Settings },
 ]
 
 export function Sidebar({ className, tipoAtendimento, hasEstoque, hasBancos, hasZinix }: { className?: string; tipoAtendimento?: string; hasEstoque?: boolean; hasBancos?: boolean; hasZinix?: boolean }) {

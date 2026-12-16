@@ -24,6 +24,7 @@ const ROUTE_NAMES: Record<string, string> = {
   "/bloqueios": "Bloqueios",
   "/analise-ia": "Análise com IA",
   "/estoque": "Estoque de Veículos",
+  "/configuracoes": "Configurações",
 }
 
 export function Header({ clientName, clientEmail, tipoAtendimento, hasEstoque, hasBancos, hasZinix }: { clientName?: string, clientEmail?: string, tipoAtendimento?: string, hasEstoque?: boolean, hasBancos?: boolean, hasZinix?: boolean }) {
