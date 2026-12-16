@@ -1684,7 +1684,6 @@ async function fetchXmlProprio(config: EstoqueSyncConfig): Promise<VeiculoUnific
   }
 
   const xml = await res.text()
-  const blocks = xml.match(/<veiculo\b[^>]*>[\s\S]*?<\/veiculo>/gi) || []
 
   const decodeXml = (s: string) =>
     s
@@ -1697,12 +1696,14 @@ async function fetchXmlProprio(config: EstoqueSyncConfig): Promise<VeiculoUnific
       .trim()
 
   const getTag = (block: string, tag: string): string => {
-    const m = block.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"))
+    const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    const m = block.match(new RegExp(`<${escaped}\\b[^>]*>([\\s\\S]*?)<\\/${escaped}>`, "i"))
     return m ? decodeXml(m[1]) : ""
   }
 
   const getAllTags = (block: string, tag: string): string[] => {
-    const re = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, "gi")
+    const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    const re = new RegExp(`<${escaped}\\b[^>]*>([\\s\\S]*?)<\\/${escaped}>`, "gi")
     const out: string[] = []
     let m: RegExpExecArray | null
     while ((m = re.exec(block)) !== null) {
@@ -1720,7 +1721,7 @@ async function fetchXmlProprio(config: EstoqueSyncConfig): Promise<VeiculoUnific
 
   const mapTipo = (cat: string, modelo: string): string => {
     const c = cat.toLowerCase()
-    if (c.includes("moto")) return "Moto"
+    if (c.includes("moto") || /\b\d{2,4}\s*cc\b/i.test(cat) || /motos?/i.test(xmlUrl)) return "Moto"
     if (c.includes("caminh")) return c.includes("onete") ? "Caminhonete" : "Caminhão"
     if (/pick-?up|picape|s10|hilux|ranger|amarok|l200|frontier|strada|toro|saveiro|montana/i.test(modelo)) {
       return "Caminhonete"
@@ -1730,29 +1731,91 @@ async function fetchXmlProprio(config: EstoqueSyncConfig): Promise<VeiculoUnific
 
   const results: VeiculoUnificado[] = []
 
-  for (const block of blocks) {
-    const situacao = getTag(block, "situacao").toLowerCase()
-    if (situacao && ["vendido", "indisponivel", "inativo", "removido"].includes(situacao)) {
+  // Formato 1: <estoque><veiculo> (ex: Prosperità / Fecho App)
+  const veiculoBlocks = xml.match(/<veiculo\b[^>]*>[\s\S]*?<\/veiculo>/gi) || []
+  if (veiculoBlocks.length > 0) {
+    for (const block of veiculoBlocks) {
+      const situacao = getTag(block, "situacao").toLowerCase()
+      if (situacao && ["vendido", "indisponivel", "inativo", "removido"].includes(situacao)) {
+        continue
+      }
+
+      const id = getTag(block, "id") || getTag(block, "codigo")
+      const marca = getTag(block, "marca")
+      const modelo = getTag(block, "modelo")
+      const versao = getTag(block, "versao")
+      const anoFab = getTag(block, "ano_fabricacao")
+      const anoMod = getTag(block, "ano_modelo") || getTag(block, "ano")
+      const ano = anoMod || anoFab
+      const cor = formatColor(getTag(block, "cor"))
+      const km = normalizeKm(getTag(block, "km") || getTag(block, "quilometragem"))
+      const combustivel = getTag(block, "combustivel")
+      const cambio = getTag(block, "cambio")
+      const preco = normalizePrice(getTag(block, "preco") || getTag(block, "valor"))
+      const categoria = getTag(block, "categoria")
+      const fotos = getAllTags(block, "foto")
+      const opcionais = getAllTags(block, "opcional")
+      const tipo = mapTipo(categoria, `${marca} ${modelo}`)
+      const subcategoria = getTag(block, "subcategoria") || (tipo === "Moto" ? "Moto" : "")
+
+      if (!id || (!marca && !modelo)) continue
+
+      results.push({
+        chave_externa: id,
+        marca,
+        modelo,
+        versao,
+        ano,
+        cor,
+        quilometragem: km,
+        combustivel,
+        cambio,
+        valor_venda: preco,
+        fotos,
+        opcionais,
+        subcategoria,
+        tipo,
+      })
+    }
+    return results
+  }
+
+  // Formato 2: RSS / Facebook / Google Merchant (<item><g:id>...</g:id></item>)
+  const itemBlocks = xml.match(/<item\b[^>]*>[\s\S]*?<\/item>/gi) || []
+  for (const block of itemBlocks) {
+    const availability = getTag(block, "g:availability").toLowerCase()
+    if (availability && ["out of stock", "discontinued"].includes(availability)) {
       continue
     }
 
-    const id = getTag(block, "id") || getTag(block, "codigo")
-    const marca = getTag(block, "marca")
-    const modelo = getTag(block, "modelo")
-    const versao = getTag(block, "versao")
-    const anoFab = getTag(block, "ano_fabricacao")
-    const anoMod = getTag(block, "ano_modelo") || getTag(block, "ano")
-    const ano = anoMod || anoFab
-    const cor = formatColor(getTag(block, "cor"))
-    const km = normalizeKm(getTag(block, "km") || getTag(block, "quilometragem"))
-    const combustivel = getTag(block, "combustivel")
-    const cambio = getTag(block, "cambio")
-    const preco = normalizePrice(getTag(block, "preco") || getTag(block, "valor"))
-    const categoria = getTag(block, "categoria")
-    const fotos = getAllTags(block, "foto")
-    const opcionais = getAllTags(block, "opcional")
+    const id = getTag(block, "g:id") || getTag(block, "id")
+    const marca = getTag(block, "g:brand") || getTag(block, "brand")
+    const rawTitle = getTag(block, "g:title") || getTag(block, "title")
+    const rawPrice = getTag(block, "g:price") || getTag(block, "price")
+    const preco = normalizePrice(rawPrice.replace(/[A-Za-z]/g, "").trim())
+    const cor = formatColor(getTag(block, "color") || getTag(block, "g:color"))
+    const categoria = getTag(block, "g:google_product_category") || getTag(block, "g:product_type")
+
+    // Extrai ano do final do título (ex: "Honda Elite 125 N/d 2024")
+    const yearMatch = rawTitle.match(/\b(19\d{2}|20\d{2})\b\s*$/)
+    const ano = getTag(block, "g:year") || (yearMatch ? yearMatch[1] : "")
+
+    // Limpa marca do início e ano do final para compor o modelo limpo
+    let modelo = rawTitle
+    if (yearMatch) {
+      modelo = modelo.slice(0, yearMatch.index).trim()
+    }
+    if (marca && modelo.toLowerCase().startsWith(marca.toLowerCase() + " ")) {
+      modelo = modelo.slice(marca.length).trim()
+    }
+
+    const mainImg = getTag(block, "g:image_link") || getTag(block, "image_link")
+    const extraImgs = [
+      ...getAllTags(block, "additional_image_link"),
+      ...getAllTags(block, "g:additional_image_link"),
+    ]
+    const fotos = Array.from(new Set([mainImg, ...extraImgs].filter(Boolean)))
     const tipo = mapTipo(categoria, `${marca} ${modelo}`)
-    const subcategoria = getTag(block, "subcategoria") || (tipo === "Moto" ? "Moto" : "")
 
     if (!id || (!marca && !modelo)) continue
 
@@ -1760,16 +1823,16 @@ async function fetchXmlProprio(config: EstoqueSyncConfig): Promise<VeiculoUnific
       chave_externa: id,
       marca,
       modelo,
-      versao,
+      versao: "",
       ano,
       cor,
-      quilometragem: km,
-      combustivel,
-      cambio,
+      quilometragem: "",
+      combustivel: "",
+      cambio: "",
       valor_venda: preco,
       fotos,
-      opcionais,
-      subcategoria,
+      opcionais: [],
+      subcategoria: categoria || (tipo === "Moto" ? "Moto" : ""),
       tipo,
     })
   }
