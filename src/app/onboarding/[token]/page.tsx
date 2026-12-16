@@ -2,52 +2,45 @@
 
 import { useState, useEffect, useRef } from "react"
 import { useParams } from "next/navigation"
-import { 
-  Building2, 
-  MapPin, 
-  Clock, 
-  Sparkles, 
-  Database, 
-  Landmark, 
-  Bell, 
-  Smartphone, 
-  CheckCircle2, 
-  ChevronRight, 
-  ChevronLeft, 
-  RefreshCw, 
+import {
+  Building2,
+  MapPin,
+  Clock,
+  Sparkles,
+  Bell,
+  Smartphone,
+  CheckCircle2,
+  ChevronRight,
+  ChevronLeft,
+  RefreshCw,
   AlertCircle,
   Lock,
-  Car,
-  PackageCheck,
   Info,
   Plus,
   Trash2,
-  UploadCloud,
-  Image as ImageIcon,
   Check,
-  X,
   Eye,
+  EyeOff,
   Copy,
   KeyRound,
-  PlayCircle
+  PlayCircle,
+  Moon,
+  Zap,
+  Users,
+  ShieldCheck,
+  Globe,
 } from "lucide-react"
 
-// Funções Utilitárias de Máscara
 function maskCep(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 8)
-  if (digits.length > 5) {
-    return `${digits.slice(0, 5)}-${digits.slice(5)}`
-  }
-  return digits
+  return digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits
 }
 
 function maskPhone(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 11)
   if (digits.length <= 2) return digits.length ? `(${digits}` : ""
   if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`
-  if (digits.length <= 10) {
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`
-  }
+  if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`
 }
 
@@ -60,827 +53,444 @@ function maskCnpj(value: string): string {
   return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`
 }
 
-function maskCpf(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 11)
-  if (digits.length <= 3) return digits
-  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`
-  if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`
-  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`
+function normPhoneDigits(val: string): string {
+  const d = String(val || "").replace(/\D/g, "")
+  return d.startsWith("55") && d.length >= 12 ? d.slice(2) : d
 }
 
-function formatCurrency(val: string): string {
-  const digits = val.replace(/\D/g, "")
-  if (!digits) return ""
-  const num = parseInt(digits, 10)
-  return `R$ ${num.toLocaleString("pt-BR")}`
+type DiaChave = "segunda" | "terca" | "quarta" | "quinta" | "sexta" | "sabado" | "domingo"
+
+interface DiaConfig {
+  modo: "24h" | "horario" | "desativado"
+  inicio: string
+  fim: string
 }
 
-function formatKm(val: string): string {
-  const digits = val.replace(/\D/g, "")
-  if (!digits) return ""
-  const num = parseInt(digits, 10)
-  return `${num.toLocaleString("pt-BR")} km`
-}
-
-function maskAno(val: string): string {
-  const digits = val.replace(/\D/g, "").slice(0, 8)
-  if (digits.length > 4) {
-    return `${digits.slice(0, 4)}/${digits.slice(4)}`
-  }
-  return digits
-}
-
-const CORES_VEICULO = [
-  { label: "Branco", swatch: "#FFFFFF", border: "border-slate-300" },
-  { label: "Preto", swatch: "#111827", border: "border-slate-900" },
-  { label: "Prata", swatch: "#E2E8F0", border: "border-slate-400" },
-  { label: "Cinza", swatch: "#64748B", border: "border-slate-500" },
-  { label: "Vermelho", swatch: "#DC2626", border: "border-red-600" },
-  { label: "Azul", swatch: "#2563EB", border: "border-blue-600" },
-  { label: "Verde", swatch: "#16A34A", border: "border-emerald-600" },
-  { label: "Marrom", swatch: "#78350F", border: "border-amber-900" },
-  { label: "Bege", swatch: "#FDE68A", border: "border-amber-300" },
-  { label: "Amarelo", swatch: "#EAB308", border: "border-yellow-500" },
-  { label: "Outra", swatch: "linear-gradient(135deg, #ec4899, #8b5cf6)", border: "border-purple-300" },
+const DIAS_SEMANA: { chave: DiaChave; label: string; proximo: string }[] = [
+  { chave: "segunda", label: "Segunda-feira", proximo: "Terça-feira" },
+  { chave: "terca", label: "Terça-feira", proximo: "Quarta-feira" },
+  { chave: "quarta", label: "Quarta-feira", proximo: "Quinta-feira" },
+  { chave: "quinta", label: "Quinta-feira", proximo: "Sexta-feira" },
+  { chave: "sexta", label: "Sexta-feira", proximo: "Sábado" },
+  { chave: "sabado", label: "Sábado", proximo: "Domingo" },
+  { chave: "domingo", label: "Domingo", proximo: "Segunda-feira" },
 ]
 
-// Lista de CRM / Sistemas
-const SISTEMAS_CRM = [
-  "BNDV",
-  "Revenda Mais",
-  "Auto Certo",
-  "Loja Conectada",
-  "Boom Sistemas",
-  "Auto Conf",
-  "Não possui",
-  "Outro",
-]
-
-interface BancoField {
-  name: string
-  label: string
-  type?: string
-  mask?: "cnpj" | "cpf"
-  placeholder?: string
+const DEFAULT_DIAS_RESPOSTA: Record<DiaChave, DiaConfig> = {
+  segunda: { modo: "horario", inicio: "18:00", fim: "08:00" },
+  terca: { modo: "horario", inicio: "18:00", fim: "08:00" },
+  quarta: { modo: "horario", inicio: "18:00", fim: "08:00" },
+  quinta: { modo: "horario", inicio: "18:00", fim: "08:00" },
+  sexta: { modo: "horario", inicio: "18:00", fim: "08:00" },
+  sabado: { modo: "horario", inicio: "14:00", fim: "23:59" },
+  domingo: { modo: "24h", inicio: "00:00", fim: "08:00" },
 }
 
-// Lista de 15 Bancos com seus campos específicos e máscaras
-const BANCOS_CONFIG: Record<string, { label: string; fields: BancoField[] }> = {
-  altis: {
-    label: "Altis",
-    fields: [
-      { name: "email", label: "E-mail de Acesso", type: "email", placeholder: "loja@altis.com.br" },
-      { name: "cnpj", label: "CNPJ da Loja", mask: "cnpj", placeholder: "00.000.000/0001-00" },
-      { name: "senha", label: "Senha", type: "password", placeholder: "••••••••" },
-    ],
-  },
-  autobanking: {
-    label: "AutoBanking",
-    fields: [
-      { name: "client_id", label: "Client ID", placeholder: "Client ID da API" },
-      { name: "client_secret", label: "Client Secret", type: "password", placeholder: "Client Secret da API" },
-    ],
-  },
-  bradesco: {
-    label: "Bradesco Financiamentos",
-    fields: [
-      { name: "usuario", label: "Usuário", placeholder: "Usuário de acesso" },
-      { name: "senha", label: "Senha", type: "password", placeholder: "••••••••" },
-    ],
-  },
-  bv: {
-    label: "BV Financeira",
-    fields: [
-      { name: "usuario", label: "Usuário", placeholder: "Usuário de acesso" },
-      { name: "senha", label: "Senha", type: "password", placeholder: "••••••••" },
-    ],
-  },
-  c6: {
-    label: "C6 Bank",
-    fields: [
-      { name: "cnpj", label: "CNPJ da Loja", mask: "cnpj", placeholder: "00.000.000/0001-00" },
-      { name: "cpf_vendedor", label: "CPF do Vendedor", mask: "cpf", placeholder: "000.000.000-00" },
-    ],
-  },
-  carbank: {
-    label: "Carbank",
-    fields: [
-      { name: "cnpj", label: "CNPJ da Loja", mask: "cnpj", placeholder: "00.000.000/0001-00" },
-      { name: "usuario", label: "Usuário", placeholder: "Usuário de acesso" },
-      { name: "senha", label: "Senha", type: "password", placeholder: "••••••••" },
-    ],
-  },
-  creditas: {
-    label: "Creditas",
-    fields: [
-      { name: "cnpj", label: "CNPJ da Loja", mask: "cnpj", placeholder: "00.000.000/0001-00" },
-    ],
-  },
-  daycoval: {
-    label: "Daycoval",
-    fields: [
-      { name: "api_id", label: "ID da API", placeholder: "ID da API" },
-      { name: "api_secret", label: "Secret da API", type: "password", placeholder: "Secret da API" },
-    ],
-  },
-  fontecred: {
-    label: "Fontecred",
-    fields: [
-      { name: "usuario", label: "Usuário", placeholder: "Usuário de acesso" },
-      { name: "senha", label: "Senha", type: "password", placeholder: "••••••••" },
-    ],
-  },
-  itau: {
-    label: "Itaú Financiamentos",
-    fields: [
-      { name: "cnpj", label: "CNPJ da Loja", mask: "cnpj", placeholder: "00.000.000/0001-00" },
-    ],
-  },
-  kuna: {
-    label: "Kuna",
-    fields: [
-      { name: "cnpj", label: "CNPJ da Loja", mask: "cnpj", placeholder: "00.000.000/0001-00" },
-    ],
-  },
-  motocred: {
-    label: "Motocred",
-    fields: [
-      { name: "cnpj", label: "CNPJ da Loja", mask: "cnpj", placeholder: "00.000.000/0001-00" },
-    ],
-  },
-  pan: {
-    label: "Banco PAN",
-    fields: [
-      { name: "usuario", label: "Usuário", placeholder: "Usuário de acesso" },
-      { name: "senha", label: "Senha", type: "password", placeholder: "••••••••" },
-    ],
-  },
-  safra: {
-    label: "Safra Financeira",
-    fields: [
-      { name: "cnpj", label: "CNPJ da Loja", mask: "cnpj", placeholder: "00.000.000/0001-00" },
-    ],
-  },
-  santander: {
-    label: "Santander Financiamentos",
-    fields: [
-      { name: "cpf", label: "CPF", mask: "cpf", placeholder: "000.000.000-00" },
-      { name: "senha", label: "Senha", type: "password", placeholder: "••••••••" },
-    ],
-  },
-}
-
-export interface VeiculoInicial {
+interface FollowupEtapa {
   id: string
-  tipo?: string
-  marca: string
-  modelo: string
-  versao: string
-  ano: string
-  cor: string
-  km: string
-  combustivel: string
-  cambio: string
-  valor: string
-  fotos: string[]
-  opcionais: string[]
+  ordem: number
+  tempo_valor: number
+  tempo_unidade: "minutos" | "horas" | "dias"
+  tipo_mensagem: "ia_contextual" | "texto_fixo"
+  instrucao_ia: string
+  mensagem_fixa: string
 }
 
-const OPCIONAIS_SUGESTOES = [
-  "Ar-condicionado",
-  "Direção Elétrica / Hidráulica",
-  "Vidros Elétricos",
-  "Travas Elétricas",
-  "Bancos de Couro",
-  "Teto Solar",
-  "Central Multimídia",
-  "Câmera de Ré",
-  "Sensor de Estacionamento",
-  "Rodas de Liga Leve",
-  "Faróis Full LED",
-  "Piloto Automático",
-  "Chave Presencial",
-  "Airbags / Freios ABS",
+const DEFAULT_FOLLOWUP_ETAPAS: FollowupEtapa[] = [
+  {
+    id: "fu-1",
+    ordem: 1,
+    tempo_valor: 1,
+    tempo_unidade: "horas",
+    tipo_mensagem: "ia_contextual",
+    instrucao_ia: "Reengajamento suave e amigável perguntando se conseguiu ver as informações anteriores e se restou alguma dúvida sobre o veículo.",
+    mensagem_fixa: "Olá {nome}! Tudo bem? Conseguiu dar uma olhadinha no que te enviei sobre o veículo? Ficou alguma dúvida?",
+  },
+  {
+    id: "fu-2",
+    ordem: 2,
+    tempo_valor: 5,
+    tempo_unidade: "horas",
+    tipo_mensagem: "ia_contextual",
+    instrucao_ia: "Gatilho de oportunidade e escassez, lembrando que o veículo tem alta procura e convidando para conhecer ou fazer um test-drive.",
+    mensagem_fixa: "{nome}, passando para te avisar que esse modelo tem bastante procura na loja. Gostaria de agendar um horário para ver de perto ou fazer um test-drive?",
+  },
+  {
+    id: "fu-3",
+    ordem: 3,
+    tempo_valor: 1,
+    tempo_unidade: "dias",
+    tipo_mensagem: "ia_contextual",
+    instrucao_ia: "Condições facilitadas de entrada/financiamento ou oferta de opções semelhantes no estoque da loja.",
+    mensagem_fixa: "Oi {nome}, temos condições especiais de entrada e taxas diferenciadas nesta semana. Se quiser, posso rodar uma simulação rápida sem compromisso!",
+  },
+  {
+    id: "fu-4",
+    ordem: 4,
+    tempo_valor: 3,
+    tempo_unidade: "dias",
+    tipo_mensagem: "ia_contextual",
+    instrucao_ia: "Fechamento respeitoso, avisando que vai pausar o contato para não incomodar, mas permanecendo à disposição.",
+    mensagem_fixa: "{nome}, para não te incomodar, vou pausar as mensagens por aqui. Se ainda tiver interesse no veículo, é só me dar um toque que retomo seu atendimento!",
+  },
+  {
+    id: "fu-5",
+    ordem: 5,
+    tempo_valor: 5,
+    tempo_unidade: "dias",
+    tipo_mensagem: "ia_contextual",
+    instrucao_ia: "Reengajamento da etapa 5 com abordagem consultiva e convidando para conhecer a loja ou simular entrada.",
+    mensagem_fixa: "Olá {nome}! Tudo bem? Gostaria de saber se ainda tem interesse nas condições do veículo ou se posso te apresentar outras opções?",
+  },
 ]
 
-export default function OnboardingPublicPage() {
+export default function OnboardingPage() {
   const params = useParams()
   const token = params?.token as string
 
   const [loading, setLoading] = useState(true)
-  const [onboarding, setOnboarding] = useState<any | null>(null)
+  const [error, setError] = useState("")
+  const [onboardingData, setOnboardingData] = useState<any>(null)
+  const [step, setStep] = useState(1)
   const [submitting, setSubmitting] = useState(false)
-  const [concluido, setConcluido] = useState(false)
-  const [stepError, setStepError] = useState<string | null>(null)
+  const [submitted, setSubmitted] = useState(false)
 
-  // Etapas: 1. Identidade & Loja, 2. CRM & Estoque, 3. Simulação Bancária, 4. Avisos, 5. Conexão WhatsApp
-  const [currentStep, setCurrentStep] = useState(1)
-
-  // Formulário - Etapa 1
+  // PASSO 1: Dados da Concessionária & Acesso ao Painel
   const [nomeEmpresa, setNomeEmpresa] = useState("")
+  const [razaoSocial, setRazaoSocial] = useState("")
+  const [cnpj, setCnpj] = useState("")
   const [emailAcesso, setEmailAcesso] = useState("")
-  const [nomeIa, setNomeIa] = useState("")
-  const [instagram, setInstagram] = useState("")
-  const [cep, setCep] = useState("")
-  const [buscandoCep, setBuscandoCep] = useState(false)
-  const [logradouro, setLogradouro] = useState("")
-  const [numero, setNumero] = useState("")
-  const [complemento, setComplemento] = useState("")
-  const [bairro, setBairro] = useState("")
-  const [cidade, setCidade] = useState("")
-  const [uf, setUf] = useState("")
-  const [tipoHorario, setTipoHorario] = useState<"seg_sex" | "seg_sab" | "personalizado">("seg_sab")
-  const [horarioTexto, setHorarioTexto] = useState("Segunda a Sexta: 08:00 às 18:00 | Sábado: 08:00 às 13:00")
-
-  // Formulário - Etapa 2: CRM & Veículos Iniciais
-  const [sistemaEstoque, setSistemaEstoque] = useState("BNDV")
-  const [sistemaOutro, setSistemaOutro] = useState("")
-  const [crmEmail, setCrmEmail] = useState("")
-  const [crmSenha, setCrmSenha] = useState("")
-
-  // Veículos Iniciais para quem NÃO possui CRM
-  const [veiculosIniciais, setVeiculosIniciais] = useState<VeiculoInicial[]>([])
-  const [novoCarro, setNovoCarro] = useState<Partial<VeiculoInicial>>({
-    tipo: "Carro",
-    marca: "",
-    modelo: "",
-    versao: "",
-    ano: "",
-    cor: "",
-    km: "",
-    combustivel: "Flex",
-    cambio: "Automático",
-    valor: "",
-    fotos: [],
-    opcionais: [],
+  const [senhaAcesso, setSenhaAcesso] = useState("")
+  const [showSenha, setShowSenha] = useState(false)
+  const [endereco, setEndereco] = useState({
+    cep: "",
+    rua: "",
+    numero: "",
+    complemento: "",
+    bairro: "",
+    cidade: "",
+    estado: "SP",
   })
-  const [uploadingCarPhotos, setUploadingCarPhotos] = useState(false)
-  const [showAddCarForm, setShowAddCarForm] = useState(true)
-  const [customOpcionalInput, setCustomOpcionalInput] = useState("")
-  const [customCorInput, setCustomCorInput] = useState("")
-  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [buscandoCep, setBuscandoCep] = useState(false)
 
-  // Formulário - Etapa 3: Bancos
-  const [vaiTerSimulacao, setVaiTerSimulacao] = useState(false)
-  const [bancosSelecionados, setBancosSelecionados] = useState<string[]>([])
-  const [bancosData, setBancosData] = useState<Record<string, Record<string, string>>>({})
-
-  // Formulário - Etapa 4: Avisos
-  const [whatsappAvisos, setWhatsappAvisos] = useState("")
-
-  // Formulário - Etapa 5: WhatsApp (Conexão via Código de Pareamento)
-  const [nomeInstancia, setNomeInstancia] = useState("")
-  const [whatsappConexao, setWhatsappConexao] = useState("")
-  const [instanceToken, setInstanceToken] = useState("")
-  const [pairCode, setPairCode] = useState<string | null>(null)
-  const [copiedCode, setCopiedCode] = useState(false)
-  const [generatingQr, setGeneratingQr] = useState(false)
+  // PASSO 2: Conexão WhatsApp (Uazapi)
+  const [instanciaWhatsapp, setInstanciaWhatsapp] = useState("")
+  const [instanciaToken, setInstanciaToken] = useState("")
+  const [whatsappTelefoneInput, setWhatsappTelefoneInput] = useState("")
+  const [whatsappPaircode, setWhatsappPaircode] = useState<string | null>(null)
+  const [copiedPaircode, setCopiedPaircode] = useState(false)
+  const [showTutorialVideo, setShowTutorialVideo] = useState(false)
   const [whatsappConectado, setWhatsappConectado] = useState(false)
-  const [checkingStatus, setCheckingStatus] = useState(false)
+  const [whatsappNumeroConectado, setWhatsappNumeroConectado] = useState("")
+  const [gerandoCodigo, setGerandoCodigo] = useState(false)
+  const [checandoConexao, setChecandoConexao] = useState(false)
+  const pollTimerRef = useRef<NodeJS.Timeout | null>(null)
 
-  // Auto-verificação da conexão a cada 5s enquanto o código de pareamento estiver ativo
-  useEffect(() => {
-    if (!pairCode || !instanceToken || whatsappConectado) return
-    const interval = setInterval(async () => {
-      try {
-        const res = await fetch(`/api/onboarding/${token}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "check_status",
-            token: instanceToken,
-          }),
-        })
-        const data = await res.json()
-        if (data?.connected) {
-          setWhatsappConectado(true)
-          setStepError(null)
-        }
-      } catch {}
-    }, 5000)
-    return () => clearInterval(interval)
-  }, [pairCode, instanceToken, whatsappConectado, token])
+  // PASSO 3: Identidade da IA & Horários
+  const [nomeIa, setNomeIa] = useState("Sofia")
+  const [instagram, setInstagram] = useState("")
+  const [site, setSite] = useState("")
+  const [falarAssistenteVirtual, setFalarAssistenteVirtual] = useState(true)
+  const [horarios, setHorarios] = useState({
+    seg_sex: "08:00 às 18:00",
+    sabado: "08:00 às 13:00",
+    domingo: "Fechado",
+  })
+  const [iaDiasResposta, setIaDiasResposta] = useState<Record<DiaChave, DiaConfig>>(DEFAULT_DIAS_RESPOSTA)
 
-  // Carrega Onboarding
+  // PASSO 4: Avisos, Follow-up (máx 5) & Números de Teste
+  const [notificacaoModo, setNotificacaoModo] = useState<"loja_fixo" | "roleta">("loja_fixo")
+  const [notificacaoWhatsappsFixos, setNotificacaoWhatsappsFixos] = useState<string[]>([""])
+  const [notificacaoVendedores, setNotificacaoVendedores] = useState<Array<{ nome: string; telefone: string }>>([
+    { nome: "", telefone: "" },
+  ])
+  const [followupAtivo, setFollowupAtivo] = useState(true)
+  const [followupNaoEnviarMadrugada, setFollowupNaoEnviarMadrugada] = useState(true)
+  const [followupEtapas, setFollowupEtapas] = useState<FollowupEtapa[]>(DEFAULT_FOLLOWUP_ETAPAS)
+  const [iaNumerosTeste, setIaNumerosTeste] = useState<string[]>(["(11) 93915-1925"])
+  const [novoNumeroTeste, setNovoNumeroTeste] = useState("")
+
   useEffect(() => {
-    async function load() {
+    const fetchOnboarding = async () => {
       try {
         const res = await fetch(`/api/onboarding/${token}`)
         const data = await res.json()
-        if (res.ok && data.onboarding) {
-          setOnboarding(data.onboarding)
-          setNomeEmpresa(data.onboarding.nome_cliente || "")
-          
-          const cleanInstancia = (data.onboarding.nome_cliente || "")
-            .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "")
-            .replace(/[^a-zA-Z0-9]/g, "")
-          setNomeInstancia(cleanInstancia)
+        if (!res.ok) throw new Error(data.error || "Link de onboarding inválido")
 
-          if (data.onboarding.status === "concluido") {
-            setConcluido(true)
-          }
+        setOnboardingData(data.onboarding)
+        if (data.onboarding.status === "concluido") {
+          setSubmitted(true)
         }
-      } catch (err) {
-        console.error(err)
+        if (data.onboarding.nome_cliente) {
+          setNomeEmpresa(data.onboarding.nome_cliente)
+        }
+        if (data.onboarding.instancia_whatsapp) {
+          setInstanciaWhatsapp(data.onboarding.instancia_whatsapp)
+        }
+        if (data.onboarding.whatsapp_conectado) {
+          setWhatsappConectado(true)
+        }
+      } catch (err: any) {
+        setError(err.message)
       } finally {
         setLoading(false)
       }
     }
-    if (token) load()
+    if (token) fetchOnboarding()
   }, [token])
 
-  // Busca CEP automático via ViaCEP
-  const handleCepBlur = async () => {
-    const cleanCep = cep.replace(/\D/g, "")
-    if (cleanCep.length === 8) {
+  useEffect(() => {
+    return () => {
+      if (pollTimerRef.current) clearInterval(pollTimerRef.current)
+    }
+  }, [])
+
+  const handleCepChange = async (val: string) => {
+    const masked = maskCep(val)
+    setEndereco((prev) => ({ ...prev, cep: masked }))
+    const cleaned = masked.replace(/\D/g, "")
+    if (cleaned.length === 8) {
       setBuscandoCep(true)
       try {
-        const res = await fetch(`https://viacep.com.br/ws/${cleanCep}/json/`)
+        const res = await fetch(`https://viacep.com.br/ws/${cleaned}/json/`)
         const data = await res.json()
         if (!data.erro) {
-          setLogradouro(data.logradouro || "")
-          setBairro(data.bairro || "")
-          setCidade(data.localidade || "")
-          setUf(data.uf || "")
-          setStepError(null)
-        } else {
-          setStepError("CEP não encontrado. Por favor, confira os números digitados.")
+          setEndereco((prev) => ({
+            ...prev,
+            cep: masked,
+            rua: data.logradouro || prev.rua,
+            bairro: data.bairro || prev.bairro,
+            cidade: data.localidade || prev.cidade,
+            estado: data.uf || prev.estado,
+          }))
         }
-      } catch (e) {
-        console.warn("Erro ao buscar CEP:", e)
-      } finally {
-        setBuscandoCep(false)
-      }
+      } catch {}
+      setBuscandoCep(false)
     }
   }
 
-  // Atualiza preset de horários
-  const handleTipoHorarioChange = (tipo: "seg_sex" | "seg_sab" | "personalizado") => {
-    setTipoHorario(tipo)
-    if (tipo === "seg_sex") {
-      setHorarioTexto("Segunda a Sexta: 08:00 às 18:00 | Sábado e Domingo: Fechado")
-    } else if (tipo === "seg_sab") {
-      setHorarioTexto("Segunda a Sexta: 08:00 às 18:00 | Sábado: 08:00 às 13:00 | Domingo: Fechado")
-    } else {
-      setHorarioTexto("")
-    }
-  }
-
-  // Toggle Banco
-  const toggleBanco = (key: string) => {
-    setStepError(null)
-    if (bancosSelecionados.includes(key)) {
-      setBancosSelecionados(prev => prev.filter(k => k !== key))
-    } else {
-      setBancosSelecionados(prev => [...prev, key])
-    }
-  }
-
-  const handleBancoFieldChange = (bancoKey: string, fieldName: string, val: string, mask?: "cnpj" | "cpf") => {
-    setStepError(null)
-    let formattedVal = val
-    if (mask === "cnpj") formattedVal = maskCnpj(val)
-    if (mask === "cpf") formattedVal = maskCpf(val)
-
-    setBancosData(prev => ({
-      ...prev,
-      [bancoKey]: {
-        ...(prev[bancoKey] || {}),
-        [fieldName]: formattedVal,
-      }
-    }))
-  }
-
-  // Upload de Fotos do Veículo
-  const handleUploadPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (!files || files.length === 0) return
-    setUploadingCarPhotos(true)
-    setStepError(null)
-    try {
-      const fd = new FormData()
-      for (let i = 0; i < files.length; i++) {
-        fd.append("files", files[i])
-      }
-      const res = await fetch(`/api/onboarding/${token}/upload`, {
-        method: "POST",
-        body: fd,
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || "Erro ao subir imagens")
-      if (Array.isArray(data.urls)) {
-        setNovoCarro(prev => ({
-          ...prev,
-          fotos: [...(prev.fotos || []), ...data.urls]
-        }))
-      }
-    } catch (err: any) {
-      setStepError(err.message || "Erro no upload das fotos")
-    } finally {
-      setUploadingCarPhotos(false)
-      if (fileInputRef.current) fileInputRef.current.value = ""
-    }
-  }
-
-  const handleRemovePhoto = (photoUrl: string) => {
-    setNovoCarro(prev => ({
-      ...prev,
-      fotos: (prev.fotos || []).filter(u => u !== photoUrl)
-    }))
-  }
-
-  const toggleOpcionalCarro = (op: string) => {
-    const current = novoCarro.opcionais || []
-    if (current.includes(op)) {
-      setNovoCarro(prev => ({ ...prev, opcionais: current.filter(o => o !== op) }))
-    } else {
-      setNovoCarro(prev => ({ ...prev, opcionais: [...current, op] }))
-    }
-  }
-
-  const handleAddCustomOpcional = () => {
-    const trimmed = customOpcionalInput.trim()
-    if (!trimmed) return
-    const current = novoCarro.opcionais || []
-    if (!current.includes(trimmed)) {
-      setNovoCarro(prev => ({
-        ...prev,
-        opcionais: [...current, trimmed]
-      }))
-    }
-    setCustomOpcionalInput("")
-  }
-
-  const handleSalvarCarroNaLista = () => {
-    if (!novoCarro.marca?.trim()) {
-      setStepError("Por favor, informe a Marca do veículo (ex: Toyota).")
-      return
-    }
-    if (!novoCarro.modelo?.trim()) {
-      setStepError("Por favor, informe o Modelo do veículo (ex: Corolla).")
-      return
-    }
-    if (!novoCarro.ano?.trim()) {
-      setStepError("Por favor, informe o Ano / Modelo do veículo (ex: 2023/2024).")
-      return
-    }
-    if (!novoCarro.valor?.trim()) {
-      setStepError("Por favor, informe o Valor de Venda do veículo (ex: R$ 145.000).")
-      return
-    }
-    if (!novoCarro.fotos || novoCarro.fotos.length === 0) {
-      setStepError("Por favor, envie pelo menos 1 foto do veículo para a IA poder apresentar.")
-      return
-    }
-
-    const veic: VeiculoInicial = {
-      id: `veic_${Date.now()}`,
-      tipo: novoCarro.tipo || "Carro",
-      marca: novoCarro.marca.trim(),
-      modelo: novoCarro.modelo.trim(),
-      versao: (novoCarro.versao || "").trim(),
-      ano: novoCarro.ano.trim(),
-      cor: (novoCarro.cor || "").trim(),
-      km: (novoCarro.km || "").trim(),
-      combustivel: novoCarro.combustivel || "Flex",
-      cambio: novoCarro.cambio || "Automático",
-      valor: novoCarro.valor.trim(),
-      fotos: novoCarro.fotos,
-      opcionais: novoCarro.opcionais || [],
-    }
-
-    setVeiculosIniciais(prev => [...prev, veic])
-    setNovoCarro({
-      tipo: novoCarro.tipo || "Carro",
-      marca: "",
-      modelo: "",
-      versao: "",
-      ano: "",
-      cor: "",
-      km: "",
-      combustivel: "Flex",
-      cambio: "Automático",
-      valor: "",
-      fotos: [],
-      opcionais: [],
-    })
-    setCustomCorInput("")
-    setCustomOpcionalInput("")
-    setShowAddCarForm(false)
-    setStepError(null)
-  }
-
-  const handleRemoverVeiculoLista = (id: string) => {
-    setVeiculosIniciais(prev => {
-      const rest = prev.filter(v => v.id !== id)
-      if (rest.length === 0) setShowAddCarForm(true)
-      return rest
-    })
-  }
-
-  // Validador por Etapa
-  const validateCurrentStep = (): boolean => {
-    setStepError(null)
-
-    // ETAPA 1
-    if (currentStep === 1) {
-      if (!nomeEmpresa.trim()) {
-        setStepError("Por favor, preencha o Nome Oficial da Concessionária.")
-        return false
-      }
-      if (!emailAcesso.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAcesso.trim())) {
-        setStepError("Por favor, informe um E-mail válido para criarmos seu acesso ao painel do CRM.")
-        return false
-      }
-      if (!nomeIa.trim()) {
-        setStepError("Por favor, digite o Nome da sua IA (atendente virtual).")
-        return false
-      }
-      if (!instagram.trim()) {
-        setStepError("Por favor, informe o Instagram oficial da sua loja (@usuario).")
-        return false
-      }
-      const cleanCep = cep.replace(/\D/g, "")
-      if (cleanCep.length !== 8) {
-        setStepError("Por favor, informe um CEP válido com 8 dígitos.")
-        return false
-      }
-      if (!logradouro.trim()) {
-        setStepError("Por favor, informe a Rua / Avenida do endereço.")
-        return false
-      }
-      if (!numero.trim()) {
-        setStepError("Por favor, informe o Número do endereço da loja.")
-        return false
-      }
-      if (!bairro.trim()) {
-        setStepError("Por favor, informe o Bairro da loja.")
-        return false
-      }
-      if (!cidade.trim()) {
-        setStepError("Por favor, informe a Cidade da loja.")
-        return false
-      }
-      if (!uf.trim() || uf.trim().length !== 2) {
-        setStepError("Por favor, informe o Estado (UF com 2 letras).")
-        return false
-      }
-      if (!horarioTexto.trim()) {
-        setStepError("Por favor, defina o Horário de Atendimento da loja.")
-        return false
-      }
-      return true
-    }
-
-    // ETAPA 2
-    if (currentStep === 2) {
-      if (!sistemaEstoque) {
-        setStepError("Por favor, selecione qual sistema gerencia seu estoque.")
-        return false
-      }
-      if (sistemaEstoque === "Outro" && !sistemaOutro.trim()) {
-        setStepError("Por favor, especifique o nome do sistema de estoque.")
-        return false
-      }
-      if (sistemaEstoque === "Não possui") {
-        // Se o lojista preencheu o formulário mas não clicou em "+ Salvar Veículo",
-        // tentamos salvar automaticamente para facilitar a vida dele
-        let veics = [...veiculosIniciais]
-        if (veics.length === 0 && novoCarro.marca && novoCarro.modelo && novoCarro.valor && novoCarro.fotos && novoCarro.fotos.length > 0) {
-          const autoVeic: VeiculoInicial = {
-            id: `veic_${Date.now()}`,
-            tipo: novoCarro.tipo || "Carro",
-            marca: novoCarro.marca.trim(),
-            modelo: novoCarro.modelo.trim(),
-            versao: (novoCarro.versao || "").trim(),
-            ano: (novoCarro.ano || "").trim(),
-            cor: (novoCarro.cor || "").trim(),
-            km: (novoCarro.km || "").trim(),
-            combustivel: novoCarro.combustivel || "Flex",
-            cambio: novoCarro.cambio || "Automático",
-            valor: novoCarro.valor.trim(),
-            fotos: novoCarro.fotos,
-            opcionais: novoCarro.opcionais || [],
-          }
-          veics.push(autoVeic)
-          setVeiculosIniciais(veics)
-          setCustomCorInput("")
-          setCustomOpcionalInput("")
+  const startPollingStatus = (instToken: string) => {
+    if (pollTimerRef.current) clearInterval(pollTimerRef.current)
+    pollTimerRef.current = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/onboarding/${token}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "check_status", token: instToken }),
+        })
+        const data = await res.json()
+        if (data.connected) {
+          setWhatsappConectado(true)
+          setWhatsappPaircode(null)
+          if (data.owner) setWhatsappNumeroConectado(maskPhone(data.owner))
+          if (pollTimerRef.current) clearInterval(pollTimerRef.current)
         }
-
-        if (veics.length === 0) {
-          setStepError("Como sua loja não tem CRM externo, é obrigatório cadastrar pelo menos 1 veículo (com Marca, Modelo, Ano, Valor e Fotos) para a IA começar a operar.")
-          return false
-        }
-      } else {
-        if (!crmEmail.trim()) {
-          setStepError("Por favor, informe o e-mail ou usuário de acesso ao CRM.")
-          return false
-        }
-        if (!crmSenha.trim()) {
-          setStepError("Por favor, informe a senha de acesso ao CRM.")
-          return false
-        }
-      }
-      return true
-    }
-
-    // ETAPA 3
-    if (currentStep === 3) {
-      if (vaiTerSimulacao) {
-        if (bancosSelecionados.length === 0) {
-          setStepError("Selecione pelo menos um banco parceiro ou marque 'Não por enquanto'.")
-          return false
-        }
-
-        // Valida todos os campos de cada banco selecionado
-        for (const bKey of bancosSelecionados) {
-          const config = BANCOS_CONFIG[bKey]
-          if (!config) continue
-
-          for (const f of config.fields) {
-            const val = (bancosData[bKey]?.[f.name] || "").trim()
-            if (!val) {
-              setStepError(`O campo "${f.label}" do banco ${config.label} é obrigatório.`)
-              return false
-            }
-            if (f.mask === "cnpj") {
-              const digits = val.replace(/\D/g, "")
-              if (digits.length !== 14) {
-                setStepError(`O CNPJ do banco ${config.label} deve conter 14 dígitos válidos.`)
-                return false
-              }
-            }
-            if (f.mask === "cpf") {
-              const digits = val.replace(/\D/g, "")
-              if (digits.length !== 11) {
-                setStepError(`O CPF do banco ${config.label} deve conter 11 dígitos válidos.`)
-                return false
-              }
-            }
-          }
-        }
-      }
-      return true
-    }
-
-    // ETAPA 4
-    if (currentStep === 4) {
-      const cleanPhone = whatsappAvisos.replace(/\D/g, "")
-      if (cleanPhone.length < 10) {
-        setStepError("Por favor, informe um número de WhatsApp completo com DDD (mínimo 10 a 11 dígitos).")
-        return false
-      }
-      return true
-    }
-
-    return true
+      } catch {}
+    }, 5000)
   }
 
-  const handleNextStep = () => {
-    if (validateCurrentStep()) {
-      setStepError(null)
-      setCurrentStep(prev => prev + 1)
-      window.scrollTo({ top: 0, behavior: "smooth" })
-    }
-  }
-
-  // Criar Instância e Gerar Código de Pareamento (Pairing Code)
   const handleGerarCodigoConexao = async () => {
-    setStepError(null)
-    const cleanInst = nomeInstancia.replace(/\s+/g, "").trim()
-    if (!cleanInst) {
-      setStepError("Por favor, digite o nome da instância (sem espaços).")
+    const cleanInst =
+      instanciaWhatsapp.trim() ||
+      nomeEmpresa
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]/g, "") ||
+      `loja-${token.slice(0, 6)}`
+
+    const rawDigits = whatsappTelefoneInput.replace(/\D/g, "")
+    if (!rawDigits || rawDigits.length < 10) {
+      alert("Digite o número do WhatsApp da loja com DDD (ex: (11) 99999-9999).")
       return
     }
 
-    const phoneDigits = whatsappConexao.replace(/\D/g, "")
-    if (phoneDigits.length < 10) {
-      setStepError("Por favor, informe o número de WhatsApp da loja com DDD (ex: (11) 99999-9999).")
-      return
-    }
-
-    setGeneratingQr(true)
-    setCopiedCode(false)
+    setInstanciaWhatsapp(cleanInst)
+    setGerandoCodigo(true)
+    setError("")
     try {
       const res = await fetch(`/api/onboarding/${token}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: instanceToken ? "connect_phone" : "create_instance",
+          action: "connect_phone",
           nome_instancia: cleanInst,
-          phone: phoneDigits,
-          token: instanceToken || undefined,
+          phone: rawDigits,
+          token: instanciaToken || undefined,
         }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "Erro ao gerar código de conexão")
 
-      if (data.token) setInstanceToken(data.token)
+      if (data.token) setInstanciaToken(data.token)
 
       if (data.connected) {
         setWhatsappConectado(true)
-        setPairCode(null)
+        setWhatsappPaircode(null)
+        setWhatsappNumeroConectado(whatsappTelefoneInput)
       } else if (data.paircode) {
-        setPairCode(String(data.paircode))
-      } else {
-        throw new Error("A Uazapi não retornou o código de pareamento. Verifique o número e tente novamente.")
+        setWhatsappPaircode(data.paircode)
+        setWhatsappNumeroConectado(whatsappTelefoneInput)
+        startPollingStatus(data.token)
       }
-    } catch (e: any) {
-      setStepError(e.message || "Erro ao conectar com a Uazapi")
+    } catch (err: any) {
+      setError(err.message)
     } finally {
-      setGeneratingQr(false)
+      setGerandoCodigo(false)
     }
   }
 
-  const handleCopyPairCode = async () => {
-    if (!pairCode) return
+  const handleCheckManualStatus = async () => {
+    if (!instanciaToken) return
+    setChecandoConexao(true)
     try {
-      await navigator.clipboard.writeText(pairCode.replace(/-/g, ""))
-      setCopiedCode(true)
-      setTimeout(() => setCopiedCode(false), 2500)
-    } catch {}
+      const res = await fetch(`/api/onboarding/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "check_status", token: instanciaToken }),
+      })
+      const data = await res.json()
+      if (data.connected) {
+        setWhatsappConectado(true)
+        setWhatsappPaircode(null)
+        if (data.owner) setWhatsappNumeroConectado(maskPhone(data.owner))
+        if (pollTimerRef.current) clearInterval(pollTimerRef.current)
+      } else {
+        alert("Ainda não detectamos a conexão. Insira o código no WhatsApp do aparelho e tente novamente.")
+      }
+    } catch {
+    } finally {
+      setChecandoConexao(false)
+    }
   }
 
-  // Verificar se o WhatsApp conectou
-  const handleVerificarConexao = async () => {
-    if (!instanceToken) return
-    setStepError(null)
-    setCheckingStatus(true)
+  const connectedDigits = normPhoneDigits(whatsappNumeroConectado || whatsappTelefoneInput)
+
+  const validateStep = (s: number): boolean => {
+    setError("")
+    if (s === 1) {
+      if (!nomeEmpresa.trim()) {
+        setError("Informe o Nome Fantasia da concessionária.")
+        return false
+      }
+      if (cnpj.replace(/\D/g, "").length !== 14) {
+        setError("Informe um CNPJ válido (14 dígitos).")
+        return false
+      }
+      if (!emailAcesso.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAcesso.trim())) {
+        setError("Informe um e-mail válido para acessar o painel.")
+        return false
+      }
+      if (!senhaAcesso.trim() || senhaAcesso.trim().length < 6) {
+        setError("A senha de acesso ao painel deve ter no mínimo 6 caracteres.")
+        return false
+      }
+      if (!endereco.cep.trim() || !endereco.rua.trim() || !endereco.numero.trim()) {
+        setError("Preencha o CEP, rua e número do endereço da loja.")
+        return false
+      }
+      return true
+    }
+    if (s === 2) {
+      if (!whatsappConectado) {
+        setError("Conecte o WhatsApp da loja antes de avançar para o próximo passo.")
+        return false
+      }
+      return true
+    }
+    if (s === 3) {
+      if (!nomeIa.trim()) {
+        setError("Informe o nome da atendente IA (ex: Sofia).")
+        return false
+      }
+      if (!instagram.trim()) {
+        setError("Informe o @Instagram oficial da loja.")
+        return false
+      }
+      return true
+    }
+    return true
+  }
+
+  const nextStep = () => {
+    if (validateStep(step)) {
+      setStep((s) => Math.min(4, s + 1))
+      window.scrollTo({ top: 0, behavior: "smooth" })
+    }
+  }
+
+  const prevStep = () => {
+    setError("")
+    setStep((s) => Math.max(1, s - 1))
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError("")
+
+    if (notificacaoModo === "roleta") {
+      const validVends = notificacaoVendedores.filter((v) => v.nome.trim() || v.telefone.trim())
+      if (validVends.length === 0 || validVends.some((v) => normPhoneDigits(v.telefone).length < 10)) {
+        setError("Cadastre pelo menos 1 vendedor com WhatsApp válido na roleta.")
+        return
+      }
+      if (connectedDigits && validVends.some((v) => normPhoneDigits(v.telefone) === connectedDigits)) {
+        setError("O número conectado na IA não pode estar na roleta de avisos. Informe um número diferente.")
+        return
+      }
+    } else {
+      const validFixos = notificacaoWhatsappsFixos.map((n) => n.trim()).filter(Boolean)
+      if (validFixos.length === 0 || validFixos.some((n) => normPhoneDigits(n).length < 10)) {
+        setError("Informe pelo menos 1 WhatsApp válido com DDD para receber os avisos.")
+        return
+      }
+      if (connectedDigits && validFixos.some((n) => normPhoneDigits(n) === connectedDigits)) {
+        setError("O número conectado na IA não pode ser o mesmo número dos avisos. Informe um telefone diferente.")
+        return
+      }
+    }
+
+    setSubmitting(true)
     try {
       const res = await fetch(`/api/onboarding/${token}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "check_status",
-          token: instanceToken,
+          action: "submit",
+          nome_empresa: nomeEmpresa.trim(),
+          razao_social: razaoSocial.trim() || nomeEmpresa.trim(),
+          cnpj: cnpj.trim(),
+          email_acesso: emailAcesso.trim().toLowerCase(),
+          senha_acesso: senhaAcesso.trim(),
+          endereco,
+          instancia_whatsapp: instanciaWhatsapp,
+          whatsapp_token: instanciaToken,
+          whatsapp_conectado: whatsappConectado,
+          whatsapp_numero_conectado: whatsappNumeroConectado || whatsappTelefoneInput,
+          nome_ia: nomeIa.trim(),
+          instagram: instagram.trim(),
+          site: site.trim(),
+          falar_assistente_virtual: falarAssistenteVirtual,
+          horarios,
+          ia_dias_resposta: iaDiasResposta,
+          notificacao_modo: notificacaoModo,
+          notificacao_whatsapps_fixos: notificacaoWhatsappsFixos.map((n) => n.trim()).filter(Boolean),
+          notificacao_vendedores: notificacaoVendedores.filter((v) => v.nome.trim() || v.telefone.trim()),
+          followup_config: {
+            ativo: followupAtivo,
+            nao_enviar_madrugada: followupNaoEnviarMadrugada,
+            etapas: followupEtapas.slice(0, 5),
+          },
+          ia_numeros_teste: iaNumerosTeste,
+          ativar_modulo_bancario: true,
         }),
       })
       const data = await res.json()
-      if (data.connected) {
-        setWhatsappConectado(true)
-        setStepError(null)
-      } else {
-        setStepError("Ainda não detectamos a conexão. Digite o código no WhatsApp (Aparelhos Conectados → Conectar com número de telefone) e tente novamente.")
-      }
-    } catch (e: any) {
-      console.error(e)
-    } finally {
-      setCheckingStatus(false)
-    }
-  }
-
-  // Submeter formulário completo
-  const handleSubmitFinal = async () => {
-    setStepError(null)
-    if (!whatsappConectado) {
-      setStepError("Por favor, conecte seu WhatsApp usando o código de conexão antes de concluir.")
-      return
-    }
-
-    setSubmitting(true)
-    try {
-      const payload = {
-        action: "submit",
-        nome_empresa: nomeEmpresa,
-        email_acesso: emailAcesso.trim().toLowerCase(),
-        nome_ia: nomeIa,
-        instagram: instagram,
-        endereco: {
-          cep,
-          logradouro,
-          numero,
-          complemento,
-          bairro,
-          cidade,
-          uf,
-        },
-        horarios: horarioTexto,
-        sistema_estoque: sistemaEstoque === "Outro" ? sistemaOutro : sistemaEstoque,
-        veiculos_iniciais: sistemaEstoque === "Não possui" ? veiculosIniciais : [],
-        acesso_crm: sistemaEstoque === "Não possui" ? { email: "Nao se aplica", senha: "Nao se aplica" } : {
-          email: crmEmail,
-          senha: crmSenha,
-        },
-        simulacao_bancos: vaiTerSimulacao,
-        bancos: vaiTerSimulacao ? bancosData : {},
-        whatsapp_avisos: whatsappAvisos,
-        instancia_whatsapp: nomeInstancia,
-        whatsapp_conectado: true,
-      }
-
-      const res = await fetch(`/api/onboarding/${token}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || "Erro ao enviar respostas")
-
-      setConcluido(true)
-    } catch (e: any) {
-      setStepError(e.message || "Erro ao finalizar onboarding")
+      if (!res.ok) throw new Error(data.error || "Erro ao finalizar onboarding")
+      setSubmitted(true)
+    } catch (err: any) {
+      setError(err.message)
     } finally {
       setSubmitting(false)
     }
@@ -888,1019 +498,327 @@ export default function OnboardingPublicPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 font-poppins">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
         <div className="text-center space-y-3">
-          <RefreshCw className="w-8 h-8 animate-spin text-indigo-600 mx-auto" />
-          <p className="text-sm font-medium text-slate-500">Carregando formulário de configuração...</p>
+          <RefreshCw className="w-8 h-8 text-indigo-600 animate-spin mx-auto" />
+          <p className="text-sm text-slate-600 font-medium">Carregando seu ambiente de configuração...</p>
         </div>
       </div>
     )
   }
 
-  if (!onboarding) {
+  if (error && !onboardingData) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 font-poppins">
-        <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200 max-w-md w-full text-center space-y-4">
-          <AlertCircle className="w-12 h-12 text-rose-500 mx-auto" />
-          <h2 className="text-lg font-bold text-slate-900">Link não encontrado</h2>
-          <p className="text-xs text-slate-500 leading-relaxed">
-            Este link de onboarding não existe ou expirou. Entre em contato com a equipe de suporte.
-          </p>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 text-center space-y-4 border border-slate-100">
+          <div className="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto">
+            <AlertCircle className="w-8 h-8" />
+          </div>
+          <h1 className="text-xl font-bold text-slate-900">Link Inválido ou Expirado</h1>
+          <p className="text-sm text-slate-500">{error}</p>
         </div>
       </div>
     )
   }
 
-  if (concluido) {
+  if (submitted) {
     return (
-      <div className="min-h-screen bg-linear-to-b from-indigo-50/50 to-slate-50 flex items-center justify-center p-4 font-poppins">
-        <div className="bg-white p-8 sm:p-10 rounded-3xl shadow-xl border border-slate-100 max-w-lg w-full text-center space-y-6">
-          <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-3xl mx-auto flex items-center justify-center shadow-xs">
+      <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-slate-50 flex items-center justify-center p-4">
+        <div className="max-w-lg w-full bg-white rounded-3xl shadow-2xl p-8 sm:p-10 text-center space-y-6 border border-indigo-100">
+          <div className="w-20 h-20 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mx-auto ring-8 ring-emerald-50/50">
             <CheckCircle2 className="w-10 h-10" />
           </div>
-
           <div className="space-y-2">
-            <h1 className="text-2xl font-bold text-slate-900">Configuração Concluída com Sucesso!</h1>
-            <p className="text-sm text-slate-500 leading-relaxed">
-              Recebemos todos os dados da <strong>{nomeEmpresa || onboarding.nome_cliente}</strong> e seu WhatsApp já está conectado.
+            <span className="inline-block px-3 py-1 bg-emerald-100 text-emerald-700 text-xs font-bold rounded-full uppercase tracking-wider">
+              Conta Criada com Sucesso
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Tudo Pronto!</h1>
+            <p className="text-slate-600 text-sm leading-relaxed">
+              A sua loja <strong>{nomeEmpresa}</strong> já foi configurada com sucesso. Seu acesso ao painel já está liberado e a IA está pronta para os testes iniciais!
             </p>
           </div>
-
-          <div className="p-4 bg-indigo-50/60 rounded-2xl border border-indigo-100 text-left space-y-2 text-xs text-indigo-950">
-            <p className="font-semibold flex items-center gap-1.5 text-indigo-700">
-              <Sparkles className="w-4 h-4" />
-              Próximos Passos:
-            </p>
-            <p>1. Nossa equipe técnica está validando as integrações e sincronizando o estoque.</p>
-            <p>2. A assistente virtual <strong>{nomeIa || "sua IA"}</strong> será ativada em instantes.</p>
+          <div className="bg-slate-50 rounded-2xl p-4 text-left border border-slate-100 space-y-1.5 text-xs text-slate-600">
+            <p className="font-semibold text-slate-800">Resumo do seu acesso:</p>
+            <p>• E-mail: <strong>{emailAcesso}</strong></p>
+            <p>• WhatsApp IA: <strong>{whatsappNumeroConectado || "Conectado"}</strong></p>
+            <p>• Módulo Bancário: <strong>Liberado no painel para conectar seus bancos</strong></p>
           </div>
-
-          <p className="text-xs text-slate-400">
-            Você já pode fechar esta página. Qualquer dúvida, fale com nosso time pelo WhatsApp.
-          </p>
         </div>
       </div>
     )
   }
 
+  const STEPS = [
+    { num: 1, label: "Empresa & Acesso", icon: Building2 },
+    { num: 2, label: "Conectar WhatsApp", icon: Smartphone },
+    { num: 3, label: "IA & Horários", icon: Sparkles },
+    { num: 4, label: "Avisos & Follow-up", icon: Bell },
+  ]
+
   return (
-    <div className="min-h-screen bg-slate-50/80 font-poppins py-8 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto space-y-6">
-        
-        {/* Header Superior */}
+        {/* Cabeçalho */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full text-xs font-bold border border-indigo-200 mb-1">
-            <Sparkles className="w-3.5 h-3.5" />
-            Configuração da Assistente Virtual
-          </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Bem-vindo ao Onboarding da {nomeEmpresa || onboarding.nome_cliente}
+            Configuração da Sua IA de Atendimento
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto">
-            Preencha as informações abaixo para ativarmos a Inteligência Artificial e a automação do seu WhatsApp.
+          <p className="text-sm text-slate-500">
+            Preencha os 4 passos abaixo para ativar seu painel, WhatsApp e atendimento automático.
           </p>
         </div>
 
-        {/* Barra de Progresso / Stepper */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="grid grid-cols-5 gap-2 text-center text-[11px] font-bold">
-            {[
-              { num: 1, label: "Loja & IA" },
-              { num: 2, label: "Estoque CRM" },
-              { num: 3, label: "Bancos" },
-              { num: 4, label: "Alertas" },
-              { num: 5, label: "WhatsApp" },
-            ].map((step) => {
-              const isPast = currentStep > step.num
-              const isCurrent = currentStep === step.num
-              return (
-                <div
-                  key={step.num}
-                  className={`flex flex-col items-center gap-1.5 p-2 rounded-xl transition-all ${
-                    isCurrent 
-                      ? "bg-indigo-50 text-indigo-700 border border-indigo-200" 
-                      : isPast 
-                      ? "text-emerald-700" 
-                      : "text-slate-400"
-                  }`}
-                >
-                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                    isCurrent ? "bg-indigo-600 text-white" : isPast ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-400"
-                  }`}>
-                    {isPast ? "✓" : step.num}
-                  </div>
-                  <span className="hidden sm:inline">{step.label}</span>
-                </div>
-              )
-            })}
-          </div>
+        {/* Barra de Passos */}
+        <div className="grid grid-cols-4 gap-2 bg-white p-2.5 rounded-2xl border border-slate-200 shadow-2xs">
+          {STEPS.map((s) => {
+            const Icon = s.icon
+            const active = step === s.num
+            const done = step > s.num
+            return (
+              <div
+                key={s.num}
+                className={`flex items-center justify-center gap-2 py-2 px-2 rounded-xl text-xs font-semibold transition-all ${
+                  active
+                    ? "bg-indigo-600 text-white shadow-sm"
+                    : done
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "text-slate-400"
+                }`}
+              >
+                {done ? <Check className="w-4 h-4 shrink-0" /> : <Icon className="w-4 h-4 shrink-0" />}
+                <span className="hidden sm:inline truncate">{s.label}</span>
+              </div>
+            )
+          })}
         </div>
 
-        {/* Alerta de Erro de Validação */}
-        {stepError && (
-          <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-3 text-rose-800 text-xs animate-shake">
-            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-            <div className="flex-1 font-semibold leading-relaxed">
-              {stepError}
-            </div>
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl text-sm flex items-start gap-2.5">
+            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+            <span>{error}</span>
           </div>
         )}
 
-        {/* Card do Formulário */}
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-6">
-
-          {/* ========================================================================= */}
-          {/* ETAPA 1: LOJA & ATENDENTE IA */}
-          {/* ========================================================================= */}
-          {currentStep === 1 && (
-            <div className="space-y-6">
-              <div className="border-b border-slate-100 pb-4">
-                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <Building2 className="w-5 h-5 text-indigo-600" />
-                  1. Dados da Concessionária & Atendente Virtual
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Como sua loja é conhecida e como a IA vai se apresentar para os seus clientes.
-                </p>
+        <form onSubmit={handleSubmit} className="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-6">
+          {/* ================= PASSO 1: EMPRESA & ACESSO ================= */}
+          {step === 1 && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">1. Dados da Concessionária & Acesso</h2>
+                <p className="text-xs text-slate-500">Esses dados criam seu acesso ao painel e sua conta bancária para simulações.</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Nome Oficial da Concessionária *</label>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Nome Fantasia da Loja *</label>
                   <input
                     type="text"
                     value={nomeEmpresa}
-                    onChange={(e) => {
-                      setNomeEmpresa(e.target.value)
-                      setStepError(null)
-                    }}
-                    placeholder="Ex: Auto Motors Prime"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500 focus:bg-white transition-all font-medium"
+                    onChange={(e) => setNomeEmpresa(e.target.value)}
+                    placeholder="Ex: Auto Design Motors"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Razão Social</label>
+                  <input
+                    type="text"
+                    value={razaoSocial}
+                    onChange={(e) => setRazaoSocial(e.target.value)}
+                    placeholder="Ex: Auto Design Comércio de Veículos Ltda"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">CNPJ da Loja *</label>
+                  <input
+                    type="text"
+                    value={cnpj}
+                    onChange={(e) => setCnpj(maskCnpj(e.target.value))}
+                    placeholder="00.000.000/0000-00"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"
                   />
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    E-mail para Acesso ao Painel CRM *
-                  </label>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">E-mail de Acesso ao Painel *</label>
                   <input
                     type="email"
                     value={emailAcesso}
-                    onChange={(e) => {
-                      setEmailAcesso(e.target.value)
-                      setStepError(null)
-                    }}
-                    placeholder="Ex: contato@suaconcessionaria.com.br"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500 focus:bg-white font-medium transition-all"
+                    onChange={(e) => setEmailAcesso(e.target.value)}
+                    placeholder="contato@sualoja.com.br"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"
                   />
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Usaremos este e-mail para criar o seu login no painel do CRM (acompanhar leads, estoque e funil).
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Senha de Acesso ao Painel *</label>
+                  <div className="relative">
+                    <input
+                      type={showSenha ? "text" : "password"}
+                      value={senhaAcesso}
+                      onChange={(e) => setSenhaAcesso(e.target.value)}
+                      placeholder="Mínimo 6 caracteres"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm pr-10 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSenha((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      {showSenha ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-100 space-y-4">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                  <MapPin className="w-4 h-4 text-indigo-600" />
+                  <span>Endereço da Concessionária</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">CEP *</label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={endereco.cep}
+                        onChange={(e) => handleCepChange(e.target.value)}
+                        placeholder="00000-000"
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono"
+                      />
+                      {buscandoCep && <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-600 absolute right-3 top-3" />}
+                    </div>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Rua / Avenida *</label>
+                    <input
+                      type="text"
+                      value={endereco.rua}
+                      onChange={(e) => setEndereco((p) => ({ ...p, rua: e.target.value }))}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Número *</label>
+                    <input
+                      type="text"
+                      value={endereco.numero}
+                      onChange={(e) => setEndereco((p) => ({ ...p, numero: e.target.value }))}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Bairro</label>
+                    <input
+                      type="text"
+                      value={endereco.bairro}
+                      onChange={(e) => setEndereco((p) => ({ ...p, bairro: e.target.value }))}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Cidade / UF</label>
+                    <input
+                      type="text"
+                      value={`${endereco.cidade}${endereco.estado ? ` - ${endereco.estado}` : ""}`}
+                      onChange={(e) => setEndereco((p) => ({ ...p, cidade: e.target.value }))}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================= PASSO 2: CONEXÃO WHATSAPP ================= */}
+          {step === 2 && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">2. Conectar WhatsApp da Loja</h2>
+                <p className="text-xs text-slate-500">
+                  Conectamos o WhatsApp primeiro para identificar o número oficial da IA e evitar conflitos com os avisos de vendedores.
+                </p>
+              </div>
+
+              {whatsappConectado ? (
+                <div className="p-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-2">
+                  <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
+                  <h3 className="text-base font-bold text-emerald-900">WhatsApp Conectado com Sucesso!</h3>
+                  <p className="text-xs text-emerald-700">
+                    Número ativo: <strong>{whatsappNumeroConectado || whatsappTelefoneInput}</strong>
                   </p>
                 </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-100 flex items-center justify-between gap-3">
+                    <div className="text-xs text-indigo-900">
+                      <strong>Conexão por Código (sem QR Code):</strong> digite o número do WhatsApp que a IA vai usar e clique em Gerar Código.
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowTutorialVideo((v) => !v)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-indigo-700 border border-indigo-200 text-xs font-semibold shrink-0 cursor-pointer"
+                    >
+                      <PlayCircle className="w-4 h-4" />
+                      {showTutorialVideo ? "Ocultar Vídeo" : "Ver Como Conectar"}
+                    </button>
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Nome da IA (Atendente Virtual) *
-                  </label>
-                  <input
-                    type="text"
-                    value={nomeIa}
-                    onChange={(e) => {
-                      setNomeIa(e.target.value)
-                      setStepError(null)
-                    }}
-                    placeholder="Ex: Sofia, Lucas, Bruna..."
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500 focus:bg-white font-medium text-purple-700 transition-all"
-                  />
-                  <p className="text-[11px] text-slate-400 mt-1">Nome com o qual a IA se apresentará no WhatsApp.</p>
-                </div>
+                  {showTutorialVideo && (
+                    <video
+                      src="https://cdn.artesdesignonline.com.br/temp-files/WhatsApp%20Video%202026-11-23%20at%2016.20.34.mp4"
+                      controls
+                      className="w-full max-h-72 rounded-xl border border-slate-200 bg-black"
+                    />
+                  )}
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Instagram da Loja *</label>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">@</span>
+                  <div className="flex flex-col sm:flex-row gap-3">
                     <input
                       type="text"
-                      value={instagram.replace("@", "")}
-                      onChange={(e) => {
-                        setInstagram(e.target.value)
-                        setStepError(null)
-                      }}
-                      placeholder="automotors"
-                      className="w-full pl-8 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500 focus:bg-white font-mono"
+                      value={whatsappTelefoneInput}
+                      onChange={(e) => setWhatsappTelefoneInput(maskPhone(e.target.value))}
+                      placeholder="(11) 99999-9999"
+                      className="flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm font-mono"
                     />
-                  </div>
-                  <p className="text-[11px] text-slate-400 mt-1">Perfil oficial no Instagram (sem @).</p>
-                </div>
-
-                {/* Prévia da Apresentação da IA */}
-                <div className="sm:col-span-2 p-4 bg-purple-50/60 border border-purple-200/60 rounded-2xl space-y-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" />
-                    Prévia da Apresentação da sua IA:
-                  </span>
-                  <div className="bg-white p-3 rounded-xl border border-purple-100 shadow-2xs text-xs text-slate-800 leading-relaxed flex items-start gap-2">
-                    <span className="text-lg">💬</span>
-                    <div>
-                      &ldquo;Olá! Meu nome é <strong>{nomeIa.trim() || "[Nome da Atendente]"}</strong>, assistente virtual da <strong>{nomeEmpresa.trim() || "[Nome da Concessionária]"}</strong>! Como posso te ajudar hoje?&rdquo;
-                    </div>
-                  </div>
-                </div>
-
-                {/* Endereço com CEP Inteligente */}
-                <div className="sm:col-span-2 pt-2 border-t border-slate-100">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3 flex items-center gap-1.5">
-                    <MapPin className="w-4 h-4 text-indigo-600" />
-                    Endereço da Loja (Para clientes que pedem a localização)
-                  </h3>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">CEP *</label>
-                      <input
-                        type="text"
-                        value={cep}
-                        onChange={(e) => {
-                          setCep(maskCep(e.target.value))
-                          setStepError(null)
-                        }}
-                        onBlur={handleCepBlur}
-                        placeholder="00000-000"
-                        maxLength={9}
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:border-indigo-500 focus:bg-white transition-all"
-                      />
-                      {buscandoCep && <p className="text-[10px] text-indigo-600 animate-pulse mt-0.5">Buscando endereço...</p>}
-                    </div>
-
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-medium text-slate-600 mb-1">Rua / Avenida *</label>
-                      <input
-                        type="text"
-                        value={logradouro}
-                        onChange={(e) => {
-                          setLogradouro(e.target.value)
-                          setStepError(null)
-                        }}
-                        placeholder="Rua das Concessionárias"
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 focus:bg-white transition-all"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">Número *</label>
-                      <input
-                        type="text"
-                        value={numero}
-                        onChange={(e) => {
-                          setNumero(e.target.value)
-                          setStepError(null)
-                        }}
-                        placeholder="123"
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 focus:bg-white font-mono transition-all"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">Complemento</label>
-                      <input
-                        type="text"
-                        value={complemento}
-                        onChange={(e) => setComplemento(e.target.value)}
-                        placeholder="Sala 2, Loja A..."
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 focus:bg-white"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">Bairro *</label>
-                      <input
-                        type="text"
-                        value={bairro}
-                        onChange={(e) => {
-                          setBairro(e.target.value)
-                          setStepError(null)
-                        }}
-                        placeholder="Centro"
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 focus:bg-white transition-all"
-                      />
-                    </div>
-
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-medium text-slate-600 mb-1">Cidade / UF *</label>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={cidade}
-                          onChange={(e) => {
-                            setCidade(e.target.value)
-                            setStepError(null)
-                          }}
-                          placeholder="Cidade"
-                          className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 focus:bg-white transition-all"
-                        />
-                        <input
-                          type="text"
-                          value={uf}
-                          onChange={(e) => {
-                            setUf(e.target.value.toUpperCase())
-                            setStepError(null)
-                          }}
-                          placeholder="UF"
-                          maxLength={2}
-                          className="w-16 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-center font-bold focus:outline-none focus:border-indigo-500 focus:bg-white uppercase transition-all"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Horário de Funcionamento */}
-                <div className="sm:col-span-2 pt-2 border-t border-slate-100 space-y-3">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-indigo-600" />
-                    Horário de Atendimento da Loja *
-                  </h3>
-
-                  <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => handleTipoHorarioChange("seg_sab")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                        tipoHorario === "seg_sab" ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-                      }`}
+                      onClick={handleGerarCodigoConexao}
+                      disabled={gerandoCodigo}
+                      className="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
-                      Segunda a Sábado
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleTipoHorarioChange("seg_sex")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                        tipoHorario === "seg_sex" ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-                      }`}
-                    >
-                      Segunda a Sexta
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleTipoHorarioChange("personalizado")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                        tipoHorario === "personalizado" ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-                      }`}
-                    >
-                      Personalizado
+                      {gerandoCodigo ? <RefreshCw className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
+                      {gerandoCodigo ? "Gerando..." : "Gerar Código de Conexão"}
                     </button>
                   </div>
 
-                  <input
-                    type="text"
-                    value={horarioTexto}
-                    onChange={(e) => {
-                      setHorarioTexto(e.target.value)
-                      setStepError(null)
-                    }}
-                    placeholder="Ex: Seg a Sex: 08h às 18h | Sáb: 08h às 13h"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 focus:bg-white transition-all font-medium"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* ETAPA 2: CRM & ESTOQUE */}
-          {/* ========================================================================= */}
-          {currentStep === 2 && (
-            <div className="space-y-6">
-              <div className="border-b border-slate-100 pb-4">
-                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <Database className="w-5 h-5 text-indigo-600" />
-                  2. Acesso ao Sistema de Estoque / CRM
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Precisamos do acesso para a IA consultar seu estoque em tempo real (fotos, opcionais, km e valores).
-                </p>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-2">Qual sistema sua loja utiliza para gerenciar o estoque? *</label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {SISTEMAS_CRM.map((crm) => {
-                      const isSelected = sistemaEstoque === crm
-                      return (
+                  {whatsappPaircode && (
+                    <div className="p-6 rounded-2xl bg-slate-900 text-white text-center space-y-3">
+                      <p className="text-xs text-slate-300">Digite este código no WhatsApp do aparelho (Aparelhos Conectados → Conectar com número de telefone):</p>
+                      <div className="flex items-center justify-center gap-3">
+                        <span className="text-3xl font-mono font-extrabold tracking-widest text-emerald-400">
+                          {whatsappPaircode}
+                        </span>
                         <button
-                          key={crm}
                           type="button"
                           onClick={() => {
-                            setSistemaEstoque(crm)
-                            setStepError(null)
+                            navigator.clipboard.writeText(whatsappPaircode)
+                            setCopiedPaircode(true)
+                            setTimeout(() => setCopiedPaircode(false), 2000)
                           }}
-                          className={`p-3 rounded-2xl border text-xs font-bold transition-all text-center cursor-pointer ${
-                            isSelected 
-                              ? "bg-indigo-600 text-white border-indigo-600 shadow-xs" 
-                              : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
-                          }`}
+                          className="p-2 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
                         >
-                          {crm}
+                          {copiedPaircode ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                         </button>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {sistemaEstoque === "Outro" && (
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Qual outro sistema? *</label>
-                    <input
-                      type="text"
-                      value={sistemaOutro}
-                      onChange={(e) => {
-                        setSistemaOutro(e.target.value)
-                        setStepError(null)
-                      }}
-                      placeholder="Digite o nome do seu sistema ou integrador..."
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500 focus:bg-white"
-                    />
-                  </div>
-                )}
-
-                {/* CADASTRO REAL DE VEÍCULOS QUANDO "NÃO POSSUI" CRM */}
-                {sistemaEstoque === "Não possui" ? (
-                  <div className="space-y-5 pt-2">
-                    
-                    {/* Banner explicativo */}
-                    <div className="p-5 bg-linear-to-br from-indigo-50/90 via-purple-50/50 to-slate-50 border border-indigo-200/80 rounded-3xl space-y-3 text-slate-800">
-                      <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                          <Car className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-sm font-bold text-indigo-950">
-                              Cadastre o seu Primeiro Veículo (Obrigatório)
-                            </h3>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700 border border-indigo-200">
-                              Estoque no Painel
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                            Como sua concessionária não utiliza integrador externo, seu estoque será gerido no nosso módulo próprio. 
-                            <strong> Cadastre pelo menos 1 veículo abaixo</strong> com fotos para que a IA já comece a atender e enviar propostas!
-                          </p>
-                        </div>
                       </div>
-                    </div>
-
-                    {/* Lista de Carros Já Cadastrados */}
-                    {veiculosIniciais.length > 0 && (
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                            Veículos Adicionados ({veiculosIniciais.length})
-                          </h4>
-
-                          {!showAddCarForm && (
-                            <button
-                              type="button"
-                              onClick={() => setShowAddCarForm(true)}
-                              className="px-3 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-xl text-xs font-bold border border-indigo-200 transition-all flex items-center gap-1 cursor-pointer"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              Cadastrar Outro Veículo
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          {veiculosIniciais.map((veic, idx) => (
-                            <div key={veic.id} className="p-3 bg-white border border-slate-200 rounded-2xl shadow-xs flex items-center gap-3">
-                              <img 
-                                src={veic.fotos[0] || "/placeholder-car.png"} 
-                                alt={veic.modelo}
-                                className="w-16 h-16 rounded-xl object-cover border border-slate-100 shrink-0"
-                              />
-                              <div className="flex-1 min-w-0">
-                                <h5 className="text-xs font-bold text-slate-900 truncate">
-                                  {veic.marca} {veic.modelo}
-                                </h5>
-                                <p className="text-[11px] text-slate-500 truncate">{veic.versao || veic.ano}</p>
-                                <span className="text-xs font-bold text-emerald-600">{veic.valor}</span>
-                                <span className="text-[10px] text-slate-400 block">{veic.fotos.length} fotos</span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handleRemoverVeiculoLista(veic.id)}
-                                className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
-                                title="Remover veículo"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Formulário de Cadastro do Veículo */}
-                    {showAddCarForm && (
-                      <div className="p-5 bg-slate-50 border border-slate-200 rounded-3xl space-y-4">
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
-                            <Plus className="w-4 h-4 text-indigo-600" />
-                            {veiculosIniciais.length === 0 ? "1. Dados do Primeiro Veículo" : "Cadastrar Mais Um Veículo"}
-                          </h4>
-
-                          {veiculosIniciais.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => setShowAddCarForm(false)}
-                              className="text-xs text-slate-400 hover:text-slate-600 font-semibold cursor-pointer"
-                            >
-                              Cancelar
-                            </button>
-                          )}
-                        </div>
-
-                        {/* UPLOAD DE FOTOS REAL */}
-                        <div className="space-y-2">
-                          <label className="block text-xs font-bold text-slate-700">
-                            Fotos do Veículo (Mínimo 1 foto) *
-                          </label>
-
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                            {novoCarro.fotos?.map((fUrl, fIdx) => (
-                              <div key={fIdx} className="relative aspect-4/3 rounded-xl overflow-hidden border border-slate-200 bg-black group">
-                                <img src={fUrl} alt="Foto veículo" className="w-full h-full object-cover" />
-                                {fIdx === 0 && (
-                                  <span className="absolute top-1 left-1 bg-indigo-600 text-white text-[9px] px-1.5 py-0.5 rounded font-bold shadow-xs">
-                                    Capa
-                                  </span>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemovePhoto(fUrl)}
-                                  className="absolute top-1 right-1 bg-black/70 hover:bg-rose-600 text-white p-1 rounded-md transition-colors cursor-pointer"
-                                  title="Remover foto"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            ))}
-
-                            <button
-                              type="button"
-                              onClick={() => fileInputRef.current?.click()}
-                              disabled={uploadingCarPhotos}
-                              className="aspect-4/3 rounded-xl border-2 border-dashed border-indigo-200 hover:border-indigo-500 bg-white hover:bg-indigo-50/50 flex flex-col items-center justify-center p-3 text-center transition-all cursor-pointer disabled:opacity-50"
-                            >
-                              {uploadingCarPhotos ? (
-                                <>
-                                  <RefreshCw className="w-5 h-5 text-indigo-600 animate-spin mb-1" />
-                                  <span className="text-[10px] text-indigo-600 font-bold">Enviando...</span>
-                                </>
-                              ) : (
-                                <>
-                                  <UploadCloud className="w-6 h-6 text-indigo-600 mb-1" />
-                                  <span className="text-[11px] font-bold text-indigo-900">+ Adicionar Fotos</span>
-                                  <span className="text-[9px] text-slate-400">Do celular ou PC</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-
-                          <input 
-                            ref={fileInputRef}
-                            type="file" 
-                            accept="image/*" 
-                            multiple 
-                            onChange={handleUploadPhotos}
-                            className="hidden" 
-                          />
-                        </div>
-
-                        {/* Tipo de Veículo */}
-                        <div className="pt-2">
-                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Tipo de Veículo *</label>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            {["Carro", "Moto", "Caminhão", "Caminhonete"].map((tipoOpt) => {
-                              const selected = (novoCarro.tipo || "Carro") === tipoOpt
-                              return (
-                                <button
-                                  key={tipoOpt}
-                                  type="button"
-                                  onClick={() => setNovoCarro(prev => ({ ...prev, tipo: tipoOpt }))}
-                                  className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                                    selected
-                                      ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
-                                      : "bg-white text-slate-700 border-slate-200 hover:border-indigo-400"
-                                  }`}
-                                >
-                                  {tipoOpt}
-                                </button>
-                              )
-                            })}
-                          </div>
-                        </div>
-
-                        {/* Campos de Texto do Carro */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">Marca *</label>
-                            <input
-                              type="text"
-                              value={novoCarro.marca}
-                              onChange={(e) => setNovoCarro(prev => ({ ...prev, marca: e.target.value }))}
-                              placeholder="Ex: Toyota, Jeep, Honda..."
-                              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 font-medium"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">Modelo *</label>
-                            <input
-                              type="text"
-                              value={novoCarro.modelo}
-                              onChange={(e) => setNovoCarro(prev => ({ ...prev, modelo: e.target.value }))}
-                              placeholder="Ex: Corolla, Compass, Civic..."
-                              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 font-medium"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">Versão Completa</label>
-                            <input
-                              type="text"
-                              value={novoCarro.versao}
-                              onChange={(e) => setNovoCarro(prev => ({ ...prev, versao: e.target.value }))}
-                              placeholder="Ex: Altis Hybrid 1.8 16V, Longitude T270..."
-                              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">Ano / Modelo *</label>
-                            <input
-                              type="text"
-                              value={novoCarro.ano}
-                              onChange={(e) => setNovoCarro(prev => ({ ...prev, ano: maskAno(e.target.value) }))}
-                              placeholder="Ex: 2023/2024"
-                              maxLength={9}
-                              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 font-mono"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">Preço de Venda (R$) *</label>
-                            <input
-                              type="text"
-                              value={novoCarro.valor}
-                              onChange={(e) => setNovoCarro(prev => ({ ...prev, valor: formatCurrency(e.target.value) }))}
-                              placeholder="Ex: R$ 145.000"
-                              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 font-bold text-emerald-700 font-mono"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">Quilometragem</label>
-                            <input
-                              type="text"
-                              value={novoCarro.km}
-                              onChange={(e) => setNovoCarro(prev => ({ ...prev, km: formatKm(e.target.value) }))}
-                              placeholder="Ex: 28.500 km"
-                              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 font-mono"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">Câmbio</label>
-                            <select
-                              value={novoCarro.cambio}
-                              onChange={(e) => setNovoCarro(prev => ({ ...prev, cambio: e.target.value }))}
-                              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500"
-                            >
-                              <option value="Automático">Automático</option>
-                              <option value="Manual">Manual</option>
-                              <option value="CVT">CVT</option>
-                              <option value="Automatizado">Automatizado</option>
-                            </select>
-                          </div>
-
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">Combustível</label>
-                            <select
-                              value={novoCarro.combustivel}
-                              onChange={(e) => setNovoCarro(prev => ({ ...prev, combustivel: e.target.value }))}
-                              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500"
-                            >
-                              <option value="Flex">Flex</option>
-                              <option value="Gasolina">Gasolina</option>
-                              <option value="Híbrido">Híbrido</option>
-                              <option value="Elétrico">Elétrico</option>
-                              <option value="Diesel">Diesel</option>
-                            </select>
-                          </div>
-
-                          {/* Cores com opções visuais */}
-                          <div className="sm:col-span-2 space-y-2">
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">
-                              Cor do Veículo
-                            </label>
-                            <div className="flex flex-wrap gap-2">
-                              {CORES_VEICULO.map((cor) => {
-                                const isSelected = novoCarro.cor === cor.label || (cor.label === "Outra" && novoCarro.cor && !CORES_VEICULO.some(c => c.label !== "Outra" && c.label === novoCarro.cor))
-                                return (
-                                  <button
-                                    key={cor.label}
-                                    type="button"
-                                    onClick={() => {
-                                      if (cor.label === "Outra") {
-                                        setNovoCarro(prev => ({ ...prev, cor: customCorInput || "Outra" }))
-                                      } else {
-                                        setNovoCarro(prev => ({ ...prev, cor: cor.label }))
-                                      }
-                                    }}
-                                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition-all cursor-pointer ${
-                                      isSelected 
-                                        ? "bg-indigo-50 border-indigo-600 text-indigo-900 ring-2 ring-indigo-500/20 font-bold shadow-2xs" 
-                                        : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-                                    }`}
-                                  >
-                                    <span 
-                                      className={`w-3.5 h-3.5 rounded-full border ${cor.border} shrink-0`}
-                                      style={{ background: cor.swatch }}
-                                    />
-                                    <span>{cor.label}</span>
-                                  </button>
-                                )
-                              })}
-                            </div>
-
-                            {/* Se selecionou Outra, abre o campo de digitação */}
-                            {(novoCarro.cor === "Outra" || (novoCarro.cor && !CORES_VEICULO.some(c => c.label !== "Outra" && c.label === novoCarro.cor))) && (
-                              <div className="pt-1">
-                                <input
-                                  type="text"
-                                  value={customCorInput}
-                                  onChange={(e) => {
-                                    setCustomCorInput(e.target.value)
-                                    setNovoCarro(prev => ({ ...prev, cor: e.target.value }))
-                                  }}
-                                  placeholder="Digite a cor exata (ex: Vinho Metálico, Laranja Solar, Grafite)..."
-                                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500"
-                                />
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Opcionais com seleção rápida + digitação de personalizados */}
-                        <div className="space-y-2 pt-1">
-                          <label className="block text-xs font-bold text-slate-700">
-                            Opcionais e Itens do Veículo:
-                          </label>
-
-                          {/* Campo de Escrever Opcionais Personalizados */}
-                          <div className="flex gap-2">
-                            <input
-                              type="text"
-                              value={customOpcionalInput}
-                              onChange={(e) => setCustomOpcionalInput(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault()
-                                  handleAddCustomOpcional()
-                                }
-                              }}
-                              placeholder="Escreva outro opcional (ex: Blindado, Som Harman Kardon, Escape) e clique em Adicionar..."
-                              className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500"
-                            />
-                            <button
-                              type="button"
-                              onClick={handleAddCustomOpcional}
-                              disabled={!customOpcionalInput.trim()}
-                              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer disabled:opacity-40"
-                            >
-                              + Adicionar
-                            </button>
-                          </div>
-
-                          {/* Badges de Opcionais Selecionados e Sugeridos */}
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            {/* Personalizados já adicionados */}
-                            {novoCarro.opcionais?.filter(op => !OPCIONAIS_SUGESTOES.includes(op)).map((op) => (
-                              <button
-                                key={op}
-                                type="button"
-                                onClick={() => toggleOpcionalCarro(op)}
-                                className="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all cursor-pointer bg-purple-600 text-white border-purple-600 flex items-center gap-1.5 shadow-2xs"
-                                title="Clique para remover"
-                              >
-                                <span>✓ {op}</span>
-                                <span className="text-[10px] bg-purple-800 text-purple-100 rounded-full w-3.5 h-3.5 flex items-center justify-center">✕</span>
-                              </button>
-                            ))}
-
-                            {/* Sugestões padrão */}
-                            {OPCIONAIS_SUGESTOES.map((op) => {
-                              const isSelected = novoCarro.opcionais?.includes(op)
-                              return (
-                                <button
-                                  key={op}
-                                  type="button"
-                                  onClick={() => toggleOpcionalCarro(op)}
-                                  className={`px-2.5 py-1 rounded-xl text-[11px] font-medium border transition-all cursor-pointer ${
-                                    isSelected 
-                                      ? "bg-indigo-600 text-white border-indigo-600 font-bold shadow-2xs" 
-                                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
-                                  }`}
-                                >
-                                  {isSelected ? "✓ " : "+ "} {op}
-                                </button>
-                              )
-                            })}
-                          </div>
-                        </div>
-
-                        {/* Botão de Salvar Veículo */}
-                        <div className="pt-2 flex justify-end">
-                          <button
-                            type="button"
-                            onClick={handleSalvarCarroNaLista}
-                            className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <Check className="w-4 h-4" />
-                            Salvar Veículo na Lista
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-900 flex items-center gap-2">
-                      <Info className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span>
-                        <strong>Tudo pronto!</strong> Assim que o onboarding for concluído, esses veículos estarão disponíveis para a sua IA ofertar no WhatsApp.
-                      </span>
-                    </div>
-
-                  </div>
-                ) : (
-                  <div className="p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-4">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-indigo-600" />
-                      Credenciais de Acesso ao Sistema ({sistemaEstoque === "Outro" ? sistemaOutro || "Sistema" : sistemaEstoque}) *
-                    </h3>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">E-mail ou Usuário de Acesso *</label>
-                        <input
-                          type="text"
-                          value={crmEmail}
-                          onChange={(e) => {
-                            setCrmEmail(e.target.value)
-                            setStepError(null)
-                          }}
-                          placeholder="usuario@loja.com.br"
-                          className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500 font-mono transition-all"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Senha de Acesso *</label>
-                        <input
-                          type="password"
-                          value={crmSenha}
-                          onChange={(e) => {
-                            setCrmSenha(e.target.value)
-                            setStepError(null)
-                          }}
-                          placeholder="••••••••"
-                          className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500 font-mono transition-all"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* ETAPA 3: SIMULAÇÃO BANCÁRIA */}
-          {/* ========================================================================= */}
-          {currentStep === 3 && (
-            <div className="space-y-6">
-              <div className="border-b border-slate-100 pb-4">
-                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <Landmark className="w-5 h-5 text-indigo-600" />
-                  3. Simulação de Financiamento nos Bancos
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  A IA pode simular e aprovar fichas de financiamento automaticamente para os seus clientes.
-                </p>
-              </div>
-
-              {/* Pergunta Sim / Não */}
-              <div className="p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-                <label className="block text-xs font-bold text-slate-800">
-                  Sua loja deseja que a IA faça simulações bancárias nos bancos parceiros? *
-                </label>
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVaiTerSimulacao(true)
-                      setStepError(null)
-                    }}
-                    className={`flex-1 py-3 px-4 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                      vaiTerSimulacao 
-                        ? "bg-indigo-600 text-white border-indigo-600 shadow-xs" 
-                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
-                    }`}
-                  >
-                    Sim, vamos usar simulação
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVaiTerSimulacao(false)
-                      setStepError(null)
-                    }}
-                    className={`flex-1 py-3 px-4 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                      !vaiTerSimulacao 
-                        ? "bg-indigo-600 text-white border-indigo-600 shadow-xs" 
-                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
-                    }`}
-                  >
-                    Não por enquanto
-                  </button>
-                </div>
-              </div>
-
-              {vaiTerSimulacao && (
-                <div className="space-y-4 pt-2">
-                  <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                      Selecione os bancos com os quais sua concessionária opera: *
-                    </h3>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {Object.entries(BANCOS_CONFIG).map(([key, config]) => {
-                        const isChecked = bancosSelecionados.includes(key)
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => toggleBanco(key)}
-                            className={`p-2.5 rounded-xl border text-xs font-semibold text-left flex items-center justify-between transition-all cursor-pointer ${
-                              isChecked 
-                                ? "bg-indigo-50 border-indigo-500 text-indigo-900 font-bold" 
-                                : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-                            }`}
-                          >
-                            <span>{config.label}</span>
-                            <span className={`w-4 h-4 rounded flex items-center justify-center text-[10px] ${
-                              isChecked ? "bg-indigo-600 text-white" : "border border-slate-300"
-                            }`}>
-                              {isChecked && "✓"}
-                            </span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Campos dos bancos selecionados */}
-                  {bancosSelecionados.length > 0 && (
-                    <div className="space-y-4 pt-4 border-t border-slate-100">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                        Preencha os dados dos bancos selecionados (Todos obrigatórios):
-                      </h4>
-
-                      {bancosSelecionados.map((bKey) => {
-                        const config = BANCOS_CONFIG[bKey]
-                        return (
-                          <div key={bKey} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-                            <span className="text-xs font-bold text-indigo-900 uppercase block">
-                              🏦 {config.label}
-                            </span>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                              {config.fields.map((f) => (
-                                <div key={f.name}>
-                                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">{f.label} *</label>
-                                  <input
-                                    type={f.type || "text"}
-                                    value={bancosData[bKey]?.[f.name] || ""}
-                                    onChange={(e) => handleBancoFieldChange(bKey, f.name, e.target.value, f.mask)}
-                                    placeholder={f.placeholder}
-                                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:border-indigo-500 transition-all"
-                                  />
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )
-                      })}
+                      <button
+                        type="button"
+                        onClick={handleCheckManualStatus}
+                        disabled={checandoConexao}
+                        className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-bold cursor-pointer"
+                      >
+                        {checandoConexao ? "Verificando..." : "Já digitei o código, verificar agora"}
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1908,301 +826,603 @@ export default function OnboardingPublicPage() {
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* ETAPA 4: AVISOS & ALERTAS */}
-          {/* ========================================================================= */}
-          {currentStep === 4 && (
+          {/* ================= PASSO 3: IDENTIDADE DA IA & HORÁRIOS ================= */}
+          {step === 3 && (
             <div className="space-y-6">
-              <div className="border-b border-slate-100 pb-4">
-                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <Bell className="w-5 h-5 text-indigo-600" />
-                  4. Número para Alertas de Leads
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Para qual WhatsApp devemos avisar quando houver visita agendada ou ficha aprovada?
-                </p>
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">3. Identidade da IA & Horários</h2>
+                <p className="text-xs text-slate-500">Defina como a IA se apresenta aos clientes e em quais horários ela responde.</p>
               </div>
 
-              <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    WhatsApp do Gerente ou Vendedor Responsável *
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Nome da IA *</label>
+                  <input
+                    type="text"
+                    value={nomeIa}
+                    onChange={(e) => setNomeIa(e.target.value)}
+                    placeholder="Ex: Sofia"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Instagram da Loja *</label>
+                  <input
+                    type="text"
+                    value={instagram}
+                    onChange={(e) => setInstagram(e.target.value)}
+                    placeholder="@sualoja"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
+                    <Globe className="w-3.5 h-3.5 text-slate-400" />
+                    Site da Loja (opcional)
                   </label>
                   <input
                     type="text"
-                    value={whatsappAvisos}
-                    onChange={(e) => {
-                      setWhatsappAvisos(maskPhone(e.target.value))
-                      setStepError(null)
-                    }}
-                    placeholder="(11) 99999-9999"
-                    maxLength={15}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500 focus:bg-white font-mono transition-all font-semibold"
+                    value={site}
+                    onChange={(e) => setSite(e.target.value)}
+                    placeholder="https://www.sualoja.com.br"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Este número receberá as notificações automáticas de leads quentes, visitas presenciais agendadas e fichas simuladas.
+                </div>
+
+                {/* Toggle Assistente Virtual */}
+                <div className="sm:col-span-2 p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">Identificar-se como Assistente Virtual</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5 italic">
+                      {falarAssistenteVirtual
+                        ? `"Olá! Tudo bem? Eu sou a ${nomeIa || "Sofia"}, assistente virtual da ${nomeEmpresa || "loja"}."`
+                        : `"Olá! Tudo bem? Eu sou a ${nomeIa || "Sofia"}, da ${nomeEmpresa || "loja"}." (não fala que é assistente virtual)`}
+                    </p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={falarAssistenteVirtual}
+                      onChange={(e) => setFalarAssistenteVirtual(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600" />
+                  </label>
+                </div>
+              </div>
+
+              {/* Horário Comercial da Loja */}
+              <div className="pt-4 border-t border-slate-100 space-y-3">
+                <label className="block text-xs font-bold text-slate-800">Horário Comercial da Loja (informado aos clientes)</label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <span className="text-[11px] text-slate-500 block mb-1">Segunda a Sexta</span>
+                    <input
+                      type="text"
+                      value={horarios.seg_sex}
+                      onChange={(e) => setHorarios((p) => ({ ...p, seg_sex: e.target.value }))}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-slate-500 block mb-1">Sábado</span>
+                    <input
+                      type="text"
+                      value={horarios.sabado}
+                      onChange={(e) => setHorarios((p) => ({ ...p, sabado: e.target.value }))}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-slate-500 block mb-1">Domingo</span>
+                    <input
+                      type="text"
+                      value={horarios.domingo}
+                      onChange={(e) => setHorarios((p) => ({ ...p, domingo: e.target.value }))}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Agenda da IA com explicação super didática */}
+              <div className="pt-4 border-t border-slate-100 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-indigo-600" />
+                    <span className="text-xs font-bold text-slate-800">Horário em que a IA deve responder no WhatsApp</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIaDiasResposta(DEFAULT_DIAS_RESPOSTA)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-semibold cursor-pointer"
+                    >
+                      <Moon className="w-3 h-3" /> Fora do Expediente
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setIaDiasResposta({
+                          segunda: { modo: "24h", inicio: "00:00", fim: "23:59" },
+                          terca: { modo: "24h", inicio: "00:00", fim: "23:59" },
+                          quarta: { modo: "24h", inicio: "00:00", fim: "23:59" },
+                          quinta: { modo: "24h", inicio: "00:00", fim: "23:59" },
+                          sexta: { modo: "24h", inicio: "00:00", fim: "23:59" },
+                          sabado: { modo: "24h", inicio: "00:00", fim: "23:59" },
+                          domingo: { modo: "24h", inicio: "00:00", fim: "23:59" },
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+                    >
+                      <Zap className="w-3 h-3" /> Sempre 24h
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1 leading-relaxed">
+                  <p className="font-bold">Como funciona o horário da IA (leia com atenção):</p>
+                  <p>
+                    Se você escolher <strong>Horário</strong> das <strong>18:00</strong> às <strong>08:00</strong> na <strong>Segunda-feira</strong>, significa que a IA começa a atender às <strong>18:00 da Segunda-feira</strong> e continua respondendo durante toda a madrugada até às <strong>08:00 da manhã de Terça-feira</strong> (quando sua equipe abre a loja).
                   </p>
                 </div>
 
-                <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-1 text-xs text-emerald-900">
-                  <span className="font-bold block">📲 O que você vai receber nesse número:</span>
-                  <p>• Notificação imediata de cliente agendando visita na loja;</p>
-                  <p>• Ficha de financiamento aprovada para fechamento;</p>
-                  <p>• Resumo diário de atendimentos e leads do dia.</p>
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl p-3 bg-slate-50/40">
+                  {DIAS_SEMANA.map((dia) => {
+                    const cfg = iaDiasResposta[dia.chave]
+                    const viraNoite = cfg.modo === "horario" && cfg.inicio > cfg.fim
+                    return (
+                      <div key={dia.chave} className="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-800 w-32">{dia.label}</span>
+                        <div className="flex gap-1 bg-slate-200/70 p-0.5 rounded-lg self-start">
+                          {(["24h", "horario", "desativado"] as const).map((m) => (
+                            <button
+                              key={m}
+                              type="button"
+                              onClick={() =>
+                                setIaDiasResposta((prev) => ({
+                                  ...prev,
+                                  [dia.chave]: { ...prev[dia.chave], modo: m },
+                                }))
+                              }
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                                cfg.modo === m ? "bg-indigo-600 text-white" : "text-slate-600"
+                              }`}
+                            >
+                              {m === "24h" ? "24h" : m === "horario" ? "Horário" : "Desativar"}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs">
+                          {cfg.modo === "horario" ? (
+                            <>
+                              <input
+                                type="time"
+                                value={cfg.inicio}
+                                onChange={(e) =>
+                                  setIaDiasResposta((prev) => ({
+                                    ...prev,
+                                    [dia.chave]: { ...prev[dia.chave], inicio: e.target.value },
+                                  }))
+                                }
+                                className="rounded-md border border-slate-300 px-2 py-1 text-xs bg-white"
+                              />
+                              <span className="text-slate-400">até</span>
+                              <input
+                                type="time"
+                                value={cfg.fim}
+                                onChange={(e) =>
+                                  setIaDiasResposta((prev) => ({
+                                    ...prev,
+                                    [dia.chave]: { ...prev[dia.chave], fim: e.target.value },
+                                  }))
+                                }
+                                className="rounded-md border border-slate-300 px-2 py-1 text-xs bg-white"
+                              />
+                              {viraNoite && (
+                                <span className="text-[10px] text-indigo-600 font-medium hidden md:inline">
+                                  ({dia.label.split("-")[0]} → {dia.proximo.split("-")[0]})
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">
+                              {cfg.modo === "24h" ? "Atende o dia todo" : "IA desligada neste dia"}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* ETAPA 5: CONEXÃO WHATSAPP VIA CÓDIGO DE PAREAMENTO */}
-          {/* ========================================================================= */}
-          {currentStep === 5 && (
+          {/* ================= PASSO 4: AVISOS, FOLLOW-UP (MAX 5) & TESTES ================= */}
+          {step === 4 && (
             <div className="space-y-6">
-              <div className="border-b border-slate-100 pb-4">
-                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <Smartphone className="w-5 h-5 text-indigo-600" />
-                  5. Conexão Oficial do WhatsApp (Via Código)
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Conecte o WhatsApp da sua loja usando o código de 8 dígitos — direto pelo próprio celular, sem precisar de outro aparelho para ler QR Code.
-                </p>
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">4. Avisos de Leads, Follow-up & Testes</h2>
+                <p className="text-xs text-slate-500">Defina quem recebe os avisos de clientes prontos e como a IA faz o acompanhamento.</p>
               </div>
 
-              <div className="space-y-5">
-                {/* Vídeo Explicativo de Como Conectar pelo Código */}
-                <div className="p-4 sm:p-5 bg-indigo-50/50 border border-indigo-200/80 rounded-3xl space-y-3">
-                  <div className="flex items-center gap-2">
-                    <PlayCircle className="w-5 h-5 text-indigo-600 shrink-0" />
-                    <div>
-                      <h3 className="text-xs sm:text-sm font-bold text-indigo-950">
-                        Veja no vídeo rápido como conectar pelo código
-                      </h3>
-                      <p className="text-[11px] text-indigo-700/80">
-                        Passo a passo no WhatsApp: Configurações &gt; Aparelhos conectados &gt; Conectar aparelho &gt; Conectar com número de telefone.
-                      </p>
+              {/* Avisos */}
+              <div className="space-y-3 p-4 rounded-2xl border border-slate-200 bg-slate-50/50">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-slate-900">Quem recebe os avisos de Visitas e Simulações?</label>
+                  {connectedDigits && (
+                    <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded border border-slate-200 text-slate-500">
+                      IA: {whatsappNumeroConectado || whatsappTelefoneInput}
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-800 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                  <span>
+                    <strong>Atenção:</strong> o número de aviso <strong>NÃO pode ser o mesmo número conectado na IA</strong> ({whatsappNumeroConectado || whatsappTelefoneInput}). Informe o WhatsApp pessoal do gerente, dono ou dos vendedores.
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setNotificacaoModo("loja_fixo")}
+                    className={`p-3 rounded-xl border text-left cursor-pointer ${
+                      notificacaoModo === "loja_fixo"
+                        ? "border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-500"
+                        : "border-slate-200 bg-white"
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-slate-900">Números Fixos (1 ou mais)</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Ex: Gerente + Dono recebem todos os avisos ao mesmo tempo no WhatsApp.
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNotificacaoModo("roleta")}
+                    className={`p-3 rounded-xl border text-left cursor-pointer ${
+                      notificacaoModo === "roleta"
+                        ? "border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-500"
+                        : "border-slate-200 bg-white"
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <Users className="w-3.5 h-3.5 text-indigo-600" />
+                      Roleta de Vendedores
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Ex: 1º lead vai pro João, 2º vai pra Maria, 3º volta pro João (rodízio justo).
+                    </p>
+                  </button>
+                </div>
+
+                {notificacaoModo === "loja_fixo" ? (
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-700">WhatsApp(s) para receber os avisos</span>
+                      <button
+                        type="button"
+                        onClick={() => setNotificacaoWhatsappsFixos((p) => [...p, ""])}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Adicionar número
+                      </button>
                     </div>
-                  </div>
-                  <div className="rounded-2xl overflow-hidden bg-black shadow-md border border-indigo-200/60">
-                    <video
-                      src="https://cdn.artesdesignonline.com.br/temp-files/WhatsApp%20Video%202026-11-23%20at%2016.20.34.mp4"
-                      controls
-                      playsInline
-                      preload="metadata"
-                      className="w-full max-h-[380px] mx-auto"
-                    />
-                  </div>
-                </div>
-
-                {/* Campos: Nome da Instância + Número do WhatsApp da Loja */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Nome da Instância (Identificador) *
-                    </label>
-                    <input
-                      type="text"
-                      value={nomeInstancia}
-                      disabled={whatsappConectado || Boolean(instanceToken)}
-                      onChange={(e) => {
-                        setNomeInstancia(e.target.value.replace(/\s+/g, ""))
-                        setStepError(null)
-                      }}
-                      placeholder="NomeSemEspacos"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500 focus:bg-white font-mono disabled:opacity-60"
-                    />
-                    <p className="text-[11px] text-slate-400 mt-1">Identificador único do WhatsApp no servidor (sem espaços).</p>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      WhatsApp da Loja que será conectado (com DDD) *
-                    </label>
-                    <input
-                      type="text"
-                      value={whatsappConexao}
-                      disabled={whatsappConectado}
-                      onChange={(e) => {
-                        setWhatsappConexao(maskPhone(e.target.value))
-                        setStepError(null)
-                      }}
-                      placeholder="(11) 99999-9999"
-                      maxLength={15}
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500 focus:bg-white font-mono font-semibold disabled:opacity-60"
-                    />
-                    <p className="text-[11px] text-slate-400 mt-1">Número exato do WhatsApp onde a IA irá atender os clientes.</p>
-                  </div>
-                </div>
-
-                {!whatsappConectado ? (
-                  <div className="p-6 bg-slate-50 border border-slate-200 rounded-3xl text-center space-y-5">
-                    {!pairCode ? (
-                      <div className="space-y-4">
-                        <div className="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-2xl mx-auto flex items-center justify-center">
-                          <KeyRound className="w-8 h-8" />
-                        </div>
-                        <div>
-                          <h3 className="text-base font-bold text-slate-900">Gerar Código de Conexão</h3>
-                          <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
-                            Informe o número do WhatsApp acima e clique no botão para receber seu código exclusivo de 8 dígitos para digitar no WhatsApp.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleGerarCodigoConexao}
-                          disabled={generatingQr || !nomeInstancia || whatsappConexao.replace(/\D/g, "").length < 10}
-                          className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer"
-                        >
-                          {generatingQr ? (
-                            <>
-                              <RefreshCw className="w-4 h-4 animate-spin" />
-                              <span>Gerando Código de Conexão...</span>
-                            </>
-                          ) : (
-                            <>
-                              <KeyRound className="w-4 h-4" />
-                              <span>Gerar Código de Conexão</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-5">
-                        <div className="inline-flex px-3 py-1 bg-amber-50 border border-amber-200 text-amber-800 rounded-full text-xs font-bold items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                          Aguardando você digitar o código no WhatsApp...
-                        </div>
-
-                        <div className="space-y-2">
-                          <p className="text-xs font-semibold text-slate-600">
-                            Seu código de conexão para o número <strong className="font-mono text-slate-900">{whatsappConexao}</strong>:
-                          </p>
-                          <div className="p-5 bg-white border-2 border-indigo-200 rounded-2xl max-w-sm mx-auto shadow-sm space-y-3">
-                            <div className="text-3xl sm:text-4xl font-black tracking-[0.25em] text-indigo-700 font-mono select-all">
-                              {pairCode}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={handleCopyPairCode}
-                              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors cursor-pointer"
-                            >
-                              {copiedCode ? (
-                                <>
-                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                                  <span className="text-emerald-700">Código Copiado!</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="w-3.5 h-3.5" />
-                                  <span>Copiar Código</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="text-left max-w-md mx-auto bg-white border border-slate-200 rounded-2xl p-4 text-xs text-slate-700 space-y-1.5">
-                          <p className="font-bold text-slate-900 mb-1">Como digitar no WhatsApp:</p>
-                          <p>1. Abra o <strong>WhatsApp</strong> no celular da loja</p>
-                          <p>2. Toque em <strong>Configurações</strong> (ou 3 pontinhos) &gt; <strong>Aparelhos conectados</strong></p>
-                          <p>3. Toque em <strong>Conectar aparelho</strong></p>
-                          <p>4. Toque em <strong>Conectar com número de telefone</strong> (na parte de baixo) e digite o código acima</p>
-                        </div>
-
-                        <div className="pt-1 flex flex-col sm:flex-row justify-center gap-2">
-                          <button
-                            type="button"
-                            onClick={handleVerificarConexao}
-                            disabled={checkingStatus}
-                            className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
-                          >
-                            {checkingStatus ? (
-                              <>
-                                <RefreshCw className="w-4 h-4 animate-spin" />
-                                <span>Verificando conexão...</span>
-                              </>
-                            ) : (
-                              <span>Já Digitei o Código! Verificar Conexão</span>
+                    {notificacaoWhatsappsFixos.map((num, idx) => {
+                      const isSameAsIa = Boolean(connectedDigits && normPhoneDigits(num) === connectedDigits)
+                      return (
+                        <div key={idx} className="space-y-1">
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={num}
+                              onChange={(e) =>
+                                setNotificacaoWhatsappsFixos((p) =>
+                                  p.map((item, i) => (i === idx ? maskPhone(e.target.value) : item))
+                                )
+                              }
+                              placeholder="(11) 99999-9999"
+                              className={`flex-1 rounded-xl border px-3 py-2 text-sm font-mono bg-white ${
+                                isSameAsIa ? "border-red-500 ring-1 ring-red-400" : "border-slate-300"
+                              }`}
+                            />
+                            {notificacaoWhatsappsFixos.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setNotificacaoWhatsappsFixos((p) => p.filter((_, i) => i !== idx))}
+                                className="p-2 text-slate-400 hover:text-red-600 cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
                             )}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={handleGerarCodigoConexao}
-                            disabled={generatingQr}
-                            className="px-4 py-2.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium rounded-xl transition-all cursor-pointer"
-                          >
-                            Gerar Novo Código
-                          </button>
+                          </div>
+                          {isSameAsIa && (
+                            <p className="text-[11px] text-red-600 font-semibold">
+                              Este número é o mesmo da IA! Use outro telefone.
+                            </p>
+                          )}
                         </div>
-                      </div>
-                    )}
+                      )
+                    })}
                   </div>
                 ) : (
-                  <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-3xl text-center space-y-3">
-                    <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-2xl mx-auto flex items-center justify-center">
-                      <CheckCircle2 className="w-8 h-8" />
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-700">Vendedores na Roleta</span>
+                      <button
+                        type="button"
+                        onClick={() => setNotificacaoVendedores((p) => [...p, { nome: "", telefone: "" }])}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Adicionar vendedor
+                      </button>
                     </div>
-                    <h3 className="text-base font-bold text-emerald-950">WhatsApp Conectado com Sucesso!</h3>
-                    <p className="text-xs text-emerald-700 max-w-sm mx-auto">
-                      A instância está ativa e pronta para operar. Você já pode finalizar a configuração!
-                    </p>
+                    {notificacaoVendedores.map((v, idx) => {
+                      const isSameAsIa = Boolean(connectedDigits && normPhoneDigits(v.telefone) === connectedDigits)
+                      return (
+                        <div key={idx} className="space-y-1">
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={v.nome}
+                              onChange={(e) =>
+                                setNotificacaoVendedores((p) =>
+                                  p.map((item, i) => (i === idx ? { ...item, nome: e.target.value } : item))
+                                )
+                              }
+                              placeholder="Nome do vendedor"
+                              className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
+                            />
+                            <input
+                              type="text"
+                              value={v.telefone}
+                              onChange={(e) =>
+                                setNotificacaoVendedores((p) =>
+                                  p.map((item, i) => (i === idx ? { ...item, telefone: maskPhone(e.target.value) } : item))
+                                )
+                              }
+                              placeholder="(11) 99999-9999"
+                              className={`flex-1 rounded-xl border px-3 py-2 text-xs font-mono bg-white ${
+                                isSameAsIa ? "border-red-500 ring-1 ring-red-400" : "border-slate-300"
+                              }`}
+                            />
+                            {notificacaoVendedores.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setNotificacaoVendedores((p) => p.filter((_, i) => i !== idx))}
+                                className="p-2 text-slate-400 hover:text-red-600 cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                          {isSameAsIa && (
+                            <p className="text-[11px] text-red-600 font-semibold">
+                              Este número é o mesmo da IA! Use outro telefone.
+                            </p>
+                          )}
+                        </div>
+                      )
+                    })}
                   </div>
                 )}
               </div>
+
+              {/* Follow-up (ativo por padrão, máx 5 etapas) */}
+              <div className="space-y-3 p-4 rounded-2xl border border-slate-200 bg-slate-50/50">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">Follow-up Automático (até 5 etapas)</p>
+                    <p className="text-[11px] text-slate-500">Reengaja leads que pararam de responder.</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={followupAtivo}
+                      onChange={(e) => setFollowupAtivo(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-10 h-5 bg-slate-300 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600" />
+                  </label>
+                </div>
+
+                {followupAtivo && (
+                  <div className="space-y-2.5 pt-2">
+                    <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={followupNaoEnviarMadrugada}
+                        onChange={(e) => setFollowupNaoEnviarMadrugada(e.target.checked)}
+                        className="rounded border-slate-300 text-indigo-600"
+                      />
+                      <span>Não enviar follow-up de madrugada (entre 22h e 08h)</span>
+                    </label>
+
+                    <div className="space-y-2">
+                      {followupEtapas.map((etapa, idx) => (
+                        <div key={etapa.id} className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-xs">
+                              <span className="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center">
+                                {idx + 1}
+                              </span>
+                              <span className="font-semibold text-slate-700">Após</span>
+                              <input
+                                type="number"
+                                min={1}
+                                value={etapa.tempo_valor}
+                                onChange={(e) =>
+                                  setFollowupEtapas((p) =>
+                                    p.map((it, i) => (i === idx ? { ...it, tempo_valor: Math.max(1, Number(e.target.value) || 1) } : it))
+                                  )
+                                }
+                                className="w-16 rounded-md border border-slate-300 px-2 py-1 text-xs text-center"
+                              />
+                              <select
+                                value={etapa.tempo_unidade}
+                                onChange={(e) =>
+                                  setFollowupEtapas((p) =>
+                                    p.map((it, i) => (i === idx ? { ...it, tempo_unidade: e.target.value as any } : it))
+                                  )
+                                }
+                                className="rounded-md border border-slate-300 px-2 py-1 text-xs bg-white"
+                              >
+                                <option value="minutos">Minutos</option>
+                                <option value="horas">Horas</option>
+                                <option value="dias">Dias</option>
+                              </select>
+                            </div>
+                            {followupEtapas.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setFollowupEtapas((p) => p.filter((_, i) => i !== idx))}
+                                className="text-slate-400 hover:text-red-600 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={etapa.instrucao_ia}
+                            onChange={(e) =>
+                              setFollowupEtapas((p) =>
+                                p.map((it, i) => (i === idx ? { ...it, instrucao_ia: e.target.value } : it))
+                              )
+                            }
+                            className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700"
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    {followupEtapas.length < 5 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFollowupEtapas((p) =>
+                            p.length >= 5
+                              ? p
+                              : [
+                                  ...p,
+                                  {
+                                    id: `fu-${Date.now()}`,
+                                    ordem: p.length + 1,
+                                    tempo_valor: 1,
+                                    tempo_unidade: "dias",
+                                    tipo_mensagem: "ia_contextual",
+                                    instrucao_ia: "Reengajamento consultivo convidando para conhecer o veículo.",
+                                    mensagem_fixa: "Olá {nome}! Ainda tem interesse no veículo?",
+                                  },
+                                ]
+                          )
+                        }
+                        className="text-xs font-semibold text-indigo-600 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Adicionar etapa ({followupEtapas.length}/5)
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Números Autorizados para Teste */}
+              <div className="space-y-3 p-4 rounded-2xl border border-slate-200 bg-slate-50/50">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                  <p className="text-xs font-bold text-slate-900">Números Autorizados para Teste da IA</p>
+                </div>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  <strong>Como funciona:</strong> sua IA inicia <strong>desligada para o público geral</strong> por segurança. Enquanto estiver desligada, ela responderá <strong>apenas</strong> para os telefones cadastrados abaixo para você testar tudo antes de liberar!
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={novoNumeroTeste}
+                    onChange={(e) => setNovoNumeroTeste(maskPhone(e.target.value))}
+                    placeholder="(DDD) 9XXXX-XXXX"
+                    className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (novoNumeroTeste.replace(/\D/g, "").length >= 10) {
+                        if (!iaNumerosTeste.includes(novoNumeroTeste)) {
+                          setIaNumerosTeste((p) => [...p, novoNumeroTeste])
+                        }
+                        setNovoNumeroTeste("")
+                      }
+                    }}
+                    className="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-200 cursor-pointer"
+                  >
+                    + Adicionar
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {iaNumerosTeste.map((n) => (
+                    <span
+                      key={n}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-indigo-200 text-xs font-mono text-indigo-700"
+                    >
+                      {n}
+                      <button
+                        type="button"
+                        onClick={() => setIaNumerosTeste((p) => p.filter((x) => x !== n))}
+                        className="text-slate-400 hover:text-red-600 cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
 
-          {/* Navegação Entre Etapas */}
-          <div className="pt-6 border-t border-slate-100 flex items-center justify-between">
-            {currentStep > 1 ? (
+          {/* Navegação do Formulário */}
+          <div className="pt-5 border-t border-slate-100 flex items-center justify-between gap-3">
+            {step > 1 ? (
               <button
                 type="button"
-                onClick={() => {
-                  setStepError(null)
-                  setCurrentStep(prev => prev - 1)
-                  window.scrollTo({ top: 0, behavior: "smooth" })
-                }}
-                className="px-5 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+                onClick={prevStep}
+                className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold flex items-center gap-1.5 hover:bg-slate-50 cursor-pointer"
               >
-                <ChevronLeft className="w-4 h-4" />
-                Voltar
+                <ChevronLeft className="w-4 h-4" /> Voltar
               </button>
-            ) : <div />}
+            ) : (
+              <div />
+            )}
 
-            {currentStep < 5 ? (
+            {step < 4 ? (
               <button
                 type="button"
-                onClick={handleNextStep}
-                className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+                onClick={nextStep}
+                className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
-                Próximo Passo
-                <ChevronRight className="w-4 h-4" />
+                Avançar <ChevronRight className="w-4 h-4" />
               </button>
             ) : (
               <button
-                type="button"
-                onClick={handleSubmitFinal}
-                disabled={submitting || !whatsappConectado}
-                className="px-7 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
+                type="submit"
+                disabled={submitting}
+                className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
               >
                 {submitting ? (
                   <>
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Finalizando Configuração...</span>
+                    <RefreshCw className="w-4 h-4 animate-spin" /> Criando sua conta...
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Concluir Onboarding da Loja</span>
+                    <CheckCircle2 className="w-4 h-4" /> Finalizar e Criar Minha IA
                   </>
                 )}
               </button>
             )}
           </div>
-
-        </div>
-
+        </form>
       </div>
     </div>
   )

@@ -273,6 +273,30 @@ export async function listZinixLegalEntities(): Promise<ZinixLegalEntity[]> {
   }))
 }
 
+export async function createZinixLegalEntity(payload: {
+  cnpj: string
+  legal_name: string
+  trade_name?: string
+  email?: string
+  phone?: string
+  address?: {
+    postal_code?: string
+    street?: string
+    number?: string
+    complement?: string
+    district?: string
+    city?: string
+    state?: string
+  } | null
+}): Promise<ZinixLegalEntityDetails | null> {
+  const json = await zinixRequest<{ data?: ZinixLegalEntityDetails }>(
+    "POST",
+    "/legal-entities",
+    payload
+  )
+  return json?.data || null
+}
+
 export async function listZinixBanks(legalEntityId: string): Promise<ZinixAvailableBank[]> {
   const q = new URLSearchParams({ legal_entity_id: legalEntityId })
   const json = await zinixRequest<{ data?: any[] }>("GET", `/banks?${q.toString()}`)

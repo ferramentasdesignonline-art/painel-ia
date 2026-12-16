@@ -165,100 +165,328 @@ export async function POST(request: Request, { params }: { params: { token: stri
       })
       const data = await res.json()
       const connected = Boolean(data?.status?.connected)
+      const ownerPhone =
+        data?.instance?.owner ||
+        data?.status?.jid?.split("@")?.[0] ||
+        null
 
       if (connected) {
         await updateNocoDBOnboarding(onboarding.token || params.token, {
           whatsapp_conectado: true,
         })
-        // IMPORTANTE: NÃO criar etiquetas automaticamente aqui!
-        // Logo após a conexão inicial, a Uazapi ainda não terminou de sincronizar
-        // as etiquetas antigas do aparelho (appState). Enviar labelid="new" antes
-        // do sync completo faz a Uazapi reutilizar IDs 1..20 e sobrescrever/renomear
-        // as etiquetas que o cliente já tinha no WhatsApp Business.
       }
 
       return NextResponse.json({
         connected,
+        owner: ownerPhone ? String(ownerPhone).replace(/\D/g, "") : null,
         raw: data,
       })
     }
 
-    // 3. Ação para submeter o formulário completo
+    // 3. Ação para submeter o formulário completo e provisionar o cliente automaticamente
     if (action === "submit") {
       const {
         nome_empresa,
+        razao_social,
+        cnpj,
         email_acesso,
+        senha_acesso,
         nome_ia,
         instagram,
+        site,
+        falar_assistente_virtual = true,
         endereco,
         horarios,
-        sistema_estoque,
-        acesso_crm,
-        simulacao_bancos,
-        bancos,
-        whatsapp_avisos,
+        ia_dias_resposta,
+        notificacao_modo = "loja_fixo",
+        notificacao_whatsapps_fixos,
+        notificacao_vendedores,
+        followup_config,
+        ia_numeros_teste,
         instancia_whatsapp,
+        whatsapp_token,
         whatsapp_conectado,
+        whatsapp_numero_conectado,
+        ativar_modulo_bancario = true,
       } = body
 
       if (!nome_empresa?.trim()) {
-        return NextResponse.json({ error: "Nome da concessionária é obrigatório." }, { status: 400 })
+        return NextResponse.json({ error: "Nome fantasia da concessionária é obrigatório." }, { status: 400 })
       }
-
       if (!email_acesso?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email_acesso).trim())) {
-        return NextResponse.json({ error: "E-mail válido para acesso ao painel CRM é obrigatório." }, { status: 400 })
+        return NextResponse.json({ error: "E-mail válido para acesso ao painel é obrigatório." }, { status: 400 })
       }
-
+      if (!senha_acesso?.trim() || String(senha_acesso).trim().length < 6) {
+        return NextResponse.json({ error: "A senha de acesso ao painel deve ter no mínimo 6 caracteres." }, { status: 400 })
+      }
+      if (!whatsapp_conectado) {
+        return NextResponse.json({ error: "É obrigatório conectar o WhatsApp para concluir." }, { status: 400 })
+      }
       if (!nome_ia?.trim()) {
         return NextResponse.json({ error: "Nome da atendente IA é obrigatório." }, { status: 400 })
       }
-
       if (!instagram?.trim()) {
         return NextResponse.json({ error: "Instagram da concessionária é obrigatório." }, { status: 400 })
       }
 
-      if (!whatsapp_avisos?.trim()) {
-        return NextResponse.json({ error: "WhatsApp de avisos é obrigatório." }, { status: 400 })
+      // Validação dos avisos (e trava contra repetir o mesmo número conectado na Uazapi)
+      const normDigits = (val: string) => {
+        const d = String(val || "").replace(/\D/g, "")
+        return d.startsWith("55") && d.length >= 12 ? d.slice(2) : d
+      }
+      const connectedDigits = normDigits(whatsapp_numero_conectado || "")
+
+      const fixosList: string[] = Array.isArray(notificacao_whatsapps_fixos)
+        ? notificacao_whatsapps_fixos.map((n: any) => String(n || "").trim()).filter(Boolean)
+        : []
+      const vendedoresList: Array<{ nome: string; telefone: string }> = Array.isArray(notificacao_vendedores)
+        ? notificacao_vendedores
+            .map((v: any) => ({
+              nome: String(v?.nome || "").trim(),
+              telefone: String(v?.telefone || "").trim(),
+            }))
+            .filter((v) => v.nome || v.telefone)
+        : []
+
+      if (notificacao_modo === "roleta") {
+        if (vendedoresList.length === 0 || vendedoresList.some((v) => normDigits(v.telefone).length < 10)) {
+          return NextResponse.json({ error: "Cadastre pelo menos 1 vendedor com WhatsApp válido na roleta." }, { status: 400 })
+        }
+        if (connectedDigits && vendedoresList.some((v) => normDigits(v.telefone) === connectedDigits)) {
+          return NextResponse.json(
+            { error: "O número conectado na IA não pode ser usado nos avisos de vendedores. Informe um número diferente." },
+            { status: 400 }
+          )
+        }
+      } else {
+        if (fixosList.length === 0 || fixosList.some((n) => normDigits(n).length < 10)) {
+          return NextResponse.json({ error: "Informe pelo menos 1 WhatsApp válido para receber os avisos." }, { status: 400 })
+        }
+        if (connectedDigits && fixosList.some((n) => normDigits(n) === connectedDigits)) {
+          return NextResponse.json(
+            { error: "O número conectado na IA não pode ser o mesmo número dos avisos. Informe um telefone diferente." },
+            { status: 400 }
+          )
+        }
       }
 
-      if (!whatsapp_conectado) {
-        return NextResponse.json({ error: "É obrigatório conectar o WhatsApp para concluir o onboarding." }, { status: 400 })
+      const cleanEmail = String(email_acesso).trim().toLowerCase()
+      const cleanNome = String(nome_empresa).trim()
+      const slug = cleanNome
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)+/g, "")
+
+      const cleanInstancia = String(instancia_whatsapp || onboarding.instancia_whatsapp || slug).trim()
+
+      // Limita Follow-up a no máximo 5 etapas
+      const sanitizedFollowup = followup_config
+        ? {
+            ativo: followup_config.ativo !== false,
+            nao_enviar_madrugada: followup_config.nao_enviar_madrugada !== false,
+            etapas: (Array.isArray(followup_config.etapas) ? followup_config.etapas : [])
+              .slice(0, 5)
+              .map((e: any, idx: number) => ({
+                ...e,
+                id: e.id || `fu-${idx + 1}`,
+                ordem: idx + 1,
+                tempo_valor: Math.max(1, Number(e.tempo_valor) || 1),
+                tempo_unidade: e.tempo_unidade || "horas",
+                tipo_mensagem: e.tipo_mensagem || "ia_contextual",
+              })),
+          }
+        : null
+
+      const testNumbers: string[] = Array.isArray(ia_numeros_teste) && ia_numeros_teste.length > 0
+        ? ia_numeros_teste.map((n: any) => String(n).trim()).filter(Boolean)
+        : ["(11) 93915-1925"]
+
+      // 3A. Criar loja bancária automaticamente (100% white-label) se CNPJ informado
+      let idLojaBancaria: string | null = null
+      const cnpjDigits = String(cnpj || "").replace(/\D/g, "")
+      if (ativar_modulo_bancario && cnpjDigits.length === 14) {
+        try {
+          const { createZinixLegalEntity } = await import("@/lib/zinix/api")
+          const entity = await createZinixLegalEntity({
+            cnpj: cnpjDigits,
+            legal_name: String(razao_social || cleanNome).trim(),
+            trade_name: cleanNome,
+            email: cleanEmail,
+            phone: fixosList[0] ? normDigits(fixosList[0]) : undefined,
+            address: endereco
+              ? {
+                  postal_code: String(endereco.cep || "").replace(/\D/g, "") || undefined,
+                  street: endereco.rua || undefined,
+                  number: endereco.numero || undefined,
+                  complement: endereco.complemento || undefined,
+                  district: endereco.bairro || undefined,
+                  city: endereco.cidade || undefined,
+                  state: endereco.estado || undefined,
+                }
+              : null,
+          })
+          if (entity?.id) {
+            idLojaBancaria = entity.id
+          }
+        } catch (bankErr) {
+          console.warn("[Onboarding] Aviso ao criar loja bancária automática:", bankErr)
+        }
       }
 
-      if (sistema_estoque === "Não possui") {
-        const veics = body.veiculos_iniciais
-        if (!Array.isArray(veics) || veics.length === 0) {
-          return NextResponse.json({ error: "É obrigatório cadastrar pelo menos 1 veículo quando não possui CRM de estoque." }, { status: 400 })
+      // 3B. Criar cliente completo no NocoDB com tabelas unificadas fixas
+      const { createNocoDBCliente, criarFunilPadraoNocoDB, updateNocoDBCliente } = await import("@/lib/nocodb/sistema")
+      const { DEFAULT_JS_SIMULACAO_ZINIX } = await import("@/lib/zinix/js-simulacao-template")
+      const { createClient } = await import("@supabase/supabase-js")
+
+      let resolvedWhatsappToken = whatsapp_token ? String(whatsapp_token).trim() : null
+      try {
+        const { fetchAllUazapiInstances, configureUazapiWebhook, IA_CONCESSIONARIA_WEBHOOK_URL } = await import("@/lib/wacloud/uazapi")
+        if (!resolvedWhatsappToken && cleanInstancia) {
+          const allUaz = await fetchAllUazapiInstances()
+          const found = allUaz.find((u: any) => String(u?.name || "").trim().toLowerCase() === cleanInstancia.toLowerCase())
+          if (found?.token) resolvedWhatsappToken = found.token
+        }
+        if (resolvedWhatsappToken) {
+          await configureUazapiWebhook(resolvedWhatsappToken, IA_CONCESSIONARIA_WEBHOOK_URL).catch(() => {})
+        }
+      } catch {}
+
+      const nocoClient = await createNocoDBCliente({
+        nome: cleanNome,
+        slug,
+        email: cleanEmail,
+        senha: String(senha_acesso).trim(),
+        active: true,
+        tipo_atendimento: "com_ia",
+        tabela_leads: "ia_concessionarias_leads",
+        tabela_bloqueios: "ia_concessionarias_bloqueio_de_mensagens",
+        tabela_memoria: "ia_concessionarias_memoria_mensagem",
+        tabela_estoque: "ia_concessionarias_estoque",
+        supabase_url: "nocodb",
+        nome_instancia: cleanInstancia,
+        whatsapp_instancia: cleanInstancia,
+        whatsapp_token: resolvedWhatsappToken,
+        ia_ativa: false, // Sempre inicia pausada por segurança
+        ia_configurada: true,
+        ia_nome: String(nome_ia).trim(),
+        ia_instagram: String(instagram).trim(),
+        ia_site: site ? String(site).trim() : null,
+        ia_falar_assistente_virtual: Boolean(falar_assistente_virtual),
+        ia_endereco: endereco || null,
+        ia_horarios: horarios || null,
+        ia_dias_resposta: ia_dias_resposta || null,
+        notificacao_modo: notificacao_modo === "roleta" ? "roleta" : "loja_fixo",
+        notificacao_whatsapp: notificacao_modo === "roleta" ? null : fixosList.join(", "),
+        notificacao_vendedores: notificacao_modo === "roleta" ? vendedoresList : null,
+        followup_config: sanitizedFollowup,
+        followup_modo: "ia_contextual",
+        ia_numeros_teste: testNumbers,
+        modulo_zinix_habilitado: Boolean(idLojaBancaria),
+        id_loja_zinix: idLojaBancaria,
+        js_simulacao_zinix: idLojaBancaria ? DEFAULT_JS_SIMULACAO_ZINIX : null,
+      })
+
+      const clientIdRef = nocoClient?.Id || nocoClient?.id
+
+      if (clientIdRef) {
+        await criarFunilPadraoNocoDB(clientIdRef).catch(() => {})
+
+        // Gerar prompt oficial inicial
+        try {
+          const { syncClientePrompt } = await import("@/lib/ia/prompt-builder")
+          await syncClientePrompt(clientIdRef)
+        } catch {}
+
+        // Criar usuário Auth no Supabase para login no painel
+        try {
+          const supabaseAdmin = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.SUPABASE_SERVICE_ROLE_KEY!,
+            { auth: { autoRefreshToken: false, persistSession: false } }
+          )
+          await supabaseAdmin.auth.admin.createUser({
+            email: cleanEmail,
+            password: String(senha_acesso).trim(),
+            email_confirm: true,
+          })
+        } catch {}
+
+        // 3C. Disparar webhook n8n para provisionar projeto/API OpenAI
+        try {
+          const origin = new URL(request.url).origin
+          const secret = process.env.ONBOARDING_CALLBACK_SECRET || process.env.ESTOQUE_SYNC_SECRET || "autodesign-estoque-sync-2026"
+          const callbackUrl = `${origin}/api/onboarding/openai-callback?secret=${encodeURIComponent(secret)}`
+          const openaiRes = await fetch("https://n8n-webhook.vpsdesignonline.com.br/webhook/cria-api-openai-cliente", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              cliente_id: clientIdRef,
+              nome_empresa: cleanNome,
+              slug,
+              instancia: cleanInstancia,
+              callback_url: callbackUrl,
+            }),
+          })
+          if (openaiRes.ok) {
+            const oaiData = await openaiRes.json().catch(() => null)
+            const apiKey = oaiData?.openai_token || oaiData?.llm_api_key || oaiData?.api_key
+            if (apiKey) {
+              await updateNocoDBCliente(clientIdRef, {
+                openai_token: String(apiKey).trim(),
+                llm_api_key: String(apiKey).trim(),
+                ...(oaiData["gpt-4o-mini"] ? { "gpt-4o-mini": oaiData["gpt-4o-mini"] } : {}),
+                ...(oaiData["gpt-4.1-mini"] ? { "gpt-4.1-mini": oaiData["gpt-4.1-mini"] } : {}),
+                ...(oaiData["gpt-4o"] ? { "gpt-4o": oaiData["gpt-4o"] } : {}),
+                ...(oaiData["gpt-5.4"] ? { "gpt-5.4": oaiData["gpt-5.4"] } : {}),
+                ...(oaiData["gpt-5.4-mini"] ? { "gpt-5.4-mini": oaiData["gpt-5.4-mini"] } : {}),
+              })
+            }
+          }
+        } catch (oaiErr) {
+          console.warn("[Onboarding] Aviso ao chamar webhook OpenAI:", oaiErr)
         }
       }
 
       const respostas = {
-        nome_empresa,
-        email_acesso: String(email_acesso).trim().toLowerCase(),
+        nome_empresa: cleanNome,
+        razao_social: razao_social || cleanNome,
+        cnpj: cnpj || "",
+        email_acesso: cleanEmail,
         nome_ia,
         instagram,
+        site: site || "",
+        falar_assistente_virtual: Boolean(falar_assistente_virtual),
         endereco,
         horarios,
-        sistema_estoque,
-        veiculos_iniciais: body.veiculos_iniciais || [],
-        acesso_crm,
-        simulacao_bancos,
-        bancos,
-        whatsapp_avisos,
-        instancia_whatsapp,
+        ia_dias_resposta,
+        notificacao_modo,
+        notificacao_whatsapps_fixos: fixosList,
+        notificacao_vendedores: vendedoresList,
+        followup_config: sanitizedFollowup,
+        ia_numeros_teste: testNumbers,
+        instancia_whatsapp: cleanInstancia,
+        cliente_id_criado: clientIdRef || null,
+        id_loja_bancaria: idLojaBancaria,
       }
 
       const updated = await updateNocoDBOnboarding(onboarding.token || params.token, {
         status: "concluido",
         nome_ia: nome_ia || null,
-        whatsapp_avisos: whatsapp_avisos || null,
-        instancia_whatsapp: instancia_whatsapp || null,
+        whatsapp_avisos: fixosList[0] || vendedoresList[0]?.telefone || null,
+        instancia_whatsapp: cleanInstancia,
         whatsapp_conectado: true,
         respostas_json: respostas,
         concluido_em: new Date().toISOString(),
       })
 
-      return NextResponse.json({ success: true, onboarding: updated })
+      return NextResponse.json({
+        success: true,
+        onboarding: updated,
+        cliente_id: clientIdRef,
+        loja_bancaria_criada: Boolean(idLojaBancaria),
+      })
     }
 
     return NextResponse.json({ error: "Ação inválida" }, { status: 400 })
