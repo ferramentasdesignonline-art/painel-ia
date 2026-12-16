@@ -40,12 +40,30 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Cliente não encontrado." }, { status: 404 })
     }
 
-    const apiKey = body?.openai_token || body?.llm_api_key || body?.api_key || null
+    const apiKey = body?.openai_token || body?.api_openai || body?.llm_api_key || body?.api_key || null
     const updatePayload: Record<string, any> = {}
 
     if (apiKey) {
       updatePayload.openai_token = String(apiKey).trim()
       updatePayload.llm_api_key = String(apiKey).trim()
+    }
+
+    if (body?.modelos) {
+      const listaModelos: string[] = Array.isArray(body.modelos)
+        ? body.modelos.map((m: any) => String(m?.model_name || m || "").trim()).filter(Boolean)
+        : String(body.modelos)
+            .split(/[\n,]+/)
+            .map((m) => m.trim())
+            .filter(Boolean)
+
+      for (const m of listaModelos) {
+        const lower = m.toLowerCase()
+        if (lower.includes("4.1-mini")) updatePayload["gpt-4.1-mini"] = m
+        else if (lower.includes("4o-mini")) updatePayload["gpt-4o-mini"] = m
+        else if (lower.includes("5.4-mini")) updatePayload["gpt-5.4-mini"] = m
+        else if (lower.includes("5.4")) updatePayload["gpt-5.4"] = m
+        else if (lower.includes("4o")) updatePayload["gpt-4o"] = m
+      }
     }
     if (body["gpt-4o-mini"] !== undefined || body.gpt_4o_mini !== undefined) {
       updatePayload["gpt-4o-mini"] = body["gpt-4o-mini"] ?? body.gpt_4o_mini
