@@ -1657,6 +1657,127 @@ async function fetchRota10Motos(config: EstoqueSyncConfig): Promise<VeiculoUnifi
 }
 
 // ============================================================================
+// 12. XML PRÓPRIO (<estoque><veiculo> — ex: Prosperità / Fecho App)
+// ============================================================================
+async function fetchXmlProprio(config: EstoqueSyncConfig): Promise<VeiculoUnificado[]> {
+  const xmlUrl = cleanStr(config.xml_proprio_url)
+  if (!xmlUrl) {
+    throw new Error("XML Próprio: informe a URL completa do arquivo XML (ex: https://prosperitacollection.com.br/estoque.xml).")
+  }
+
+  const res = await fetchWithTimeout(
+    xmlUrl,
+    {
+      method: "GET",
+      headers: {
+        Accept: "application/xml, text/xml, */*",
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      },
+      cache: "no-store",
+    },
+    25000
+  )
+
+  if (!res.ok) {
+    throw new Error(`XML Próprio falhou (HTTP ${res.status}) em ${xmlUrl}`)
+  }
+
+  const xml = await res.text()
+  const blocks = xml.match(/<veiculo\b[^>]*>[\s\S]*?<\/veiculo>/gi) || []
+
+  const decodeXml = (s: string) =>
+    s
+      .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&apos;/g, "'")
+      .trim()
+
+  const getTag = (block: string, tag: string): string => {
+    const m = block.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"))
+    return m ? decodeXml(m[1]) : ""
+  }
+
+  const getAllTags = (block: string, tag: string): string[] => {
+    const re = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, "gi")
+    const out: string[] = []
+    let m: RegExpExecArray | null
+    while ((m = re.exec(block)) !== null) {
+      const val = decodeXml(m[1])
+      if (val) out.push(val)
+    }
+    return out
+  }
+
+  const formatColor = (c: string) => {
+    const s = cleanStr(c)
+    if (!s) return ""
+    return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
+  }
+
+  const mapTipo = (cat: string, modelo: string): string => {
+    const c = cat.toLowerCase()
+    if (c.includes("moto")) return "Moto"
+    if (c.includes("caminh")) return c.includes("onete") ? "Caminhonete" : "Caminhão"
+    if (/pick-?up|picape|s10|hilux|ranger|amarok|l200|frontier|strada|toro|saveiro|montana/i.test(modelo)) {
+      return "Caminhonete"
+    }
+    return "Carro"
+  }
+
+  const results: VeiculoUnificado[] = []
+
+  for (const block of blocks) {
+    const situacao = getTag(block, "situacao").toLowerCase()
+    if (situacao && ["vendido", "indisponivel", "inativo", "removido"].includes(situacao)) {
+      continue
+    }
+
+    const id = getTag(block, "id") || getTag(block, "codigo")
+    const marca = getTag(block, "marca")
+    const modelo = getTag(block, "modelo")
+    const versao = getTag(block, "versao")
+    const anoFab = getTag(block, "ano_fabricacao")
+    const anoMod = getTag(block, "ano_modelo") || getTag(block, "ano")
+    const ano = anoMod || anoFab
+    const cor = formatColor(getTag(block, "cor"))
+    const km = normalizeKm(getTag(block, "km") || getTag(block, "quilometragem"))
+    const combustivel = getTag(block, "combustivel")
+    const cambio = getTag(block, "cambio")
+    const preco = normalizePrice(getTag(block, "preco") || getTag(block, "valor"))
+    const categoria = getTag(block, "categoria")
+    const fotos = getAllTags(block, "foto")
+    const opcionais = getAllTags(block, "opcional")
+    const tipo = mapTipo(categoria, `${marca} ${modelo}`)
+    const subcategoria = getTag(block, "subcategoria") || (tipo === "Moto" ? "Moto" : "")
+
+    if (!id || (!marca && !modelo)) continue
+
+    results.push({
+      chave_externa: id,
+      marca,
+      modelo,
+      versao,
+      ano,
+      cor,
+      quilometragem: km,
+      combustivel,
+      cambio,
+      valor_venda: preco,
+      fotos,
+      opcionais,
+      subcategoria,
+      tipo,
+    })
+  }
+
+  return results
+}
+
+// ============================================================================
 // DISPATCHER PRINCIPAL
 // ============================================================================
 export async function fetchInventoryByConnector(
@@ -1686,6 +1807,8 @@ export async function fetchInventoryByConnector(
       return fetchIceSistemas(config, clienteId)
     case "rota10_motos":
       return fetchRota10Motos(config)
+    case "xml_proprio":
+      return fetchXmlProprio(config)
     case "crm":
     default:
       return []

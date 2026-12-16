@@ -19,6 +19,7 @@ export type EstoqueSyncProvider =
   | "olx"
   | "ice_sistemas"
   | "rota10_motos"
+  | "xml_proprio"
 
 export interface EstoqueSyncResumo {
   total_origem: number
@@ -80,6 +81,9 @@ export interface EstoqueSyncConfig {
 
   // --- Rota 10 Motos / API Catálogo Motos (/api/v1/motorcycles) ---
   rota10_motos_url?: string
+
+  // --- XML Próprio (/estoque.xml — ex: Prosperità / Fecho App) ---
+  xml_proprio_url?: string
 
   // --- Metadados de execução ---
   ultima_sync_em?: string | null
@@ -182,6 +186,12 @@ export const ESTOQUE_PROVIDERS: Array<{
     label: "Rota 10 Motos (API /api/v1/motorcycles)",
     shortLabel: "Rota 10 Motos",
     description: "Sincroniza motos, ficha técnica e fotos direto da API JSON /api/v1/motorcycles com paginação automática (50 por página).",
+  },
+  {
+    value: "xml_proprio",
+    label: "XML Próprio (/estoque.xml — Site / Fecho)",
+    shortLabel: "XML Próprio",
+    description: "Sincroniza veículos direto de um feed XML próprio no formato <estoque><veiculo> (ex: prosperitacollection.com.br/estoque.xml).",
   },
 ]
 

@@ -614,6 +614,27 @@ export function EstoqueSyncConfigCard({
             </div>
           )}
 
+          {/* 12. XML Próprio (/estoque.xml — Site / Fecho) */}
+          {provider === "xml_proprio" && (
+            <div className="space-y-2">
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                  URL do Feed XML (/estoque.xml) *
+                </label>
+                <input
+                  type="url"
+                  value={value.xml_proprio_url || ""}
+                  onChange={(e) => updateField({ xml_proprio_url: e.target.value })}
+                  placeholder="https://prosperitacollection.com.br/estoque.xml"
+                  className="block w-full rounded-md border-gray-300 text-xs p-2 border bg-white font-mono"
+                />
+              </div>
+              <p className="text-[10px] text-gray-500">
+                Cole a URL do feed XML no padrão <code className="font-mono">&lt;estoque&gt;&lt;veiculo&gt;</code>. Extrai automaticamente veículos disponíveis, fotos, preço, km, ano, cor, combustível e tipo (Carro/Moto/Caminhonete).
+              </p>
+            </div>
+          )}
+
           {/* Rodapé: Status da última sync + Botão Sincronizar Agora (na tela de edição) */}
           <div className="pt-2 border-t border-indigo-100/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-[11px] text-gray-600 space-y-0.5">
