@@ -229,6 +229,10 @@ export default function OnboardingPage() {
   const [followupEtapas, setFollowupEtapas] = useState<FollowupEtapa[]>(DEFAULT_FOLLOWUP_ETAPAS)
   const [iaNumerosTeste, setIaNumerosTeste] = useState<string[]>(["(11) 93915-1925"])
   const [novoNumeroTeste, setNovoNumeroTeste] = useState("")
+  const [ativarSimulacao, setAtivarSimulacao] = useState(true)
+  const [simulacaoRespostaCliente, setSimulacaoRespostaCliente] = useState<
+    "bancos_aprovados" | "vendedor_contato" | "aprovada_todas"
+  >("bancos_aprovados")
 
   useEffect(() => {
     const fetchOnboarding = async () => {
@@ -507,7 +511,8 @@ export default function OnboardingPage() {
             etapas: followupEtapas.slice(0, 5),
           },
           ia_numeros_teste: iaNumerosTeste,
-          ativar_modulo_bancario: true,
+          ativar_modulo_bancario: ativarSimulacao,
+          simulacao_resposta_cliente: simulacaoRespostaCliente,
         }),
       })
       const data = await res.json()
@@ -1446,6 +1451,72 @@ export default function OnboardingPage() {
                         <Plus className="w-3.5 h-3.5" /> Adicionar etapa ({followupEtapas.length}/5)
                       </button>
                     )}
+                  </div>
+                )}
+              </div>
+
+              {/* Simulação Bancária Automática */}
+              <div className="p-4 rounded-2xl bg-slate-50/50 border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">Simulação Bancária Automática</p>
+                    <p className="text-[11px] text-slate-500">
+                      Ao ativar, você poderá conectar seus bancos no painel e a IA fará simulações automáticas para os clientes.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAtivarSimulacao((v) => !v)}
+                    className={`w-11 h-6 rounded-full transition-colors relative shrink-0 cursor-pointer ${
+                      ativarSimulacao ? "bg-indigo-600" : "bg-slate-300"
+                    }`}
+                  >
+                    <span
+                      className={`block w-4 h-4 bg-white rounded-full absolute top-1 transition-transform ${
+                        ativarSimulacao ? "translate-x-6" : "translate-x-1"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {ativarSimulacao && (
+                  <div className="space-y-2 pt-2 border-t border-slate-200">
+                    <label className="block text-xs font-semibold text-slate-800">
+                      O que enviar para o cliente após a simulação?
+                    </label>
+                    <div className="grid grid-cols-1 gap-2">
+                      {[
+                        {
+                          id: "bancos_aprovados" as const,
+                          title: "Mandar bancos aprovados",
+                          desc: "Envia ao cliente os bancos e parcelas aprovadas automaticamente.",
+                        },
+                        {
+                          id: "vendedor_contato" as const,
+                          title: "Avisar que foi feita a simulação e que um vendedor entrará em contato",
+                          desc: "Não exibe condições bancárias ao cliente, apenas confirma que a equipe entrará em contato.",
+                        },
+                        {
+                          id: "aprovada_todas" as const,
+                          title: "Avisar que a simulação foi aprovada (todas as simulações)",
+                          desc: "Informa ao cliente que há ótimas notícias e que um vendedor entrará em contato.",
+                        },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setSimulacaoRespostaCliente(opt.id)}
+                          className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                            simulacaoRespostaCliente === opt.id
+                              ? "border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-500"
+                              : "border-slate-200 bg-white hover:border-slate-300"
+                          }`}
+                        >
+                          <p className="text-xs font-bold text-slate-900">{opt.title}</p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">{opt.desc}</p>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

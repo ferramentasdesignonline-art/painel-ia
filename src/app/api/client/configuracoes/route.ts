@@ -96,6 +96,8 @@ export async function GET() {
       })),
       ia_numeros_teste: safeJsonParse(cliente.ia_numeros_teste, null) || safeJsonParse(cliente.numeros_teste, null) || ["11939151925"],
       followup_config: safeJsonParse(cliente.followup_config, null),
+      simulacao_ativa: Boolean(cliente.modulo_zinix_habilitado),
+      simulacao_resposta_cliente: cliente.simulacao_resposta_cliente || "bancos_aprovados",
     })
   } catch (err: any) {
     console.error("[GET /api/client/configuracoes] Erro:", err)
@@ -249,6 +251,60 @@ export async function PATCH(request: Request) {
         typeof body.followup_config === "string"
           ? body.followup_config
           : JSON.stringify(body.followup_config)
+    }
+
+    if (body.simulacao_ativa !== undefined) {
+      const modoResp = String(body.simulacao_resposta_cliente || "bancos_aprovados")
+      const { getJsSimulacaoPorModo } = await import("@/lib/zinix/js-templates")
+
+      if (body.simulacao_ativa === false) {
+        payload.modulo_zinix_habilitado = false
+        payload.id_loja_zinix = null
+        payload.simulacao_resposta_cliente = null
+        payload.js_simulacao_zinix = null
+      } else {
+        const currentCliente = await getNocoDBClienteById(client.id)
+        let idLoja = currentCliente?.id_loja_zinix ? String(currentCliente.id_loja_zinix).trim() : null
+
+        if (!idLoja) {
+          const cnpjDigits = String(currentCliente?.cnpj || "").replace(/\D/g, "")
+          if (cnpjDigits.length === 14) {
+            try {
+              const { ensureBankingLegalEntity } = await import("@/lib/zinix/api")
+              const endParsed = safeJsonParse(currentCliente?.ia_endereco, null)
+              idLoja = await ensureBankingLegalEntity({
+                cnpj: cnpjDigits,
+                legal_name: String(currentCliente?.razao_social || currentCliente?.nome_empresa || "Concessionária").trim(),
+                trade_name: String(currentCliente?.nome_empresa || "Concessionária").trim(),
+                email: currentCliente?.email || undefined,
+                address: endParsed
+                  ? {
+                      postal_code: String(endParsed.cep || "").replace(/\D/g, "") || undefined,
+                      street: endParsed.rua || undefined,
+                      number: endParsed.numero || undefined,
+                      complement: endParsed.complemento || undefined,
+                      district: endParsed.bairro || undefined,
+                      city: endParsed.cidade || undefined,
+                      state: endParsed.estado || undefined,
+                    }
+                  : null,
+              })
+            } catch (bankErr) {
+              console.warn("[PATCH /api/client/configuracoes] Aviso ao vincular loja bancária:", bankErr)
+            }
+          }
+        }
+
+        payload.modulo_zinix_habilitado = true
+        if (idLoja) payload.id_loja_zinix = idLoja
+        payload.simulacao_resposta_cliente = modoResp
+        payload.js_simulacao_zinix = getJsSimulacaoPorModo(modoResp)
+      }
+    } else if (body.simulacao_resposta_cliente !== undefined) {
+      const { getJsSimulacaoPorModo } = await import("@/lib/zinix/js-templates")
+      const modoResp = String(body.simulacao_resposta_cliente || "bancos_aprovados")
+      payload.simulacao_resposta_cliente = modoResp
+      payload.js_simulacao_zinix = getJsSimulacaoPorModo(modoResp)
     }
 
     if (Object.keys(payload).length === 0) {

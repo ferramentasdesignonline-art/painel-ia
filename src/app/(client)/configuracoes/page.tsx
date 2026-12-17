@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import {
   Sparkles,
   MapPin,
@@ -126,6 +127,7 @@ function parseDiasResposta(raw: any): Record<DiaChave, DiaConfig> {
 }
 
 export default function ConfiguracoesPage() {
+  const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [togglingIa, setTogglingIa] = useState(false)
@@ -169,6 +171,10 @@ export default function ConfiguracoesPage() {
   const [followupEtapas, setFollowupEtapas] = useState<FollowupEtapa[]>(DEFAULT_FOLLOWUP_ETAPAS)
   const [iaNumerosTeste, setIaNumerosTeste] = useState<string[]>(["(11) 93915-1925"])
   const [novoNumeroTeste, setNovoNumeroTeste] = useState("")
+  const [simulacaoAtiva, setSimulacaoAtiva] = useState(false)
+  const [simulacaoRespostaCliente, setSimulacaoRespostaCliente] = useState<
+    "bancos_aprovados" | "vendedor_contato" | "aprovada_todas"
+  >("bancos_aprovados")
 
   useEffect(() => {
     fetch("/api/client/configuracoes")
@@ -241,6 +247,15 @@ export default function ConfiguracoesPage() {
             formatted.unshift("(11) 93915-1925")
           }
           setIaNumerosTeste(formatted)
+        }
+
+        setSimulacaoAtiva(Boolean(data.simulacao_ativa))
+        if (
+          data.simulacao_resposta_cliente === "vendedor_contato" ||
+          data.simulacao_resposta_cliente === "aprovada_todas" ||
+          data.simulacao_resposta_cliente === "bancos_aprovados"
+        ) {
+          setSimulacaoRespostaCliente(data.simulacao_resposta_cliente)
         }
       })
       .catch((err) => setError(err.message))
@@ -354,6 +369,8 @@ export default function ConfiguracoesPage() {
           aviso_numeros: cleanAvisoNums,
           roleta_vendedores: cleanRoleta,
           ia_numeros_teste: iaNumerosTeste.map((n) => n.replace(/\D/g, "")).filter((n) => n.length >= 10),
+          simulacao_ativa: simulacaoAtiva,
+          simulacao_resposta_cliente: simulacaoRespostaCliente,
           followup_config: {
             ativo: followupAtivo,
             nao_enviar_madrugada: followupNaoMadrugada,
@@ -364,6 +381,7 @@ export default function ConfiguracoesPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "Erro ao salvar configurações")
       setSavedMsg("Configurações salvas e prompt da IA atualizado com sucesso!")
+      router.refresh()
     } catch (err: any) {
       setError(err.message)
       window.scrollTo({ top: 0, behavior: "smooth" })
@@ -426,7 +444,75 @@ export default function ConfiguracoesPage() {
                 <p className="text-xs text-slate-600 leading-relaxed">{error}</p>
               </div>
             </div>
-            <div className="flex justify-end">
+            {/* 8. Simulação Bancária Automática */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">8. Simulação Bancária Automática</h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {simulacaoAtiva
+                  ? "Ativada: os menus de Bancos e Simulações ficam disponíveis no painel para você conectar seus bancos."
+                  : "Desativada: os menus de Bancos e Simulações ficam ocultos e a IA não realiza simulações automáticas."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSimulacaoAtiva((v) => !v)}
+              className={`w-11 h-6 rounded-full transition-colors relative shrink-0 cursor-pointer ${
+                simulacaoAtiva ? "bg-indigo-600" : "bg-slate-300"
+              }`}
+            >
+              <span
+                className={`block w-4 h-4 bg-white rounded-full absolute top-1 transition-transform ${
+                  simulacaoAtiva ? "translate-x-6" : "translate-x-1"
+                }`}
+              />
+            </button>
+          </div>
+
+          {simulacaoAtiva && (
+            <div className="space-y-2 pt-3 border-t border-slate-100">
+              <label className="block text-xs font-semibold text-slate-800">
+                O que enviar para o cliente após a simulação?
+              </label>
+              <div className="grid grid-cols-1 gap-2">
+                {[
+                  {
+                    id: "bancos_aprovados" as const,
+                    title: "Mandar bancos aprovados",
+                    desc: "Envia ao cliente os bancos e parcelas aprovadas automaticamente.",
+                  },
+                  {
+                    id: "vendedor_contato" as const,
+                    title: "Avisar que foi feita a simulação e que um vendedor entrará em contato",
+                    desc: "Não exibe condições bancárias ao cliente, apenas confirma que a equipe entrará em contato.",
+                  },
+                  {
+                    id: "aprovada_todas" as const,
+                    title: "Avisar que a simulação foi aprovada (todas as simulações)",
+                    desc: "Informa ao cliente que há ótimas notícias e que um vendedor entrará em contato.",
+                  },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSimulacaoRespostaCliente(opt.id)}
+                    className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                      simulacaoRespostaCliente === opt.id
+                        ? "border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-500"
+                        : "border-slate-200 bg-white hover:border-slate-300"
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-slate-900">{opt.title}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">{opt.desc}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() => setError("")}
@@ -1107,6 +1193,74 @@ export default function ConfiguracoesPage() {
               )
             })}
           </div>
+        </div>
+
+        {/* 8. Simulação Bancária Automática */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">8. Simulação Bancária Automática</h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {simulacaoAtiva
+                  ? "Ativada: os menus de Bancos e Simulações ficam disponíveis no painel para você conectar seus bancos."
+                  : "Desativada: os menus de Bancos e Simulações ficam ocultos e a IA não realiza simulações automáticas."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSimulacaoAtiva((v) => !v)}
+              className={`w-11 h-6 rounded-full transition-colors relative shrink-0 cursor-pointer ${
+                simulacaoAtiva ? "bg-indigo-600" : "bg-slate-300"
+              }`}
+            >
+              <span
+                className={`block w-4 h-4 bg-white rounded-full absolute top-1 transition-transform ${
+                  simulacaoAtiva ? "translate-x-6" : "translate-x-1"
+                }`}
+              />
+            </button>
+          </div>
+
+          {simulacaoAtiva && (
+            <div className="space-y-2 pt-3 border-t border-slate-100">
+              <label className="block text-xs font-semibold text-slate-800">
+                O que enviar para o cliente após a simulação?
+              </label>
+              <div className="grid grid-cols-1 gap-2">
+                {[
+                  {
+                    id: "bancos_aprovados" as const,
+                    title: "Mandar bancos aprovados",
+                    desc: "Envia ao cliente os bancos e parcelas aprovadas automaticamente.",
+                  },
+                  {
+                    id: "vendedor_contato" as const,
+                    title: "Avisar que foi feita a simulação e que um vendedor entrará em contato",
+                    desc: "Não exibe condições bancárias ao cliente, apenas confirma que a equipe entrará em contato.",
+                  },
+                  {
+                    id: "aprovada_todas" as const,
+                    title: "Avisar que a simulação foi aprovada (todas as simulações)",
+                    desc: "Informa ao cliente que há ótimas notícias e que um vendedor entrará em contato.",
+                  },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSimulacaoRespostaCliente(opt.id)}
+                    className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                      simulacaoRespostaCliente === opt.id
+                        ? "border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-500"
+                        : "border-slate-200 bg-white hover:border-slate-300"
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-slate-900">{opt.title}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">{opt.desc}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex justify-end">

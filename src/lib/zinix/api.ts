@@ -297,6 +297,49 @@ export async function createZinixLegalEntity(payload: {
   return json?.data || null
 }
 
+export async function ensureBankingLegalEntity(payload: {
+  cnpj: string
+  legal_name: string
+  trade_name?: string
+  email?: string
+  phone?: string
+  address?: {
+    postal_code?: string
+    street?: string
+    number?: string
+    complement?: string
+    district?: string
+    city?: string
+    state?: string
+  } | null
+}): Promise<string | null> {
+  const cnpjDigits = String(payload.cnpj || "").replace(/\D/g, "")
+  if (cnpjDigits.length === 14) {
+    try {
+      const entities = await listZinixLegalEntities()
+      const prefixSuffix = cnpjDigits.slice(0, 2) + cnpjDigits.slice(-2)
+      const normName = (s: string) =>
+        String(s || "")
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/\s+/g, " ")
+          .trim()
+      const targetNames = [normName(payload.legal_name), normName(payload.trade_name || "")].filter(Boolean)
+      const existing = entities.find((e) => {
+        const maskDigits = String(e.cnpj_masked || "").replace(/\D/g, "")
+        if (maskDigits !== prefixSuffix) return false
+        const eNames = [normName(e.legal_name), normName(e.trade_name || "")].filter(Boolean)
+        return targetNames.some((t) => eNames.includes(t))
+      })
+      if (existing?.id) return existing.id
+    } catch {}
+  }
+
+  const created = await createZinixLegalEntity(payload)
+  return created?.id || null
+}
+
 export async function listZinixBanks(legalEntityId: string): Promise<ZinixAvailableBank[]> {
   const q = new URLSearchParams({ legal_entity_id: legalEntityId })
   const json = await zinixRequest<{ data?: any[] }>("GET", `/banks?${q.toString()}`)

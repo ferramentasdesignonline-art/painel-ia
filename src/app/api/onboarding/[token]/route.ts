@@ -272,6 +272,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
         whatsapp_conectado,
         whatsapp_numero_conectado,
         ativar_modulo_bancario = true,
+        simulacao_resposta_cliente = "bancos_aprovados",
       } = body
 
       if (!nome_empresa?.trim()) {
@@ -372,8 +373,8 @@ export async function POST(request: Request, { params }: { params: { token: stri
       const cnpjDigits = String(cnpj || "").replace(/\D/g, "")
       if (ativar_modulo_bancario && cnpjDigits.length === 14) {
         try {
-          const { createZinixLegalEntity } = await import("@/lib/zinix/api")
-          const entity = await createZinixLegalEntity({
+          const { ensureBankingLegalEntity } = await import("@/lib/zinix/api")
+          idLojaBancaria = await ensureBankingLegalEntity({
             cnpj: cnpjDigits,
             legal_name: String(razao_social || cleanNome).trim(),
             trade_name: cleanNome,
@@ -391,17 +392,14 @@ export async function POST(request: Request, { params }: { params: { token: stri
                 }
               : null,
           })
-          if (entity?.id) {
-            idLojaBancaria = entity.id
-          }
         } catch (bankErr) {
-          console.warn("[Onboarding] Aviso ao criar loja bancária automática:", bankErr)
+          console.warn("[Onboarding] Aviso ao criar/vincular loja bancária automática:", bankErr)
         }
       }
 
       // 3B. Criar cliente completo no NocoDB com tabelas unificadas fixas
       const { createNocoDBCliente, criarFunilPadraoNocoDB, updateNocoDBCliente } = await import("@/lib/nocodb/sistema")
-      const { DEFAULT_JS_SIMULACAO_ZINIX } = await import("@/lib/zinix/js-simulacao-template")
+      const { getJsSimulacaoPorModo } = await import("@/lib/zinix/js-templates")
       const { createClient } = await import("@supabase/supabase-js")
 
       let resolvedWhatsappToken = whatsapp_token ? String(whatsapp_token).trim() : null
@@ -491,9 +489,13 @@ export async function POST(request: Request, { params }: { params: { token: stri
         followup_config: sanitizedFollowup,
         followup_modo: "ia_contextual",
         ia_numeros_teste: testNumbers,
-        modulo_zinix_habilitado: Boolean(idLojaBancaria),
-        id_loja_zinix: idLojaBancaria,
-        js_simulacao_zinix: idLojaBancaria ? DEFAULT_JS_SIMULACAO_ZINIX : null,
+        modulo_zinix_habilitado: Boolean(ativar_modulo_bancario && idLojaBancaria),
+        id_loja_zinix: ativar_modulo_bancario ? idLojaBancaria : null,
+        simulacao_resposta_cliente: ativar_modulo_bancario ? String(simulacao_resposta_cliente || "bancos_aprovados") : null,
+        js_simulacao_zinix:
+          ativar_modulo_bancario && idLojaBancaria
+            ? getJsSimulacaoPorModo(String(simulacao_resposta_cliente || "bancos_aprovados"))
+            : null,
       })
 
       const clientIdRef = nocoClient?.Id || nocoClient?.id
