@@ -58,6 +58,7 @@ export async function GET() {
           ? Boolean(cliente.ia_falar_assistente_virtual)
           : cliente.identificar_como_ia !== false,
       ia_ativa: Boolean(cliente.ia_ativa),
+      ia_autorizada: cliente.ia_autorizada !== false,
       instagram: cliente.ia_instagram || cliente.instagram || "",
       site: cliente.site || "",
       horario_funcionamento: horarioTexto,
@@ -96,7 +97,18 @@ export async function PATCH(request: Request) {
     const body = await request.json()
     const payload: Record<string, any> = {}
 
-    if (body.ia_ativa !== undefined) payload.ia_ativa = Boolean(body.ia_ativa)
+    if (body.ia_ativa !== undefined) {
+      if (Boolean(body.ia_ativa) === true) {
+        const current = await getNocoDBClienteById(client.id)
+        if (current && current.ia_autorizada === false) {
+          return NextResponse.json(
+            { error: "Sua IA ainda aguarda autorização da equipe para ser ativada pela primeira vez." },
+            { status: 403 }
+          )
+        }
+      }
+      payload.ia_ativa = Boolean(body.ia_ativa)
+    }
     if (body.nome_agente !== undefined) {
       payload.ia_nome = String(body.nome_agente || "").trim()
     }

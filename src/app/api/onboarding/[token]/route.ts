@@ -368,7 +368,8 @@ export async function POST(request: Request, { params }: { params: { token: stri
         nome_instancia: cleanInstancia,
         whatsapp_instancia: cleanInstancia,
         whatsapp_token: resolvedWhatsappToken,
-        ia_ativa: false, // Sempre inicia pausada por segurança
+        ia_ativa: false,
+        ia_autorizada: false, // Sempre inicia pausada por segurança
         ia_configurada: true,
         ia_nome: String(nome_ia).trim(),
         ia_instagram: String(instagram).trim(),

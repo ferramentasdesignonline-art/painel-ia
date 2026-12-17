@@ -134,6 +134,7 @@ export default function ConfiguracoesPage() {
 
   const [nomeEmpresa, setNomeEmpresa] = useState("")
   const [iaAtiva, setIaAtiva] = useState(false)
+  const [iaAutorizada, setIaAutorizada] = useState(true)
   const [nomeAgente, setNomeAgente] = useState("")
   const [identificarComoIa, setIdentificarComoIa] = useState(true)
   const [instagram, setInstagram] = useState("")
@@ -175,6 +176,7 @@ export default function ConfiguracoesPage() {
         if (!res.ok) throw new Error(data.error || "Erro ao carregar configurações")
         setNomeEmpresa(data.nome_empresa || "")
         setIaAtiva(Boolean(data.ia_ativa))
+        setIaAutorizada(data.ia_autorizada !== false)
         setNomeAgente(data.nome_agente || "")
         setIdentificarComoIa(data.identificar_como_ia !== false)
         setInstagram(data.instagram || "")
@@ -373,19 +375,26 @@ export default function ConfiguracoesPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleToggleIaAtiva}
-          disabled={togglingIa}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 border transition-colors cursor-pointer shrink-0 ${
-            iaAtiva
-              ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
-              : "bg-red-50 border-red-200 text-red-700 hover:bg-red-100"
-          }`}
-        >
-          {togglingIa ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Power className="w-4 h-4" />}
-          {iaAtiva ? "IA Ligada (Atendendo Leads)" : "IA Desligada (Pausada)"}
-        </button>
+        {!iaAutorizada ? (
+          <div className="px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 border bg-amber-50 border-amber-200 text-amber-800 shrink-0">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+            <span>Aguardando autorização da equipe para ligar a IA</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={handleToggleIaAtiva}
+            disabled={togglingIa}
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 border transition-colors cursor-pointer shrink-0 ${
+              iaAtiva
+                ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
+                : "bg-red-50 border-red-200 text-red-700 hover:bg-red-100"
+            }`}
+          >
+            {togglingIa ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Power className="w-4 h-4" />}
+            {iaAtiva ? "IA Ligada (Atendendo Leads)" : "IA Desligada (Pausada)"}
+          </button>
+        )}
       </div>
 
       {error && (
