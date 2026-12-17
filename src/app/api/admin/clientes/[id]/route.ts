@@ -63,6 +63,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       notificacao_instancia_token,
       ia_ativa,
       ia_autorizada,
+      ia_ativacao_solicitada,
       ia_falar_assistente_virtual,
       ia_numeros_teste,
       numeros_teste,

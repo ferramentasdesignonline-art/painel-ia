@@ -137,6 +137,8 @@ export default function ConfiguracoesPage() {
   const [nomeEmpresa, setNomeEmpresa] = useState("")
   const [iaAtiva, setIaAtiva] = useState(false)
   const [iaAutorizada, setIaAutorizada] = useState(true)
+  const [iaAtivacaoSolicitada, setIaAtivacaoSolicitada] = useState(false)
+  const [solicitandoAtivacao, setSolicitandoAtivacao] = useState(false)
   const [nomeAgente, setNomeAgente] = useState("")
   const [identificarComoIa, setIdentificarComoIa] = useState(true)
   const [instagram, setInstagram] = useState("")
@@ -185,6 +187,7 @@ export default function ConfiguracoesPage() {
         setWhatsappConectadoNumero(String(data.whatsapp_conectado_numero || "").replace(/\D/g, ""))
         setIaAtiva(Boolean(data.ia_ativa))
         setIaAutorizada(data.ia_autorizada !== false)
+        setIaAtivacaoSolicitada(Boolean(data.ia_ativacao_solicitada))
         setNomeAgente(data.nome_agente || "")
         setIdentificarComoIa(data.identificar_como_ia !== false)
         setInstagram(data.instagram || "")
@@ -261,6 +264,26 @@ export default function ConfiguracoesPage() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
   }, [])
+
+  const handleSolicitarAtivacao = async () => {
+    setSolicitandoAtivacao(true)
+    setError("")
+    try {
+      const res = await fetch("/api/client/configuracoes", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ solicitar_ativacao_ia: true }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Erro ao solicitar ativação")
+      setIaAtivacaoSolicitada(true)
+      setSavedMsg("Solicitação de ativação enviada! Nossa equipe irá revisar e liberar sua IA em breve.")
+    } catch (err: any) {
+      setError(err.message)
+    } finally {
+      setSolicitandoAtivacao(false)
+    }
+  }
 
   const handleToggleIaAtiva = async () => {
     const next = !iaAtiva
@@ -411,10 +434,22 @@ export default function ConfiguracoesPage() {
         </div>
 
         {!iaAutorizada ? (
-          <div className="px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 border bg-amber-50 border-amber-200 text-amber-800 shrink-0">
-            <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-            <span>Aguardando autorização da equipe para ligar a IA</span>
-          </div>
+          iaAtivacaoSolicitada ? (
+            <div className="px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 border bg-amber-50 border-amber-200 text-amber-800 shrink-0">
+              <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+              <span>Solicitação enviada — Aguardando autorização da equipe</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleSolicitarAtivacao}
+              disabled={solicitandoAtivacao}
+              className="px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer shrink-0 disabled:opacity-60"
+            >
+              {solicitandoAtivacao ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Power className="w-4 h-4" />}
+              {solicitandoAtivacao ? "Enviando..." : "Solicitar Ativação da IA"}
+            </button>
+          )
         ) : (
           <button
             type="button"

@@ -78,6 +78,7 @@ export async function GET() {
           : cliente.identificar_como_ia !== false,
       ia_ativa: Boolean(cliente.ia_ativa),
       ia_autorizada: cliente.ia_autorizada !== false,
+      ia_ativacao_solicitada: Boolean(cliente.ia_ativacao_solicitada),
       instagram: cliente.ia_instagram || cliente.instagram || "",
       site: cliente.site || "",
       horario_funcionamento: horarioTexto,
@@ -117,6 +118,10 @@ export async function PATCH(request: Request) {
 
     const body = await request.json()
     const payload: Record<string, any> = {}
+
+    if (body.solicitar_ativacao_ia === true) {
+      payload.ia_ativacao_solicitada = true
+    }
 
     if (body.ia_ativa !== undefined) {
       if (Boolean(body.ia_ativa) === true) {
