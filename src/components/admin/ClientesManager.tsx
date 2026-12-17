@@ -33,7 +33,7 @@ export function ClientesManager({ initialClients }: ClientesManagerProps) {
       const res = await fetch(`/api/admin/clientes/${idStr}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ia_autorizada: true, ia_ativacao_solicitada: false }),
+        body: JSON.stringify({ ia_autorizada: true, ia_ativacao_solicitada: false, ia_ativa: true }),
       })
       if (res.ok) {
         setAuthorizedIds((p) => [...p, idStr])

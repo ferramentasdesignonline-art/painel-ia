@@ -447,6 +447,13 @@ export async function POST(request: Request, { params }: { params: { token: stri
         }
       }
 
+      const { syncClientePrompt, buildFollowupPrompt } = await import("@/lib/ia/prompt-builder")
+      const initialPromptFollowup = buildFollowupPrompt({
+        ia_nome: String(nome_ia).trim(),
+        nome: cleanNome,
+        followup_config: sanitizedFollowup,
+      })
+
       const nocoClient = await createNocoDBCliente({
         nome: cleanNome,
         slug,
@@ -488,6 +495,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
         notificacao_vendedores: notificacao_modo === "roleta" ? vendedoresList : null,
         followup_config: sanitizedFollowup,
         followup_modo: "ia_contextual",
+        prompt_followup: initialPromptFollowup,
         ia_numeros_teste: testNumbers,
         modulo_zinix_habilitado: Boolean(ativar_modulo_bancario && idLojaBancaria),
         id_loja_zinix: ativar_modulo_bancario ? idLojaBancaria : null,
@@ -503,11 +511,12 @@ export async function POST(request: Request, { params }: { params: { token: stri
       if (clientIdRef) {
         await criarFunilPadraoNocoDB(clientIdRef).catch(() => {})
 
-        // Gerar prompt oficial inicial
+        // Gerar prompt oficial inicial + prompt_followup
         try {
-          const { syncClientePrompt } = await import("@/lib/ia/prompt-builder")
           await syncClientePrompt(clientIdRef)
-        } catch {}
+        } catch (promptErr) {
+          console.error("[Onboarding] Erro ao sincronizar prompts iniciais:", promptErr)
+        }
 
         // Criar usuário Auth no Supabase para login no painel
         try {

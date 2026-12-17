@@ -193,10 +193,16 @@ export default function ConfiguracoesPage() {
         setInstagram(data.instagram || "")
         setSite(data.site || "")
 
-        const h = parseHorarioLoja(data.horario_funcionamento || "")
-        setHorarioSegSex(h.segSex)
-        setHorarioSabado(h.sabado)
-        setHorarioDomingo(h.domingo)
+        if (data.ia_horarios && typeof data.ia_horarios === "object") {
+          setHorarioSegSex(data.ia_horarios.seg_sex || "08:00 às 18:00")
+          setHorarioSabado(data.ia_horarios.sabado || "08:00 às 13:00")
+          setHorarioDomingo(data.ia_horarios.domingo || "Fechado")
+        } else {
+          const h = parseHorarioLoja(data.horario_funcionamento || "")
+          setHorarioSegSex(h.segSex)
+          setHorarioSabado(h.sabado)
+          setHorarioDomingo(h.domingo)
+        }
 
         setIaDiasResposta(parseDiasResposta(data.ia_dias_resposta))
 
@@ -383,6 +389,11 @@ export default function ConfiguracoesPage() {
           identificar_como_ia: identificarComoIa,
           instagram: instagram.trim(),
           site: site.trim(),
+          ia_horarios: {
+            seg_sex: horarioSegSex,
+            sabado: horarioSabado,
+            domingo: horarioDomingo,
+          },
           horario_funcionamento: horarioTexto,
           endereco: enderecoFormatado,
           endereco_estruturado: endereco,

@@ -196,6 +196,94 @@ export async function getNocoDBClienteById(id: string | number): Promise<any | n
 }
 
 /**
+ * Formata telefone brasileiro no padrão (XX) XXXXX-XXXX ou (XX) XXXX-XXXX (sem DDI 55)
+ */
+export function formatPhoneStandard(val: any): string {
+  if (!val) return "";
+  const raw = String(val).replace(/\D/g, "");
+  const clean = (raw.startsWith("55") && raw.length >= 12 ? raw.slice(2) : raw).slice(0, 11);
+  if (clean.length < 10) return "";
+  if (clean.length === 10) return `(${clean.slice(0, 2)}) ${clean.slice(2, 6)}-${clean.slice(6, 10)}`;
+  return `(${clean.slice(0, 2)}) ${clean.slice(2, 7)}-${clean.slice(7, 11)}`;
+}
+
+/**
+ * Padroniza notificacao_whatsapp como "(XX) XXXXX-XXXX, (XX) XXXXX-XXXX"
+ */
+export function normalizeNotificacaoWhatsapp(val: any): string | null {
+  if (!val) return null;
+  let items: any[] = [];
+  if (Array.isArray(val)) {
+    items = val;
+  } else if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (!trimmed) return null;
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        items = Array.isArray(parsed) ? parsed : [trimmed];
+      } catch {
+        items = trimmed.split(/[,;\n]+/);
+      }
+    } else {
+      items = trimmed.split(/[,;\n]+/);
+    }
+  } else {
+    items = [String(val)];
+  }
+  const formatted = Array.from(new Set(items.map(formatPhoneStandard).filter(Boolean)));
+  return formatted.length > 0 ? formatted.join(", ") : null;
+}
+
+/**
+ * Padroniza ia_horarios no banco sempre como JSON {"seg_sex":"...","sabado":"...","domingo":"..."}
+ */
+export function normalizeIaHorarios(val: any): string | null {
+  if (!val) return null;
+  if (typeof val === "object" && !Array.isArray(val)) {
+    return JSON.stringify({
+      seg_sex: String(val.seg_sex || val.segunda_sexta || "08:00 às 18:00").trim(),
+      sabado: String(val.sabado || "08:00 às 13:00").trim(),
+      domingo: String(val.domingo || val.domingo_feriados || "Fechado").trim(),
+    });
+  }
+  const str = String(val).trim();
+  if (!str) return null;
+  if (str.startsWith("{")) {
+    try {
+      const obj = JSON.parse(str);
+      return JSON.stringify({
+        seg_sex: String(obj.seg_sex || obj.segunda_sexta || "08:00 às 18:00").trim(),
+        sabado: String(obj.sabado || "08:00 às 13:00").trim(),
+        domingo: String(obj.domingo || obj.domingo_feriados || "Fechado").trim(),
+      });
+    } catch {}
+  }
+  const segSexMatch = str.match(/Segunda a Sexta:\s*([^|]+)/i);
+  const sabMatch = str.match(/S[áa]bado:\s*([^|]+)/i);
+  const domMatch = str.match(/Domingo(?: e Feriados)?:\s*([^|]+)/i);
+  return JSON.stringify({
+    seg_sex: segSexMatch ? segSexMatch[1].trim() : str,
+    sabado: sabMatch ? sabMatch[1].trim() : "08:00 às 13:00",
+    domingo: domMatch ? domMatch[1].trim() : "Fechado",
+  });
+}
+
+/**
+ * Padroniza ia_instagram sempre começando com @ (ex: @sualoja)
+ */
+export function normalizeIaInstagram(val: any): string | null {
+  if (val === null || val === undefined) return null;
+  let str = String(val).trim();
+  if (!str) return null;
+  const urlMatch = str.match(/instagram\.com\/([A-Za-z0-9._]+)/i);
+  if (urlMatch && urlMatch[1]) {
+    return `@${urlMatch[1]}`;
+  }
+  return `@${str.replace(/^@+/, "").trim()}`;
+}
+
+/**
  * Cria um novo cliente no NocoDB
  */
 export async function createNocoDBCliente(data: any): Promise<any> {
@@ -241,12 +329,13 @@ export async function createNocoDBCliente(data: any): Promise<any> {
   if (data.ia_site !== undefined) payload.ia_site = data.ia_site ? String(data.ia_site).trim() : null;
   if (data.ia_prompt !== undefined) payload.ia_prompt = data.ia_prompt ? String(data.ia_prompt) : null;
   if (data.ia_prompt_modo !== undefined) payload.ia_prompt_modo = data.ia_prompt_modo ? String(data.ia_prompt_modo) : null;
+  if (data.prompt_followup !== undefined) payload.prompt_followup = data.prompt_followup ? String(data.prompt_followup) : null;
   if (data.ia_tom_voz !== undefined) payload.ia_tom_voz = data.ia_tom_voz;
   if (data.ia_regras_prompt !== undefined) payload.ia_regras_prompt = data.ia_regras_prompt;
   if (data.ia_endereco !== undefined) payload.ia_endereco = typeof data.ia_endereco === 'object' ? JSON.stringify(data.ia_endereco) : data.ia_endereco;
-  if (data.ia_horarios !== undefined) payload.ia_horarios = typeof data.ia_horarios === 'object' ? JSON.stringify(data.ia_horarios) : data.ia_horarios;
+  if (data.ia_horarios !== undefined) payload.ia_horarios = normalizeIaHorarios(data.ia_horarios);
   if (data.ia_dias_resposta !== undefined) payload.ia_dias_resposta = typeof data.ia_dias_resposta === 'object' ? JSON.stringify(data.ia_dias_resposta) : data.ia_dias_resposta;
-  if (data.ia_instagram !== undefined) payload.ia_instagram = data.ia_instagram;
+  if (data.ia_instagram !== undefined) payload.ia_instagram = normalizeIaInstagram(data.ia_instagram);
   if (data.credere_token !== undefined) payload.credere_token = data.credere_token;
   if (data.credere_bancos !== undefined) payload.credere_bancos = typeof data.credere_bancos === 'object' ? JSON.stringify(data.credere_bancos) : data.credere_bancos;
   if (data.notificacao_modo !== undefined) {
@@ -264,13 +353,13 @@ export async function createNocoDBCliente(data: any): Promise<any> {
       }
     } else if (data.notificacao_modo === 'loja_fixo' || data.notificacao_modo === 'fixo') {
       payload.notificacao_modo = 'loja_fixo';
-      payload.notificacao_whatsapp = data.notificacao_whatsapp ? String(data.notificacao_whatsapp).trim() : null;
+      payload.notificacao_whatsapp = normalizeNotificacaoWhatsapp(data.notificacao_whatsapp);
       payload.notificacao_vendedores = null;
       payload.notificacao_instancia_nome = null;
       payload.notificacao_instancia_token = null;
     } else if (data.notificacao_modo === 'instancia_fixa') {
       payload.notificacao_modo = 'instancia_fixa';
-      payload.notificacao_whatsapp = data.notificacao_whatsapp ? String(data.notificacao_whatsapp).trim() : null;
+      payload.notificacao_whatsapp = normalizeNotificacaoWhatsapp(data.notificacao_whatsapp);
       payload.notificacao_vendedores = null;
       payload.notificacao_instancia_nome = data.notificacao_instancia_nome ? String(data.notificacao_instancia_nome).trim() : null;
       payload.notificacao_instancia_token = data.notificacao_instancia_token ? String(data.notificacao_instancia_token).trim() : null;
@@ -282,7 +371,7 @@ export async function createNocoDBCliente(data: any): Promise<any> {
       payload.notificacao_instancia_token = null;
     }
   } else {
-    if (data.notificacao_whatsapp !== undefined) payload.notificacao_whatsapp = data.notificacao_whatsapp;
+    if (data.notificacao_whatsapp !== undefined) payload.notificacao_whatsapp = normalizeNotificacaoWhatsapp(data.notificacao_whatsapp);
     if (data.notificacao_vendedores !== undefined) {
       if (Array.isArray(data.notificacao_vendedores) && data.notificacao_vendedores.length > 0) {
         payload.notificacao_vendedores = JSON.stringify(data.notificacao_vendedores);
@@ -395,9 +484,9 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
   if (data.ia_tom_voz !== undefined) payload.ia_tom_voz = data.ia_tom_voz;
   if (data.ia_regras_prompt !== undefined) payload.ia_regras_prompt = data.ia_regras_prompt;
   if (data.ia_endereco !== undefined) payload.ia_endereco = typeof data.ia_endereco === 'object' ? JSON.stringify(data.ia_endereco) : data.ia_endereco;
-  if (data.ia_horarios !== undefined) payload.ia_horarios = typeof data.ia_horarios === 'object' ? JSON.stringify(data.ia_horarios) : data.ia_horarios;
+  if (data.ia_horarios !== undefined) payload.ia_horarios = normalizeIaHorarios(data.ia_horarios);
   if (data.ia_dias_resposta !== undefined) payload.ia_dias_resposta = typeof data.ia_dias_resposta === 'object' ? JSON.stringify(data.ia_dias_resposta) : data.ia_dias_resposta;
-  if (data.ia_instagram !== undefined) payload.ia_instagram = data.ia_instagram;
+  if (data.ia_instagram !== undefined) payload.ia_instagram = normalizeIaInstagram(data.ia_instagram);
   if (data.credere_token !== undefined) payload.credere_token = data.credere_token;
   if (data.credere_bancos !== undefined) payload.credere_bancos = typeof data.credere_bancos === 'object' ? JSON.stringify(data.credere_bancos) : data.credere_bancos;
   if (data.notificacao_modo !== undefined) {
@@ -415,13 +504,13 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
       }
     } else if (data.notificacao_modo === 'loja_fixo' || data.notificacao_modo === 'fixo') {
       payload.notificacao_modo = 'loja_fixo';
-      payload.notificacao_whatsapp = data.notificacao_whatsapp ? String(data.notificacao_whatsapp).trim() : null;
+      payload.notificacao_whatsapp = normalizeNotificacaoWhatsapp(data.notificacao_whatsapp);
       payload.notificacao_vendedores = null;
       payload.notificacao_instancia_nome = null;
       payload.notificacao_instancia_token = null;
     } else if (data.notificacao_modo === 'instancia_fixa') {
       payload.notificacao_modo = 'instancia_fixa';
-      payload.notificacao_whatsapp = data.notificacao_whatsapp ? String(data.notificacao_whatsapp).trim() : null;
+      payload.notificacao_whatsapp = normalizeNotificacaoWhatsapp(data.notificacao_whatsapp);
       payload.notificacao_vendedores = null;
       payload.notificacao_instancia_nome = data.notificacao_instancia_nome ? String(data.notificacao_instancia_nome).trim() : null;
       payload.notificacao_instancia_token = data.notificacao_instancia_token ? String(data.notificacao_instancia_token).trim() : null;
@@ -433,7 +522,7 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
       payload.notificacao_instancia_token = null;
     }
   } else {
-    if (data.notificacao_whatsapp !== undefined) payload.notificacao_whatsapp = data.notificacao_whatsapp;
+    if (data.notificacao_whatsapp !== undefined) payload.notificacao_whatsapp = normalizeNotificacaoWhatsapp(data.notificacao_whatsapp);
     if (data.notificacao_vendedores !== undefined) {
       if (Array.isArray(data.notificacao_vendedores) && data.notificacao_vendedores.length > 0) {
         payload.notificacao_vendedores = JSON.stringify(data.notificacao_vendedores);

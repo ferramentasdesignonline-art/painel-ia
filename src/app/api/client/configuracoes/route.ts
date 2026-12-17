@@ -28,10 +28,17 @@ export async function GET() {
     }
 
     const rawHorarios = safeJsonParse(cliente.ia_horarios, null)
-    const horarioTexto =
+    const horariosObj =
       typeof rawHorarios === "object" && rawHorarios !== null
-        ? `Segunda a Sexta: ${rawHorarios.segunda_sexta || "08:00 às 18:00"} | Sábado: ${rawHorarios.sabado || "08:00 às 13:00"} | Domingo e Feriados: ${rawHorarios.domingo_feriados || "Fechado"}`
-        : String(cliente.ia_horarios || cliente.horario_funcionamento || "")
+        ? {
+            seg_sex: String(rawHorarios.seg_sex || rawHorarios.segunda_sexta || "08:00 às 18:00").trim(),
+            sabado: String(rawHorarios.sabado || "08:00 às 13:00").trim(),
+            domingo: String(rawHorarios.domingo || rawHorarios.domingo_feriados || "Fechado").trim(),
+          }
+        : null
+    const horarioTexto = horariosObj
+      ? `Segunda a Sexta: ${horariosObj.seg_sex} | Sábado: ${horariosObj.sabado} | Domingo e Feriados: ${horariosObj.domingo}`
+      : String(cliente.ia_horarios || cliente.horario_funcionamento || "")
 
     const rawEndereco = safeJsonParse(cliente.ia_endereco, null)
     const enderecoEstruturado =
@@ -80,7 +87,8 @@ export async function GET() {
       ia_autorizada: cliente.ia_autorizada !== false,
       ia_ativacao_solicitada: Boolean(cliente.ia_ativacao_solicitada),
       instagram: cliente.ia_instagram || cliente.instagram || "",
-      site: cliente.site || "",
+      site: cliente.ia_site || cliente.site || "",
+      ia_horarios: horariosObj,
       horario_funcionamento: horarioTexto,
       endereco: typeof cliente.ia_endereco === "string" && !enderecoEstruturado ? cliente.ia_endereco : cliente.endereco || "",
       endereco_estruturado: enderecoEstruturado,
@@ -144,8 +152,10 @@ export async function PATCH(request: Request) {
     if (body.instagram !== undefined) {
       payload.ia_instagram = String(body.instagram || "").trim()
     }
-    if (body.site !== undefined) payload.site = String(body.site || "").trim()
-    if (body.horario_funcionamento !== undefined) {
+    if (body.site !== undefined) payload.ia_site = String(body.site || "").trim()
+    if (body.ia_horarios !== undefined) {
+      payload.ia_horarios = body.ia_horarios
+    } else if (body.horario_funcionamento !== undefined) {
       payload.ia_horarios = String(body.horario_funcionamento || "").trim()
     }
     if (body.endereco_estruturado !== undefined) {
@@ -235,9 +245,7 @@ export async function PATCH(request: Request) {
       }
     }
     if (body.aviso_numeros !== undefined && payload.notificacao_modo !== "instancia_fixa") {
-      payload.notificacao_whatsapp = Array.isArray(body.aviso_numeros)
-        ? JSON.stringify(body.aviso_numeros)
-        : String(body.aviso_numeros || "").trim()
+      payload.notificacao_whatsapp = body.aviso_numeros
     }
     if (body.roleta_vendedores !== undefined) {
       payload.notificacao_vendedores =
