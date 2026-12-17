@@ -27,24 +27,48 @@ export async function GET() {
       return NextResponse.json({ error: "Cliente não encontrado." }, { status: 404 })
     }
 
+    const rawHorarios = safeJsonParse(cliente.ia_horarios, null)
+    const horarioTexto =
+      typeof rawHorarios === "object" && rawHorarios !== null
+        ? `Segunda a Sexta: ${rawHorarios.segunda_sexta || "08:00 às 18:00"} | Sábado: ${rawHorarios.sabado || "08:00 às 13:00"} | Domingo e Feriados: ${rawHorarios.domingo_feriados || "Fechado"}`
+        : String(cliente.ia_horarios || cliente.horario_funcionamento || "")
+
+    const rawEndereco = safeJsonParse(cliente.ia_endereco, null)
+    const enderecoEstruturado =
+      typeof rawEndereco === "object" && rawEndereco !== null
+        ? rawEndereco
+        : safeJsonParse(cliente.endereco_estruturado, null)
+
+    const rawNotifWpp = safeJsonParse(cliente.notificacao_whatsapp, null)
+    const avisoNumeros = Array.isArray(rawNotifWpp)
+      ? rawNotifWpp
+      : cliente.notificacao_whatsapp
+      ? String(cliente.notificacao_whatsapp)
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : safeJsonParse(cliente.aviso_numeros, null)
+
     return NextResponse.json({
       id: cliente.id,
       nome_empresa: cliente.nome_empresa || "",
-      nome_agente: cliente.nome_agente || "",
-      identificar_como_ia: cliente.identificar_como_ia !== false,
+      nome_agente: cliente.ia_nome || cliente.nome_agente || "",
+      identificar_como_ia:
+        cliente.ia_falar_assistente_virtual !== undefined
+          ? Boolean(cliente.ia_falar_assistente_virtual)
+          : cliente.identificar_como_ia !== false,
       ia_ativa: Boolean(cliente.ia_ativa),
-      instagram: cliente.instagram || "",
+      instagram: cliente.ia_instagram || cliente.instagram || "",
       site: cliente.site || "",
-      horario_funcionamento: cliente.horario_funcionamento || "",
-      endereco: cliente.endereco || "",
-      endereco_estruturado: safeJsonParse(cliente.endereco_estruturado, null),
+      horario_funcionamento: horarioTexto,
+      endereco: typeof cliente.ia_endereco === "string" && !enderecoEstruturado ? cliente.ia_endereco : cliente.endereco || "",
+      endereco_estruturado: enderecoEstruturado,
       ia_dias_resposta: safeJsonParse(cliente.ia_dias_resposta, null),
-      aviso_modo: cliente.aviso_modo || "fixo",
-      numero_aviso: cliente.numero_aviso || "",
-      aviso_numeros: safeJsonParse(cliente.aviso_numeros, null),
-      roleta_vendedores: safeJsonParse(cliente.roleta_vendedores, []),
+      aviso_modo: cliente.notificacao_modo || cliente.aviso_modo || "fixo",
+      numero_aviso: (Array.isArray(avisoNumeros) && avisoNumeros[0]) || cliente.numero_aviso || "",
+      aviso_numeros: avisoNumeros,
+      roleta_vendedores: safeJsonParse(cliente.notificacao_vendedores, null) || safeJsonParse(cliente.roleta_vendedores, []),
       followup_config: safeJsonParse(cliente.followup_config, null),
-      aviso_instancia_fixa: cliente.aviso_instancia_fixa || "davi",
     })
   } catch (err: any) {
     console.error("[GET /api/client/configuracoes] Erro:", err)
@@ -66,19 +90,26 @@ export async function PATCH(request: Request) {
     const payload: Record<string, any> = {}
 
     if (body.ia_ativa !== undefined) payload.ia_ativa = Boolean(body.ia_ativa)
-    if (body.nome_agente !== undefined) payload.nome_agente = String(body.nome_agente || "").trim()
-    if (body.identificar_como_ia !== undefined) payload.identificar_como_ia = Boolean(body.identificar_como_ia)
-    if (body.instagram !== undefined) payload.instagram = String(body.instagram || "").trim()
+    if (body.nome_agente !== undefined) {
+      payload.ia_nome = String(body.nome_agente || "").trim()
+    }
+    if (body.identificar_como_ia !== undefined) {
+      payload.ia_falar_assistente_virtual = Boolean(body.identificar_como_ia)
+    }
+    if (body.instagram !== undefined) {
+      payload.ia_instagram = String(body.instagram || "").trim()
+    }
     if (body.site !== undefined) payload.site = String(body.site || "").trim()
     if (body.horario_funcionamento !== undefined) {
-      payload.horario_funcionamento = String(body.horario_funcionamento || "").trim()
+      payload.ia_horarios = String(body.horario_funcionamento || "").trim()
     }
-    if (body.endereco !== undefined) payload.endereco = String(body.endereco || "").trim()
     if (body.endereco_estruturado !== undefined) {
-      payload.endereco_estruturado =
+      payload.ia_endereco =
         typeof body.endereco_estruturado === "string"
           ? body.endereco_estruturado
           : JSON.stringify(body.endereco_estruturado)
+    } else if (body.endereco !== undefined) {
+      payload.ia_endereco = String(body.endereco || "").trim()
     }
     if (body.ia_dias_resposta !== undefined) {
       payload.ia_dias_resposta =
@@ -87,18 +118,18 @@ export async function PATCH(request: Request) {
           : JSON.stringify(body.ia_dias_resposta)
     }
     if (body.aviso_modo !== undefined) {
-      payload.aviso_modo = String(body.aviso_modo || "fixo")
-      if (payload.aviso_modo === "instancia_fixa") {
-        payload.aviso_instancia_fixa = "davi"
+      payload.notificacao_modo = String(body.aviso_modo || "fixo")
+      if (payload.notificacao_modo === "instancia_fixa") {
+        payload.notificacao_instancia_nome = "davi"
       }
     }
-    if (body.numero_aviso !== undefined) payload.numero_aviso = String(body.numero_aviso || "").trim()
     if (body.aviso_numeros !== undefined) {
-      payload.aviso_numeros =
-        typeof body.aviso_numeros === "string" ? body.aviso_numeros : JSON.stringify(body.aviso_numeros)
+      payload.notificacao_whatsapp = Array.isArray(body.aviso_numeros)
+        ? JSON.stringify(body.aviso_numeros)
+        : String(body.aviso_numeros || "").trim()
     }
     if (body.roleta_vendedores !== undefined) {
-      payload.roleta_vendedores =
+      payload.notificacao_vendedores =
         typeof body.roleta_vendedores === "string"
           ? body.roleta_vendedores
           : JSON.stringify(body.roleta_vendedores)

@@ -682,7 +682,7 @@ export default function ConfiguracoesPage() {
             >
               <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
                 <Phone className="w-4 h-4 text-indigo-600" />
-                <span>WhatsApp Fixo da Loja (1 ou mais)</span>
+                <span>WhatsApp dos Responsáveis</span>
               </div>
               <p className="text-[11px] text-slate-500 mt-1">
                 Envia todos os alertas ao mesmo tempo para os números cadastrados abaixo.
