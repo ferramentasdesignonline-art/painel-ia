@@ -15,7 +15,8 @@ import { parseEstoqueSyncConfig, type EstoqueSyncConfig } from "@/lib/estoque/co
 
 function formatWhatsApp(val: string): string {
   if (!val) return ""
-  const clean = String(val).replace(/\D/g, "").slice(0, 11)
+  const raw = String(val).replace(/\D/g, "")
+  const clean = (raw.startsWith("55") && raw.length >= 12 ? raw.slice(2) : raw).slice(0, 11)
   if (clean.length === 0) return ""
   if (clean.length <= 2) return `(${clean}`
   if (clean.length <= 6) return `(${clean.slice(0, 2)}) ${clean.slice(2)}`

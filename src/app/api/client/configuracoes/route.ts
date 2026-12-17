@@ -160,7 +160,7 @@ export async function PATCH(request: Request) {
           const rawOwner = String(lojaInst?.owner || "").replace(/\D/g, "")
           if (rawOwner) {
             payload.notificacao_whatsapp =
-              rawOwner.startsWith("55") && rawOwner.length >= 12 ? rawOwner : `55${rawOwner}`
+              rawOwner.startsWith("55") && rawOwner.length >= 12 ? rawOwner.slice(2) : rawOwner
           }
         } catch (err) {
           console.warn("[PATCH /api/client/configuracoes] Erro ao buscar instância Davi:", err)

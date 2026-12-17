@@ -439,13 +439,13 @@ export async function POST(request: Request, { params }: { params: { token: stri
           const rawOwner = String(lojaInst?.owner || whatsapp_numero_conectado || "").replace(/\D/g, "")
           instanciaFixaWhatsapp = rawOwner
             ? rawOwner.startsWith("55") && rawOwner.length >= 12
-              ? rawOwner
-              : `55${rawOwner}`
+              ? rawOwner.slice(2)
+              : rawOwner
             : null
         } catch (uazErr) {
           console.warn("[Onboarding] Erro ao buscar instância Davi na Uazapi:", uazErr)
           instanciaFixaNome = "davi"
-          instanciaFixaWhatsapp = connectedDigits ? `55${connectedDigits}` : null
+          instanciaFixaWhatsapp = connectedDigits || null
         }
       }
 
