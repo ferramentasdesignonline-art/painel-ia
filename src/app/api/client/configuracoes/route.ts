@@ -67,7 +67,14 @@ export async function GET() {
       aviso_modo: cliente.notificacao_modo || cliente.aviso_modo || "fixo",
       numero_aviso: (Array.isArray(avisoNumeros) && avisoNumeros[0]) || cliente.numero_aviso || "",
       aviso_numeros: avisoNumeros,
-      roleta_vendedores: safeJsonParse(cliente.notificacao_vendedores, null) || safeJsonParse(cliente.roleta_vendedores, []),
+      roleta_vendedores: (
+        safeJsonParse(cliente.notificacao_vendedores, null) ||
+        safeJsonParse(cliente.roleta_vendedores, [])
+      ).map((v: any) => ({
+        nome: v?.nome || "",
+        whatsapp: v?.whatsapp || v?.telefone || v?.numero || "",
+      })),
+      ia_numeros_teste: safeJsonParse(cliente.ia_numeros_teste, null) || safeJsonParse(cliente.numeros_teste, null) || ["11939151925"],
       followup_config: safeJsonParse(cliente.followup_config, null),
     })
   } catch (err: any) {
@@ -133,6 +140,12 @@ export async function PATCH(request: Request) {
         typeof body.roleta_vendedores === "string"
           ? body.roleta_vendedores
           : JSON.stringify(body.roleta_vendedores)
+    }
+    if (body.ia_numeros_teste !== undefined) {
+      payload.ia_numeros_teste =
+        typeof body.ia_numeros_teste === "string"
+          ? body.ia_numeros_teste
+          : JSON.stringify(body.ia_numeros_teste)
     }
     if (body.followup_config !== undefined) {
       payload.followup_config =

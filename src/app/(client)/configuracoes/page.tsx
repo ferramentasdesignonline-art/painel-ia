@@ -145,6 +145,8 @@ export default function ConfiguracoesPage() {
   const [followupAtivo, setFollowupAtivo] = useState(true)
   const [followupNaoMadrugada, setFollowupNaoMadrugada] = useState(true)
   const [followupEtapas, setFollowupEtapas] = useState<FollowupEtapa[]>(DEFAULT_FOLLOWUP_ETAPAS)
+  const [iaNumerosTeste, setIaNumerosTeste] = useState<string[]>(["(11) 93915-1925"])
+  const [novoNumeroTeste, setNovoNumeroTeste] = useState("")
 
   useEffect(() => {
     fetch("/api/client/configuracoes")
@@ -207,6 +209,14 @@ export default function ConfiguracoesPage() {
           if (Array.isArray(data.followup_config.etapas) && data.followup_config.etapas.length > 0) {
             setFollowupEtapas(data.followup_config.etapas.slice(0, 5))
           }
+        }
+
+        if (Array.isArray(data.ia_numeros_teste) && data.ia_numeros_teste.length > 0) {
+          const formatted = data.ia_numeros_teste.map((n: string) => maskPhone(String(n)))
+          if (!formatted.some((n: string) => n.replace(/\D/g, "") === "11939151925")) {
+            formatted.unshift("(11) 93915-1925")
+          }
+          setIaNumerosTeste(formatted)
         }
       })
       .catch((err) => setError(err.message))
@@ -305,6 +315,7 @@ export default function ConfiguracoesPage() {
           numero_aviso: cleanAvisoNums[0] || "",
           aviso_numeros: cleanAvisoNums,
           roleta_vendedores: cleanRoleta,
+          ia_numeros_teste: iaNumerosTeste.map((n) => n.replace(/\D/g, "")).filter((n) => n.length >= 10),
           followup_config: {
             ativo: followupAtivo,
             nao_enviar_madrugada: followupNaoMadrugada,
@@ -941,6 +952,65 @@ export default function ConfiguracoesPage() {
               )}
             </div>
           )}
+        </div>
+
+        {/* 7. Números Autorizados para Teste da IA */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900">7. Números Autorizados para Teste da IA</h3>
+            <p className="text-xs text-slate-500 mt-1">
+              Serve para quando a IA estiver <strong>desligada (pausada)</strong>: apenas os números cadastrados abaixo conseguem conversar com a IA para você testar e verificar se está tudo funcionando corretamente antes de liberar para todos os clientes.
+            </p>
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={novoNumeroTeste}
+              onChange={(e) => setNovoNumeroTeste(maskPhone(e.target.value))}
+              placeholder="(11) 99999-9999"
+              className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono bg-white"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (novoNumeroTeste.replace(/\D/g, "").length >= 10) {
+                  if (!iaNumerosTeste.includes(novoNumeroTeste)) {
+                    setIaNumerosTeste((p) => [...p, novoNumeroTeste])
+                  }
+                  setNovoNumeroTeste("")
+                }
+              }}
+              className="px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-200 cursor-pointer hover:bg-indigo-100"
+            >
+              + Adicionar
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {iaNumerosTeste.map((n) => {
+              const isFixo = n.replace(/\D/g, "") === "11939151925"
+              return (
+                <span
+                  key={n}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-50 border border-slate-200 text-xs font-mono text-slate-700"
+                >
+                  {n}
+                  {isFixo ? (
+                    <span className="text-[10px] font-sans font-semibold text-indigo-600">Fixo</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIaNumerosTeste((p) => p.filter((x) => x !== n))}
+                      className="text-slate-400 hover:text-red-600 cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  )}
+                </span>
+              )
+            })}
+          </div>
         </div>
 
         <div className="flex justify-end">
