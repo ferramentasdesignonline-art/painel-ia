@@ -50,6 +50,15 @@ export async function POST(request: Request, { params }: { params: { token: stri
       let instanceToken = existingToken ? String(existingToken).trim() : ""
       let alreadyConnected = false
 
+      if (body.force_recreate && instanceToken) {
+        await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/instance`, {
+          method: "DELETE",
+          headers: { Accept: "application/json", token: instanceToken },
+          cache: "no-store",
+        }).catch(() => {})
+        instanceToken = ""
+      }
+
       if (!instanceToken) {
         const {
           fetchAllUazapiInstances,

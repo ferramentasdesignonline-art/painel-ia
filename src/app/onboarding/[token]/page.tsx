@@ -309,7 +309,7 @@ export default function OnboardingPage() {
     }, 5000)
   }
 
-  const handleGerarCodigoConexao = async () => {
+  const handleGerarCodigoConexao = async (forceRecreate = false) => {
     const cleanInst =
       instanciaWhatsapp.trim() ||
       nomeEmpresa
@@ -337,6 +337,7 @@ export default function OnboardingPage() {
           nome_instancia: cleanInst,
           phone: rawDigits,
           token: instanciaToken || undefined,
+          force_recreate: forceRecreate === true,
         }),
       })
       const data = await res.json()
@@ -813,7 +814,7 @@ export default function OnboardingPage() {
                     />
                     <button
                       type="button"
-                      onClick={handleGerarCodigoConexao}
+                      onClick={() => handleGerarCodigoConexao(false)}
                       disabled={gerandoCodigo}
                       className="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
@@ -841,14 +842,25 @@ export default function OnboardingPage() {
                           {copiedPaircode ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={handleCheckManualStatus}
-                        disabled={checandoConexao}
-                        className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-bold cursor-pointer"
-                      >
-                        {checandoConexao ? "Verificando..." : "Já digitei o código, verificar agora"}
-                      </button>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleCheckManualStatus}
+                          disabled={checandoConexao}
+                          className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-bold cursor-pointer"
+                        >
+                          {checandoConexao ? "Verificando..." : "Já digitei o código, verificar agora"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleGerarCodigoConexao(true)}
+                          disabled={gerandoCodigo}
+                          className="px-4 py-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-400/40 text-red-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${gerandoCodigo ? "animate-spin" : ""}`} />
+                          Falhou ao conectar? Gerar novo código
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
