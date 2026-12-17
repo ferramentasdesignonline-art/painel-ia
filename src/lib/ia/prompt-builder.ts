@@ -214,7 +214,7 @@ export async function syncClientePrompt(
 
 
 export function buildFollowupPrompt(cliente: any): string {
-  const iaNome = String(cliente?.ia_nome || cliente?.nome_agente || "Sofia").trim()
+  const iaNome = String(cliente?.ia_nome || cliente?.nome_agente || "Liv").trim()
   const nomeEmpresa = String(cliente?.nome_empresa || cliente?.nome || "Concessionária").trim()
 
   let etapas: any[] = []

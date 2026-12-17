@@ -460,14 +460,16 @@ export default function OnboardingPage() {
         setError("O número conectado na IA não pode estar na roleta de avisos. Informe um número diferente.")
         return
       }
-    } else {
+    } else if (notificacaoModo === "loja_fixo") {
       const validFixos = notificacaoWhatsappsFixos.map((n) => n.trim()).filter(Boolean)
       if (validFixos.length === 0 || validFixos.some((n) => normPhoneDigits(n).length < 10)) {
         setError("Informe pelo menos 1 WhatsApp válido com DDD para receber os avisos.")
+        window.scrollTo({ top: 0, behavior: "smooth" })
         return
       }
       if (connectedDigits && validFixos.some((n) => normPhoneDigits(n) === connectedDigits)) {
         setError("O número conectado na IA não pode ser o mesmo número dos avisos. Informe um telefone diferente.")
+        window.scrollTo({ top: 0, behavior: "smooth" })
         return
       }
     }
@@ -1141,7 +1143,7 @@ export default function OnboardingPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
-                    onClick={() => setNotificacaoModo("loja_fixo")}
+                    onClick={() => { setNotificacaoModo("loja_fixo"); setError("") }}
                     className={`p-3 rounded-xl border text-left cursor-pointer ${
                       notificacaoModo === "loja_fixo"
                         ? "border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-500"
@@ -1155,7 +1157,7 @@ export default function OnboardingPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setNotificacaoModo("roleta")}
+                    onClick={() => { setNotificacaoModo("roleta"); setError("") }}
                     className={`p-3 rounded-xl border text-left cursor-pointer ${
                       notificacaoModo === "roleta"
                         ? "border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-500"
@@ -1172,7 +1174,7 @@ export default function OnboardingPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setNotificacaoModo("instancia_fixa")}
+                    onClick={() => { setNotificacaoModo("instancia_fixa"); setError("") }}
                     className={`p-3 rounded-xl border text-left cursor-pointer ${
                       notificacaoModo === "instancia_fixa"
                         ? "border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-500"
