@@ -58,6 +58,26 @@ function normPhoneDigits(val: string): string {
   return d.startsWith("55") && d.length >= 12 ? d.slice(2) : d
 }
 
+function parseIntervalo(raw: string, defInicio: string, defFim: string) {
+  const txt = String(raw || "").trim()
+  if (!txt || /fechado/i.test(txt)) {
+    return { fechado: true, inicio: defInicio, fim: defFim }
+  }
+  const match = txt.match(/(\d{1,2}:\d{2})\D+(\d{1,2}:\d{2})/)
+  if (match) {
+    return {
+      fechado: false,
+      inicio: match[1].padStart(5, "0"),
+      fim: match[2].padStart(5, "0"),
+    }
+  }
+  return { fechado: false, inicio: defInicio, fim: defFim }
+}
+
+function formatIntervalo(fechado: boolean, inicio: string, fim: string) {
+  return fechado ? "Fechado" : `${inicio || "08:00"} às ${fim || "18:00"}`
+}
+
 type DiaChave = "segunda" | "terca" | "quarta" | "quinta" | "sexta" | "sabado" | "domingo"
 
 interface DiaConfig {
@@ -199,7 +219,7 @@ export default function OnboardingPage() {
   const [iaDiasResposta, setIaDiasResposta] = useState<Record<DiaChave, DiaConfig>>(DEFAULT_DIAS_RESPOSTA)
 
   // PASSO 4: Avisos, Follow-up (máx 5) & Números de Teste
-  const [notificacaoModo, setNotificacaoModo] = useState<"loja_fixo" | "roleta">("loja_fixo")
+  const [notificacaoModo, setNotificacaoModo] = useState<"loja_fixo" | "roleta" | "instancia_fixa">("loja_fixo")
   const [notificacaoWhatsappsFixos, setNotificacaoWhatsappsFixos] = useState<string[]>([""])
   const [notificacaoVendedores, setNotificacaoVendedores] = useState<Array<{ nome: string; telefone: string }>>([
     { nome: "", telefone: "" },
@@ -905,33 +925,64 @@ export default function OnboardingPage() {
               <div className="pt-4 border-t border-slate-100 space-y-3">
                 <label className="block text-xs font-bold text-slate-800">Horário Comercial da Loja (informado aos clientes)</label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <span className="text-[11px] text-slate-500 block mb-1">Segunda a Sexta</span>
-                    <input
-                      type="text"
-                      value={horarios.seg_sex}
-                      onChange={(e) => setHorarios((p) => ({ ...p, seg_sex: e.target.value }))}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <span className="text-[11px] text-slate-500 block mb-1">Sábado</span>
-                    <input
-                      type="text"
-                      value={horarios.sabado}
-                      onChange={(e) => setHorarios((p) => ({ ...p, sabado: e.target.value }))}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <span className="text-[11px] text-slate-500 block mb-1">Domingo</span>
-                    <input
-                      type="text"
-                      value={horarios.domingo}
-                      onChange={(e) => setHorarios((p) => ({ ...p, domingo: e.target.value }))}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
-                    />
-                  </div>
+                  {[
+                    { key: "seg_sex" as const, label: "Segunda a Sexta", defIni: "08:00", defFim: "18:00" },
+                    { key: "sabado" as const, label: "Sábado", defIni: "08:00", defFim: "13:00" },
+                    { key: "domingo" as const, label: "Domingo e Feriados", defIni: "09:00", defFim: "13:00" },
+                  ].map((item) => {
+                    const parsed = parseIntervalo(horarios[item.key], item.defIni, item.defFim)
+                    return (
+                      <div key={item.key} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-800">{item.label}</span>
+                          <label className="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={parsed.fechado}
+                              onChange={(e) =>
+                                setHorarios((p) => ({
+                                  ...p,
+                                  [item.key]: formatIntervalo(e.target.checked, parsed.inicio, parsed.fim),
+                                }))
+                              }
+                              className="rounded border-slate-300 text-indigo-600"
+                            />
+                            Fechado
+                          </label>
+                        </div>
+                        {!parsed.fechado ? (
+                          <div className="flex items-center gap-1.5 text-xs text-slate-600">
+                            <span>das</span>
+                            <input
+                              type="time"
+                              value={parsed.inicio}
+                              onChange={(e) =>
+                                setHorarios((p) => ({
+                                  ...p,
+                                  [item.key]: formatIntervalo(false, e.target.value, parsed.fim),
+                                }))
+                              }
+                              className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono"
+                            />
+                            <span>às</span>
+                            <input
+                              type="time"
+                              value={parsed.fim}
+                              onChange={(e) =>
+                                setHorarios((p) => ({
+                                  ...p,
+                                  [item.key]: formatIntervalo(false, parsed.inicio, e.target.value),
+                                }))
+                              }
+                              className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono"
+                            />
+                          </div>
+                        ) : (
+                          <div className="text-xs font-medium text-slate-400 py-1">Loja fechada</div>
+                        )}
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
 
@@ -1085,7 +1136,7 @@ export default function OnboardingPage() {
                         : "border-slate-200 bg-white"
                     }`}
                   >
-                    <p className="text-xs font-bold text-slate-900">Números Fixos (1 ou mais)</p>
+                    <p className="text-xs font-bold text-slate-900">WhatsApp dos Responsáveis</p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
                       Ex: Gerente + Dono recebem todos os avisos ao mesmo tempo no WhatsApp.
                     </p>
@@ -1107,9 +1158,30 @@ export default function OnboardingPage() {
                       Ex: 1º lead vai pro João, 2º vai pra Maria, 3º volta pro João (rodízio justo).
                     </p>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setNotificacaoModo("instancia_fixa")}
+                    className={`p-3 rounded-xl border text-left cursor-pointer ${
+                      notificacaoModo === "instancia_fixa"
+                        ? "border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-500"
+                        : "border-slate-200 bg-white"
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                      Receber avisos no WhatsApp da IA
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Os alertas chegam diretamente no mesmo número de WhatsApp conectado à IA.
+                    </p>
+                  </button>
                 </div>
 
-                {notificacaoModo === "loja_fixo" ? (
+                {notificacaoModo === "instancia_fixa" ? (
+                  <div className="p-3 rounded-xl bg-indigo-50/60 border border-indigo-200 text-xs text-indigo-900">
+                    <strong>Ativado:</strong> os avisos de novos agendamentos e simulações serão enviados automaticamente para o WhatsApp principal da loja conectado à IA.
+                  </div>
+                ) : notificacaoModo === "loja_fixo" ? (
                   <div className="space-y-2 pt-1">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-slate-700">WhatsApp(s) para receber os avisos</span>
@@ -1295,16 +1367,21 @@ export default function OnboardingPage() {
                               </button>
                             )}
                           </div>
-                          <input
-                            type="text"
-                            value={etapa.instrucao_ia}
-                            onChange={(e) =>
-                              setFollowupEtapas((p) =>
-                                p.map((it, i) => (i === idx ? { ...it, instrucao_ia: e.target.value } : it))
-                              )
-                            }
-                            className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700"
-                          />
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-semibold text-slate-600">
+                              Instrução para a IA gerar a mensagem (não é o texto literal enviado ao cliente):
+                            </label>
+                            <input
+                              type="text"
+                              value={etapa.instrucao_ia}
+                              onChange={(e) =>
+                                setFollowupEtapas((p) =>
+                                  p.map((it, i) => (i === idx ? { ...it, instrucao_ia: e.target.value } : it))
+                                )
+                              }
+                              className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700"
+                            />
+                          </div>
                         </div>
                       ))}
                     </div>
