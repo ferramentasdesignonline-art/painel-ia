@@ -78,7 +78,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
           alreadyConnected = found.status === "connected"
           // Garante o webhook padrão da IA Concessionária
           await configureUazapiWebhook(instanceToken, IA_CONCESSIONARIA_WEBHOOK_URL).catch(() => {})
-        } else {
+        } else if (notificacao_modo !== "instancia_fixa") {
           const result = await createWacloudInstance(
             cleanInst,
             undefined,
@@ -322,7 +322,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
             { status: 400 }
           )
         }
-      } else {
+      } else if (notificacao_modo !== "instancia_fixa") {
         if (fixosList.length === 0 || fixosList.some((n) => normDigits(n).length < 10)) {
           return NextResponse.json({ error: "Informe pelo menos 1 WhatsApp válido para receber os avisos." }, { status: 400 })
         }
@@ -442,7 +442,8 @@ export async function POST(request: Request, { params }: { params: { token: stri
         ia_endereco: endereco || null,
         ia_horarios: horarios || null,
         ia_dias_resposta: ia_dias_resposta || null,
-        notificacao_modo: notificacao_modo === "roleta" ? "roleta" : "loja_fixo",
+        notificacao_modo: notificacao_modo || "loja_fixo",
+        ...(notificacao_modo === "instancia_fixa" ? { notificacao_instancia_nome: "davi" } : {}),
         notificacao_whatsapp: notificacao_modo === "roleta" ? null : fixosList.join(", "),
         notificacao_vendedores: notificacao_modo === "roleta" ? vendedoresList : null,
         followup_config: sanitizedFollowup,

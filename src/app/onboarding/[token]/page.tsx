@@ -207,7 +207,7 @@ export default function OnboardingPage() {
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null)
 
   // PASSO 3: Identidade da IA & Horários
-  const [nomeIa, setNomeIa] = useState("Sofia")
+  const [nomeIa, setNomeIa] = useState("Liv")
   const [instagram, setInstagram] = useState("")
   const [site, setSite] = useState("")
   const [falarAssistenteVirtual, setFalarAssistenteVirtual] = useState(true)
@@ -356,6 +356,7 @@ export default function OnboardingPage() {
       }
     } catch (err: any) {
       setError(err.message)
+      window.scrollTo({ top: 0, behavior: "smooth" })
     } finally {
       setGerandoCodigo(false)
     }
@@ -514,6 +515,7 @@ export default function OnboardingPage() {
       setSubmitted(true)
     } catch (err: any) {
       setError(err.message)
+      window.scrollTo({ top: 0, behavior: "smooth" })
     } finally {
       setSubmitting(false)
     }
