@@ -125,7 +125,62 @@ export async function POST(request: Request, { params }: { params: { token: stri
         connectData?.code ||
         null
 
-      if (!connectRes.ok && !paircode && !isConnectedNow) {
+      let finalToken = instanceToken
+      let finalPaircode = paircode
+      let finalConnected = isConnectedNow
+
+      if (!connectRes.ok && !finalPaircode && !finalConnected) {
+        console.warn("[Onboarding] Uazapi /instance/connect falhou, recriando instância limpa:", connectRes.status)
+        try {
+          await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/instance`, {
+            method: "DELETE",
+            headers: { Accept: "application/json", token: instanceToken },
+            cache: "no-store",
+          }).catch(() => {})
+
+          const reinitRes = await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/instance/init`, {
+            method: "POST",
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              admintoken: WACLOUD_CONFIG.uazapiAdminToken,
+            },
+            body: JSON.stringify({ name: cleanInst }),
+            cache: "no-store",
+          })
+          const reinitData = await reinitRes.json().catch(() => null)
+          const freshToken = reinitData?.token || reinitData?.instance?.token
+          if (reinitRes.ok && freshToken) {
+            finalToken = freshToken
+            const retryRes = await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/instance/connect`, {
+              method: "POST",
+              headers: {
+                Accept: "application/json",
+                "Content-Type": "application/json",
+                token: finalToken,
+              },
+              body: JSON.stringify({ phone: phoneWithDdi }),
+              cache: "no-store",
+            })
+            const retryData = await retryRes.json().catch(() => null)
+            finalConnected = Boolean(
+              retryData?.connected ||
+              retryData?.status?.connected ||
+              retryData?.instance?.status === "connected"
+            )
+            finalPaircode =
+              retryData?.instance?.paircode ||
+              retryData?.paircode ||
+              retryData?.pairingCode ||
+              retryData?.code ||
+              null
+          }
+        } catch (retryErr) {
+          console.error("[Onboarding] Erro ao recriar instância:", retryErr)
+        }
+      }
+
+      if (!finalPaircode && !finalConnected) {
         console.error("[Onboarding] Uazapi /instance/connect erro:", connectRes.status, connectData)
         return NextResponse.json(
           {
@@ -140,14 +195,14 @@ export async function POST(request: Request, { params }: { params: { token: stri
 
       await updateNocoDBOnboarding(onboarding.token || params.token, {
         instancia_whatsapp: cleanInst,
-        ...(isConnectedNow ? { whatsapp_conectado: true } : {}),
+        ...(finalConnected ? { whatsapp_conectado: true } : {}),
       })
 
       return NextResponse.json({
         success: true,
-        token: instanceToken,
-        paircode,
-        connected: isConnectedNow,
+        token: finalToken,
+        paircode: finalPaircode,
+        connected: finalConnected,
         phone: phoneWithDdi,
       })
     }
