@@ -139,10 +139,36 @@ export async function PATCH(request: Request) {
     if (body.aviso_modo !== undefined) {
       payload.notificacao_modo = String(body.aviso_modo || "fixo")
       if (payload.notificacao_modo === "instancia_fixa") {
-        payload.notificacao_instancia_nome = "davi"
+        try {
+          const { fetchAllUazapiInstances } = await import("@/lib/wacloud/uazapi")
+          const [allUaz, currentCliente] = await Promise.all([
+            fetchAllUazapiInstances(),
+            getNocoDBClienteById(client.id),
+          ])
+          const daviInst =
+            allUaz.find((u: any) => String(u?.name || "").trim().toLowerCase() === "davi") ||
+            allUaz.find((u: any) => String(u?.name || "").trim().toLowerCase().includes("davi"))
+          payload.notificacao_instancia_nome = daviInst?.name || "davi"
+          if (daviInst?.token) payload.notificacao_instancia_token = daviInst.token
+
+          const lojaInst = allUaz.find(
+            (u: any) =>
+              (currentCliente?.whatsapp_token && u?.token === currentCliente.whatsapp_token) ||
+              (currentCliente?.nome_instancia &&
+                String(u?.name || "").trim().toLowerCase() === String(currentCliente.nome_instancia).trim().toLowerCase())
+          )
+          const rawOwner = String(lojaInst?.owner || "").replace(/\D/g, "")
+          if (rawOwner) {
+            payload.notificacao_whatsapp =
+              rawOwner.startsWith("55") && rawOwner.length >= 12 ? rawOwner : `55${rawOwner}`
+          }
+        } catch (err) {
+          console.warn("[PATCH /api/client/configuracoes] Erro ao buscar instância Davi:", err)
+          payload.notificacao_instancia_nome = "davi"
+        }
       }
     }
-    if (body.aviso_numeros !== undefined) {
+    if (body.aviso_numeros !== undefined && payload.notificacao_modo !== "instancia_fixa") {
       payload.notificacao_whatsapp = Array.isArray(body.aviso_numeros)
         ? JSON.stringify(body.aviso_numeros)
         : String(body.aviso_numeros || "").trim()

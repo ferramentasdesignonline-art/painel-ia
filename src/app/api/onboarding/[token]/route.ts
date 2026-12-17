@@ -417,6 +417,38 @@ export async function POST(request: Request, { params }: { params: { token: stri
         }
       } catch {}
 
+      let instanciaFixaNome: string | null = null
+      let instanciaFixaToken: string | null = null
+      let instanciaFixaWhatsapp: string | null = null
+
+      if (notificacao_modo === "instancia_fixa") {
+        try {
+          const { fetchAllUazapiInstances } = await import("@/lib/wacloud/uazapi")
+          const allUaz = await fetchAllUazapiInstances()
+          const daviInst =
+            allUaz.find((u: any) => String(u?.name || "").trim().toLowerCase() === "davi") ||
+            allUaz.find((u: any) => String(u?.name || "").trim().toLowerCase().includes("davi"))
+          instanciaFixaNome = daviInst?.name || "davi"
+          instanciaFixaToken = daviInst?.token || null
+
+          const lojaInst = allUaz.find(
+            (u: any) =>
+              (resolvedWhatsappToken && u?.token === resolvedWhatsappToken) ||
+              (cleanInstancia && String(u?.name || "").trim().toLowerCase() === cleanInstancia.toLowerCase())
+          )
+          const rawOwner = String(lojaInst?.owner || whatsapp_numero_conectado || "").replace(/\D/g, "")
+          instanciaFixaWhatsapp = rawOwner
+            ? rawOwner.startsWith("55") && rawOwner.length >= 12
+              ? rawOwner
+              : `55${rawOwner}`
+            : null
+        } catch (uazErr) {
+          console.warn("[Onboarding] Erro ao buscar instância Davi na Uazapi:", uazErr)
+          instanciaFixaNome = "davi"
+          instanciaFixaWhatsapp = connectedDigits ? `55${connectedDigits}` : null
+        }
+      }
+
       const nocoClient = await createNocoDBCliente({
         nome: cleanNome,
         slug,
@@ -443,8 +475,18 @@ export async function POST(request: Request, { params }: { params: { token: stri
         ia_horarios: horarios || null,
         ia_dias_resposta: ia_dias_resposta || null,
         notificacao_modo: notificacao_modo || "loja_fixo",
-        ...(notificacao_modo === "instancia_fixa" ? { notificacao_instancia_nome: "davi" } : {}),
-        notificacao_whatsapp: notificacao_modo === "roleta" ? null : fixosList.join(", "),
+        ...(notificacao_modo === "instancia_fixa"
+          ? {
+              notificacao_instancia_nome: instanciaFixaNome,
+              notificacao_instancia_token: instanciaFixaToken,
+            }
+          : {}),
+        notificacao_whatsapp:
+          notificacao_modo === "roleta"
+            ? null
+            : notificacao_modo === "instancia_fixa"
+            ? instanciaFixaWhatsapp
+            : fixosList.join(", "),
         notificacao_vendedores: notificacao_modo === "roleta" ? vendedoresList : null,
         followup_config: sanitizedFollowup,
         followup_modo: "ia_contextual",
