@@ -224,11 +224,13 @@ export async function createNocoDBCliente(data: any): Promise<any> {
     js_simulacao_credere: data.js_simulacao_credere ? String(data.js_simulacao_credere) : null,
     modulo_zinix_habilitado: Boolean(data.modulo_zinix_habilitado),
     id_loja_zinix: data.id_loja_zinix ? String(data.id_loja_zinix).trim() : null,
+    simulacao_resposta_cliente: data.simulacao_resposta_cliente ? String(data.simulacao_resposta_cliente).trim() : null,
     js_simulacao_zinix: data.js_simulacao_zinix ? String(data.js_simulacao_zinix) : null,
   };
 
   if (data.ia_configurada !== undefined) payload.ia_configurada = Boolean(data.ia_configurada);
   if (data.ia_ativa !== undefined) payload.ia_ativa = Boolean(data.ia_ativa);
+  if (data.ia_autorizada !== undefined) payload.ia_autorizada = Boolean(data.ia_autorizada);
   if (data.ia_falar_assistente_virtual !== undefined) payload.ia_falar_assistente_virtual = Boolean(data.ia_falar_assistente_virtual);
   if (data.ia_numeros_teste !== undefined || data.numeros_teste !== undefined) {
     const rawNum = data.ia_numeros_teste !== undefined ? data.ia_numeros_teste : data.numeros_teste;
@@ -259,7 +261,7 @@ export async function createNocoDBCliente(data: any): Promise<any> {
       } else {
         payload.notificacao_vendedores = null;
       }
-    } else if (data.notificacao_modo === 'loja_fixo') {
+    } else if (data.notificacao_modo === 'loja_fixo' || data.notificacao_modo === 'fixo') {
       payload.notificacao_modo = 'loja_fixo';
       payload.notificacao_whatsapp = data.notificacao_whatsapp ? String(data.notificacao_whatsapp).trim() : null;
       payload.notificacao_vendedores = null;
@@ -380,11 +382,14 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
   if (data.js_simulacao_credere !== undefined) payload.js_simulacao_credere = data.js_simulacao_credere ? String(data.js_simulacao_credere) : null;
   if (data.modulo_zinix_habilitado !== undefined) payload.modulo_zinix_habilitado = Boolean(data.modulo_zinix_habilitado);
   if (data.id_loja_zinix !== undefined) payload.id_loja_zinix = data.id_loja_zinix ? String(data.id_loja_zinix).trim() : null;
+  if (data.simulacao_resposta_cliente !== undefined) payload.simulacao_resposta_cliente = data.simulacao_resposta_cliente ? String(data.simulacao_resposta_cliente).trim() : null;
   if (data.js_simulacao_zinix !== undefined) payload.js_simulacao_zinix = data.js_simulacao_zinix ? String(data.js_simulacao_zinix) : null;
   if (data.ia_nome !== undefined) payload.ia_nome = data.ia_nome;
   if (data.ia_site !== undefined) payload.ia_site = data.ia_site ? String(data.ia_site).trim() : null;
   if (data.ia_prompt !== undefined) payload.ia_prompt = data.ia_prompt ? String(data.ia_prompt) : null;
   if (data.ia_prompt_modo !== undefined) payload.ia_prompt_modo = data.ia_prompt_modo ? String(data.ia_prompt_modo) : null;
+  if (data.prompt_followup !== undefined) payload.prompt_followup = data.prompt_followup ? String(data.prompt_followup) : null;
+  if (data.ia_autorizada !== undefined) payload.ia_autorizada = Boolean(data.ia_autorizada);
   if (data.ia_tom_voz !== undefined) payload.ia_tom_voz = data.ia_tom_voz;
   if (data.ia_regras_prompt !== undefined) payload.ia_regras_prompt = data.ia_regras_prompt;
   if (data.ia_endereco !== undefined) payload.ia_endereco = typeof data.ia_endereco === 'object' ? JSON.stringify(data.ia_endereco) : data.ia_endereco;
@@ -406,7 +411,7 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
       } else {
         payload.notificacao_vendedores = null;
       }
-    } else if (data.notificacao_modo === 'loja_fixo') {
+    } else if (data.notificacao_modo === 'loja_fixo' || data.notificacao_modo === 'fixo') {
       payload.notificacao_modo = 'loja_fixo';
       payload.notificacao_whatsapp = data.notificacao_whatsapp ? String(data.notificacao_whatsapp).trim() : null;
       payload.notificacao_vendedores = null;

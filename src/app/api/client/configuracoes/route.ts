@@ -198,7 +198,7 @@ export async function PATCH(request: Request) {
     }
 
     if (body.aviso_modo !== undefined) {
-      payload.notificacao_modo = String(body.aviso_modo || "fixo")
+      payload.notificacao_modo = body.aviso_modo === "fixo" ? "loja_fixo" : String(body.aviso_modo || "loja_fixo")
       if (payload.notificacao_modo === "instancia_fixa") {
         try {
           const { fetchAllUazapiInstances } = await import("@/lib/wacloud/uazapi")
