@@ -3,6 +3,11 @@
 import { useState, useEffect, useRef } from "react"
 import { useParams } from "next/navigation"
 import {
+  SISTEMAS_ESTOQUE,
+  getSistemaEstoqueConfig,
+  type SistemaEstoqueId,
+} from "@/lib/estoque/sistemas-config"
+import {
   Building2,
   MapPin,
   Clock,
@@ -233,6 +238,8 @@ export default function OnboardingPage() {
   const [simulacaoRespostaCliente, setSimulacaoRespostaCliente] = useState<
     "bancos_aprovados" | "vendedor_contato" | "aprovada_todas"
   >("bancos_aprovados")
+  const [sistemaEstoque, setSistemaEstoque] = useState<SistemaEstoqueId>("crm_proprio")
+  const [copiedEmailTemplate, setCopiedEmailTemplate] = useState(false)
 
   useEffect(() => {
     const fetchOnboarding = async () => {
@@ -514,6 +521,7 @@ export default function OnboardingPage() {
           ia_numeros_teste: iaNumerosTeste,
           ativar_modulo_bancario: ativarSimulacao,
           simulacao_resposta_cliente: simulacaoRespostaCliente,
+          sistema_estoque: sistemaEstoque,
         }),
       })
       const data = await res.json()
@@ -1454,6 +1462,91 @@ export default function OnboardingPage() {
                     )}
                   </div>
                 )}
+              </div>
+
+              {/* Sistema de Estoque */}
+              <div className="p-4 rounded-2xl bg-slate-50/50 border border-slate-200 space-y-3">
+                <div>
+                  <p className="text-xs font-bold text-slate-900">Qual sistema de estoque sua loja usa?</p>
+                  <p className="text-[11px] text-slate-500">
+                    Escolha abaixo para ver como funciona. Você poderá concluir o cadastro agora e informar as credenciais/XML depois dentro da aba <strong>Estoque</strong> do painel.
+                  </p>
+                </div>
+
+                <select
+                  value={sistemaEstoque}
+                  onChange={(e) => setSistemaEstoque(e.target.value as SistemaEstoqueId)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-800"
+                >
+                  {SISTEMAS_ESTOQUE.map((sis) => (
+                    <option key={sis.id} value={sis.id}>
+                      {sis.nome}
+                    </option>
+                  ))}
+                </select>
+
+                {(() => {
+                  const cfg = getSistemaEstoqueConfig(sistemaEstoque)
+                  const emailBody = cfg.emailTexto ? cfg.emailTexto(nomeEmpresa || "[nome da loja]", cnpj || "[CNPJ da loja]") : ""
+                  return (
+                    <div className="p-3.5 rounded-xl bg-white border border-indigo-100 space-y-2 text-xs">
+                      <p className="font-bold text-indigo-900">{cfg.instrucoesTitulo}</p>
+                      <ul className="list-disc pl-4 space-y-1 text-slate-600 text-[11px]">
+                        {cfg.instrucoesPassos.map((passo, idx) => (
+                          <li key={idx}>{passo}</li>
+                        ))}
+                      </ul>
+
+                      {cfg.emailPara && (
+                        <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] space-y-1">
+                          <div><strong>Para:</strong> {cfg.emailPara}</div>
+                          {cfg.emailAssunto && <div><strong>Assunto:</strong> {cfg.emailAssunto}</div>}
+                          {emailBody && (
+                            <div className="pt-1 space-y-1.5">
+                              <pre className="whitespace-pre-wrap font-sans text-[11px] text-slate-700 bg-white p-2 rounded border border-slate-200">
+                                {emailBody}
+                              </pre>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(emailBody)
+                                  setCopiedEmailTemplate(true)
+                                  setTimeout(() => setCopiedEmailTemplate(false), 2000)
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-semibold cursor-pointer hover:bg-indigo-100"
+                              >
+                                {copiedEmailTemplate ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                                {copiedEmailTemplate ? "Texto copiado!" : "Copiar texto do e-mail"}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {cfg.whatsappContato && (
+                        <a
+                          href={`https://wa.me/${cfg.whatsappContato}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold hover:bg-emerald-100"
+                        >
+                          Solicitar no WhatsApp
+                        </a>
+                      )}
+
+                      {cfg.oauthUrl && (
+                        <a
+                          href={cfg.oauthUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-bold hover:bg-indigo-700"
+                        >
+                          Autorizar Conta OLX
+                        </a>
+                      )}
+                    </div>
+                  )
+                })()}
               </div>
 
               {/* Simulação Bancária Automática */}

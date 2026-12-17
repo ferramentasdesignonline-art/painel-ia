@@ -29,9 +29,11 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { VeiculoEstoque } from "@/lib/estoque/service"
+import { EstoqueIntegracaoBanner } from "@/components/estoque/EstoqueIntegracaoBanner"
 
 export default function EstoquePage() {
   const [mounted, setMounted] = useState(false)
+  const [isExternalStock, setIsExternalStock] = useState(false)
   const [ativos, setAtivos] = useState<VeiculoEstoque[]>([])
   const [inativos, setInativos] = useState<VeiculoEstoque[]>([])
   const [loading, setLoading] = useState(true)
@@ -522,16 +524,23 @@ export default function EstoquePage() {
             <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
             Atualizar
           </Button>
-          <Button
-            size="sm"
-            onClick={handleOpenCreate}
-            className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs font-medium"
-          >
-            <Plus className="h-4 w-4 mr-1.5" />
-            Novo Veículo
-          </Button>
+          {!isExternalStock && (
+            <Button
+              size="sm"
+              onClick={handleOpenCreate}
+              className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs font-medium"
+            >
+              <Plus className="h-4 w-4 mr-1.5" />
+              Novo Veículo
+            </Button>
+          )}
         </div>
       </div>
+
+      <EstoqueIntegracaoBanner
+        onExternalModeChange={setIsExternalStock}
+        onSyncComplete={fetchEstoque}
+      />
 
       {/* Abas e Filtros */}
       <div className="bg-white rounded-2xl border border-gray-200/80 p-4 shadow-xs space-y-4">

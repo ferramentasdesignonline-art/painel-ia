@@ -107,6 +107,8 @@ export async function GET() {
       followup_config: safeJsonParse(cliente.followup_config, null),
       simulacao_ativa: Boolean(cliente.modulo_zinix_habilitado),
       simulacao_resposta_cliente: cliente.simulacao_resposta_cliente || "bancos_aprovados",
+      estoque_sync_config: safeJsonParse(cliente.estoque_sync_config, { provider: "crm_proprio" }),
+      cnpj: cliente.cnpj || "",
     })
   } catch (err: any) {
     console.error("[GET /api/client/configuracoes] Erro:", err)
@@ -264,6 +266,13 @@ export async function PATCH(request: Request) {
         typeof body.followup_config === "string"
           ? body.followup_config
           : JSON.stringify(body.followup_config)
+    }
+
+    if (body.estoque_sync_config !== undefined) {
+      payload.estoque_sync_config =
+        typeof body.estoque_sync_config === "string"
+          ? body.estoque_sync_config
+          : JSON.stringify(body.estoque_sync_config)
     }
 
     if (body.simulacao_ativa !== undefined) {
