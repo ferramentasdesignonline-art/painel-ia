@@ -39,8 +39,11 @@ export async function GET() {
         ? rawEndereco
         : safeJsonParse(cliente.endereco_estruturado, null)
 
+    const isInstanciaFixa = (cliente.notificacao_modo || cliente.aviso_modo) === "instancia_fixa"
     const rawNotifWpp = safeJsonParse(cliente.notificacao_whatsapp, null)
-    const avisoNumeros = Array.isArray(rawNotifWpp)
+    const avisoNumeros = isInstanciaFixa
+      ? []
+      : Array.isArray(rawNotifWpp)
       ? rawNotifWpp
       : cliente.notificacao_whatsapp
       ? String(cliente.notificacao_whatsapp)
@@ -49,8 +52,24 @@ export async function GET() {
           .filter(Boolean)
       : safeJsonParse(cliente.aviso_numeros, null)
 
+    let whatsappConectadoNumero = ""
+    try {
+      const { fetchAllUazapiInstances } = await import("@/lib/wacloud/uazapi")
+      const allUaz = await fetchAllUazapiInstances()
+      const lojaInst = allUaz.find(
+        (u: any) =>
+          (cliente.whatsapp_token && u?.token === cliente.whatsapp_token) ||
+          (cliente.nome_instancia &&
+            String(u?.name || "").trim().toLowerCase() === String(cliente.nome_instancia).trim().toLowerCase())
+      )
+      const rawOwner = String(lojaInst?.owner || "").replace(/\D/g, "")
+      whatsappConectadoNumero =
+        rawOwner.startsWith("55") && rawOwner.length >= 12 ? rawOwner.slice(2) : rawOwner
+    } catch {}
+
     return NextResponse.json({
       id: cliente.id,
+      whatsapp_conectado_numero: whatsappConectadoNumero,
       nome_empresa: cliente.nome_empresa || "",
       nome_agente: cliente.ia_nome || cliente.nome_agente || "",
       identificar_como_ia:
@@ -136,6 +155,46 @@ export async function PATCH(request: Request) {
           ? body.ia_dias_resposta
           : JSON.stringify(body.ia_dias_resposta)
     }
+    if (body.aviso_modo !== undefined && body.aviso_modo !== "instancia_fixa") {
+      try {
+        const { fetchAllUazapiInstances } = await import("@/lib/wacloud/uazapi")
+        const [allUaz, currentCliente] = await Promise.all([
+          fetchAllUazapiInstances(),
+          getNocoDBClienteById(client.id),
+        ])
+        const lojaInst = allUaz.find(
+          (u: any) =>
+            (currentCliente?.whatsapp_token && u?.token === currentCliente.whatsapp_token) ||
+            (currentCliente?.nome_instancia &&
+              String(u?.name || "").trim().toLowerCase() === String(currentCliente.nome_instancia).trim().toLowerCase())
+        )
+        const rawOwner = String(lojaInst?.owner || "").replace(/\D/g, "")
+        const iaDigits = rawOwner.startsWith("55") && rawOwner.length >= 12 ? rawOwner.slice(2) : rawOwner
+        if (iaDigits) {
+          const norm = (v: string) => {
+            const d = String(v || "").replace(/\D/g, "")
+            return d.startsWith("55") && d.length >= 12 ? d.slice(2) : d
+          }
+          const numsFixos = Array.isArray(body.aviso_numeros) ? body.aviso_numeros.map(norm) : []
+          const numsRoleta = Array.isArray(body.roleta_vendedores)
+            ? body.roleta_vendedores.map((v: any) => norm(v?.whatsapp || v?.telefone || ""))
+            : []
+          const conflito =
+            (body.aviso_modo === "roleta" && numsRoleta.includes(iaDigits)) ||
+            (body.aviso_modo !== "roleta" && numsFixos.includes(iaDigits))
+          if (conflito) {
+            return NextResponse.json(
+              {
+                error:
+                  "O número conectado na IA não pode ser usado nos avisos de responsáveis ou vendedores. Use outro número ou selecione 'Receber avisos no WhatsApp da IA'.",
+              },
+              { status: 400 }
+            )
+          }
+        }
+      } catch {}
+    }
+
     if (body.aviso_modo !== undefined) {
       payload.notificacao_modo = String(body.aviso_modo || "fixo")
       if (payload.notificacao_modo === "instancia_fixa") {

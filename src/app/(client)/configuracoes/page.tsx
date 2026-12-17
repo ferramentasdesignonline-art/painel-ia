@@ -158,6 +158,7 @@ export default function ConfiguracoesPage() {
   })
 
   const [avisoModo, setAvisoModo] = useState<"fixo" | "roleta" | "instancia_fixa">("fixo")
+  const [whatsappConectadoNumero, setWhatsappConectadoNumero] = useState("")
   const [avisoNumeros, setAvisoNumeros] = useState<string[]>([""])
   const [roletaVendedores, setRoletaVendedores] = useState<{ nome: string; whatsapp: string }[]>([
     { nome: "", whatsapp: "" },
@@ -175,6 +176,7 @@ export default function ConfiguracoesPage() {
         const data = await res.json()
         if (!res.ok) throw new Error(data.error || "Erro ao carregar configurações")
         setNomeEmpresa(data.nome_empresa || "")
+        setWhatsappConectadoNumero(String(data.whatsapp_conectado_numero || "").replace(/\D/g, ""))
         setIaAtiva(Boolean(data.ia_ativa))
         setIaAutorizada(data.ia_autorizada !== false)
         setNomeAgente(data.nome_agente || "")
@@ -260,6 +262,7 @@ export default function ConfiguracoesPage() {
       setIaAtiva(next)
     } catch (err: any) {
       setError(err.message)
+      window.scrollTo({ top: 0, behavior: "smooth" })
     } finally {
       setTogglingIa(false)
     }
@@ -318,6 +321,19 @@ export default function ConfiguracoesPage() {
       .filter((v) => v.nome.trim() && v.whatsapp.replace(/\D/g, "").length >= 10)
       .map((v) => ({ nome: v.nome.trim(), whatsapp: v.whatsapp.replace(/\D/g, "") }))
 
+    if (whatsappConectadoNumero) {
+      if (avisoModo === "fixo" && cleanAvisoNums.some((n) => n === whatsappConectadoNumero)) {
+        setError("O número conectado na IA não pode ser usado em WhatsApp dos Responsáveis. Informe outro número ou escolha 'Receber avisos no WhatsApp da IA'.")
+        window.scrollTo({ top: 0, behavior: "smooth" })
+        return
+      }
+      if (avisoModo === "roleta" && cleanRoleta.some((v) => v.whatsapp === whatsappConectadoNumero)) {
+        setError("O número conectado na IA não pode ser usado na Roleta de Vendedores. Informe outro número ou escolha 'Receber avisos no WhatsApp da IA'.")
+        window.scrollTo({ top: 0, behavior: "smooth" })
+        return
+      }
+    }
+
     setSaving(true)
     try {
       const res = await fetch("/api/client/configuracoes", {
@@ -350,6 +366,7 @@ export default function ConfiguracoesPage() {
       setSavedMsg("Configurações salvas e prompt da IA atualizado com sucesso!")
     } catch (err: any) {
       setError(err.message)
+      window.scrollTo({ top: 0, behavior: "smooth" })
     } finally {
       setSaving(false)
     }
@@ -721,10 +738,26 @@ export default function ConfiguracoesPage() {
 
         {/* 5. Avisos dos Leads */}
         <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <Phone className="w-4 h-4 text-indigo-600" />
-            <span>5. Número para Avisar sobre os Leads (Visitas Agendadas e Simulações)</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Phone className="w-4 h-4 text-indigo-600" />
+              <span>5. Número para Avisar sobre os Leads (Visitas Agendadas e Simulações)</span>
+            </div>
+            {whatsappConectadoNumero && (
+              <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200">
+                IA: {maskPhone(whatsappConectadoNumero)}
+              </span>
+            )}
           </div>
+
+          {whatsappConectadoNumero && avisoModo !== "instancia_fixa" && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                <strong>Importante:</strong> em Responsáveis ou Roleta, o número não pode ser o mesmo conectado na IA ({maskPhone(whatsappConectadoNumero)}). Se quiser receber no mesmo WhatsApp, selecione <strong>Receber avisos no WhatsApp da IA</strong>.
+              </span>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <button
