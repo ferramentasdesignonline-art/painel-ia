@@ -159,6 +159,8 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       }
     }
     if (ia_ativa !== undefined) updatePayload.ia_ativa = Boolean(ia_ativa)
+    if (ia_autorizada !== undefined) updatePayload.ia_autorizada = Boolean(ia_autorizada)
+    if (ia_ativacao_solicitada !== undefined) updatePayload.ia_ativacao_solicitada = Boolean(ia_ativacao_solicitada)
     if (ia_numeros_teste !== undefined || numeros_teste !== undefined) {
       const rawNum = ia_numeros_teste !== undefined ? ia_numeros_teste : numeros_teste
       updatePayload.ia_numeros_teste = typeof rawNum === 'object' ? JSON.stringify(rawNum) : (rawNum ? String(rawNum) : null)

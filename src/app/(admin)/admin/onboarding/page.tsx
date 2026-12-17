@@ -520,6 +520,12 @@ export default function AdminOnboardingPage() {
                           <span className="text-gray-900 font-semibold text-sm">{r.nome_empresa || selectedOnboarding.nome_cliente}</span>
                         </div>
                         <div>
+                          <span className="text-gray-400 block font-medium">Razão Social / CNPJ</span>
+                          <span className="text-gray-900 font-mono text-xs">
+                            {r.razao_social || "—"} {r.cnpj ? `• ${r.cnpj}` : ""}
+                          </span>
+                        </div>
+                        <div>
                           <span className="text-gray-400 block font-medium">E-mail de Acesso ao Painel CRM</span>
                           <span className="text-indigo-700 font-mono font-semibold text-sm">{r.email_acesso || "—"}</span>
                         </div>
@@ -528,14 +534,31 @@ export default function AdminOnboardingPage() {
                           <span className="text-purple-700 font-bold text-sm bg-purple-50 px-2 py-0.5 rounded-md inline-block">
                             ✨ {r.nome_ia || "—"}
                           </span>
+                          <span className="block text-[11px] text-gray-500 mt-0.5">
+                            {r.falar_assistente_virtual === false ? "Não se identifica como IA" : "Identifica-se como Assistente Virtual"}
+                          </span>
                         </div>
                         <div>
-                          <span className="text-gray-400 block font-medium">Instagram Oficial</span>
-                          <span className="text-gray-900 font-mono">{r.instagram || "—"}</span>
+                          <span className="text-gray-400 block font-medium">Instagram / Site</span>
+                          <span className="text-gray-900 font-mono block">{r.instagram || "—"}</span>
+                          {r.site && <span className="text-indigo-600 text-[11px] break-all">{r.site}</span>}
                         </div>
                         <div>
-                          <span className="text-gray-400 block font-medium">WhatsApp de Avisos (Leads)</span>
-                          <span className="text-gray-900 font-mono font-semibold">{r.whatsapp_avisos || "—"}</span>
+                          <span className="text-gray-400 block font-medium">Avisos de Leads</span>
+                          <span className="text-gray-900 font-semibold block">
+                            {r.notificacao_modo === "roleta"
+                              ? "Roleta de Vendedores"
+                              : r.notificacao_modo === "instancia_fixa"
+                              ? "Receber avisos no WhatsApp da IA"
+                              : "WhatsApp dos Responsáveis"}
+                          </span>
+                          <span className="text-gray-600 font-mono text-[11px]">
+                            {r.notificacao_modo === "roleta" && Array.isArray(r.notificacao_vendedores)
+                              ? r.notificacao_vendedores.map((v: any) => `${v.nome}: ${v.telefone || v.whatsapp}`).join(" | ")
+                              : Array.isArray(r.notificacao_whatsapps_fixos) && r.notificacao_whatsapps_fixos.length > 0
+                              ? r.notificacao_whatsapps_fixos.join(", ")
+                              : r.whatsapp_avisos || r.whatsapp_numero_conectado || "—"}
+                          </span>
                         </div>
                         <div className="sm:col-span-2">
                           <span className="text-gray-400 block font-medium">Endereço Completo</span>
@@ -666,19 +689,70 @@ export default function AdminOnboardingPage() {
                       )}
                     </div>
 
-                    {/* Bloco 3: Simulação de Bancos */}
+                    {/* Bloco 3: Simulação de Bancos, Follow-up & Testes */}
                     <div className="p-5 rounded-2xl border border-gray-200 bg-white space-y-4 shadow-2xs">
                       <div className="flex items-center justify-between">
                         <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-600 flex items-center gap-1.5">
                           <Landmark className="w-4 h-4" />
-                          3. Simulação Bancária & Financiamento
+                          3. Simulação Bancária, Follow-up & Testes
                         </h4>
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${r.simulacao_bancos ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
-                          {r.simulacao_bancos ? "Habilitada" : "Desabilitada"}
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${(r.ativar_modulo_bancario ?? r.simulacao_bancos) ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
+                          {(r.ativar_modulo_bancario ?? r.simulacao_bancos) ? "Simulação Ativa" : "Simulação Desativada"}
                         </span>
                       </div>
 
-                      {r.simulacao_bancos && Object.keys(bancos).length > 0 ? (
+                      {(r.ativar_modulo_bancario || r.simulacao_resposta_cliente) && (
+                        <div className="text-xs bg-indigo-50/50 border border-indigo-100 rounded-xl p-3">
+                          <span className="text-gray-500 block font-medium">Resposta automática ao cliente na simulação:</span>
+                          <span className="text-indigo-900 font-bold">
+                            {r.simulacao_resposta_cliente === "vendedor_contato"
+                              ? "Avisar que foi feita a simulação e que um vendedor entrará em contato"
+                              : r.simulacao_resposta_cliente === "aprovada_todas"
+                              ? "Avisar que a simulação foi aprovada (todas as simulações)"
+                              : "Mandar bancos aprovados"}
+                          </span>
+                        </div>
+                      )}
+
+                      {r.ia_dias_resposta && typeof r.ia_dias_resposta === "object" && (
+                        <div className="text-xs space-y-1">
+                          <span className="text-gray-400 block font-medium">Horários de Atendimento da IA no WhatsApp</span>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                            {Object.entries(r.ia_dias_resposta).map(([dia, cfg]: any) => (
+                              <div key={dia} className="bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 flex justify-between">
+                                <span className="font-semibold capitalize text-gray-700">{dia}</span>
+                                <span className="font-mono text-gray-600">
+                                  {cfg?.modo === "24h" ? "24 horas" : cfg?.modo === "desativado" ? "Desativado" : `${cfg?.inicio || ""} às ${cfg?.fim || ""}`}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {r.followup_config && (
+                        <div className="text-xs space-y-1.5">
+                          <span className="text-gray-400 block font-medium">
+                            Follow-up ({r.followup_config.ativo ? "Ativo" : "Desativado"}
+                            {r.followup_config.nao_enviar_madrugada ? " • Não envia de madrugada" : ""})
+                          </span>
+                          {Array.isArray(r.followup_config.etapas) && r.followup_config.etapas.map((et: any, i: number) => (
+                            <div key={i} className="bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 text-[11px]">
+                              <span className="font-bold text-indigo-700">{i + 1}º ({et.tempo_valor} {et.tempo_unidade}):</span>{" "}
+                              <span className="text-gray-700">{et.instrucao_ia}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {Array.isArray(r.ia_numeros_teste) && r.ia_numeros_teste.length > 0 && (
+                        <div className="text-xs">
+                          <span className="text-gray-400 block font-medium">Números de Teste</span>
+                          <span className="font-mono text-gray-800">{r.ia_numeros_teste.join(", ")}</span>
+                        </div>
+                      )}
+
+                      {r.simulacao_bancos && Object.keys(bancos).length > 0 && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
                           {Object.entries(bancos).map(([bancoKey, bancoData]: any) => (
                             <div key={bancoKey} className="p-3 bg-gray-50 border border-gray-200 rounded-xl space-y-1">
@@ -696,8 +770,6 @@ export default function AdminOnboardingPage() {
                             </div>
                           ))}
                         </div>
-                      ) : (
-                        <p className="text-xs text-gray-400">O cliente optou por não trabalhar com simulação bancária.</p>
                       )}
                     </div>
 
