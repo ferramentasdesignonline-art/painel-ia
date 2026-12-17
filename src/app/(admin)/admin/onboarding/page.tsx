@@ -540,12 +540,18 @@ export default function AdminOnboardingPage() {
                         <div className="sm:col-span-2">
                           <span className="text-gray-400 block font-medium">Endereço Completo</span>
                           <span className="text-gray-900">
-                            {r.endereco ? `${r.endereco.logradouro}, ${r.endereco.numero} ${r.endereco.complemento || ""} - ${r.endereco.bairro}, ${r.endereco.cidade}/${r.endereco.uf} (CEP: ${r.endereco.cep})` : "—"}
+                            {r.endereco && typeof r.endereco === "object"
+                              ? `${r.endereco.rua || r.endereco.logradouro || ""}, ${r.endereco.numero || ""} ${r.endereco.complemento ? `(${r.endereco.complemento})` : ""} - ${r.endereco.bairro || ""}, ${r.endereco.cidade || ""}/${r.endereco.estado || r.endereco.uf || ""} (CEP: ${r.endereco.cep || ""})`
+                              : r.endereco || "—"}
                           </span>
                         </div>
                         <div className="sm:col-span-2">
                           <span className="text-gray-400 block font-medium">Horário de Funcionamento</span>
-                          <span className="text-gray-900">{r.horarios || "—"}</span>
+                          <span className="text-gray-900">
+                            {r.horarios && typeof r.horarios === "object"
+                              ? `Seg-Sex: ${r.horarios.seg_sex || r.horarios.segunda_sexta || "—"} | Sáb: ${r.horarios.sabado || "—"} | Dom: ${r.horarios.domingo || r.horarios.domingo_feriados || "—"}`
+                              : r.horarios || "—"}
+                          </span>
                         </div>
                       </div>
                     </div>

@@ -19,6 +19,33 @@ export function ClientesManager({ initialClients }: ClientesManagerProps) {
   const [ordem, setOrdem] = useState<OrderType>("az")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("todos")
   const [syncingAll, setSyncingAll] = useState(false)
+  const [authorizingId, setAuthorizingId] = useState<string | null>(null)
+  const [authorizedIds, setAuthorizedIds] = useState<string[]>([])
+
+  const pendentesAutorizacao = (initialClients || []).filter(
+    (c) => c.ia_autorizada === false && !authorizedIds.includes(String(c.id))
+  )
+
+  const handleAutorizarIa = async (clientId: string | number) => {
+    const idStr = String(clientId)
+    setAuthorizingId(idStr)
+    try {
+      const res = await fetch(`/api/admin/clientes/${idStr}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ia_autorizada: true, ia_ativacao_solicitada: false }),
+      })
+      if (res.ok) {
+        setAuthorizedIds((p) => [...p, idStr])
+      } else {
+        alert("Erro ao autorizar IA do cliente.")
+      }
+    } catch {
+      alert("Erro de conexão ao autorizar IA.")
+    } finally {
+      setAuthorizingId(null)
+    }
+  }
   const [syncingClientId, setSyncingClientId] = useState<string | number | null>(null)
   const [syncBanner, setSyncBanner] = useState<{
     type: "success" | "error"
@@ -191,6 +218,43 @@ export function ClientesManager({ initialClients }: ClientesManagerProps) {
           </Link>
         </div>
       </div>
+
+      {pendentesAutorizacao.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
+          <h2 className="text-sm font-bold text-amber-900">
+            Clientes aguardando autorização para ligar a IA ({pendentesAutorizacao.length})
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {pendentesAutorizacao.map((c) => (
+              <div
+                key={c.id}
+                className="bg-white rounded-xl border border-amber-200 p-3 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-gray-900 truncate">{c.nome}</p>
+                  <span
+                    className={`inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      c.ia_ativacao_solicitada
+                        ? "bg-indigo-100 text-indigo-700"
+                        : "bg-gray-100 text-gray-600"
+                    }`}
+                  >
+                    {c.ia_ativacao_solicitada ? "Solicitou Ativação" : "Aguardando Liberação"}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleAutorizarIa(c.id)}
+                  disabled={authorizingId === String(c.id)}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  {authorizingId === String(c.id) ? "Liberando..." : "Autorizar IA"}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {syncBanner && (
         <div
