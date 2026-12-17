@@ -79,6 +79,26 @@ function maskPhone(value: string): string {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`
 }
 
+function parseIntervalo(raw: string, defInicio: string, defFim: string) {
+  const txt = String(raw || "").trim()
+  if (!txt || /fechado/i.test(txt)) {
+    return { fechado: true, inicio: defInicio, fim: defFim }
+  }
+  const match = txt.match(/(\d{1,2}:\d{2})\D+(\d{1,2}:\d{2})/)
+  if (match) {
+    return {
+      fechado: false,
+      inicio: match[1].padStart(5, "0"),
+      fim: match[2].padStart(5, "0"),
+    }
+  }
+  return { fechado: false, inicio: defInicio, fim: defFim }
+}
+
+function formatIntervalo(fechado: boolean, inicio: string, fim: string) {
+  return fechado ? "Fechado" : `${inicio || "08:00"} às ${fim || "18:00"}`
+}
+
 function parseHorarioLoja(raw: string) {
   const segSexMatch = raw.match(/Segunda a Sexta:\s*([^|]+)/i)
   const sabMatch = raw.match(/S[áa]bado:\s*([^|]+)/i)
@@ -461,33 +481,49 @@ export default function ConfiguracoesPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Segunda a Sexta</label>
-              <input
-                type="text"
-                value={horarioSegSex}
-                onChange={(e) => setHorarioSegSex(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Sábado</label>
-              <input
-                type="text"
-                value={horarioSabado}
-                onChange={(e) => setHorarioSabado(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Domingo e Feriados</label>
-              <input
-                type="text"
-                value={horarioDomingo}
-                onChange={(e) => setHorarioDomingo(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
+            {[
+              { label: "Segunda a Sexta", value: horarioSegSex, setter: setHorarioSegSex, defIni: "08:00", defFim: "18:00" },
+              { label: "Sábado", value: horarioSabado, setter: setHorarioSabado, defIni: "08:00", defFim: "13:00" },
+              { label: "Domingo e Feriados", value: horarioDomingo, setter: setHorarioDomingo, defIni: "09:00", defFim: "13:00" },
+            ].map((item) => {
+              const parsed = parseIntervalo(item.value, item.defIni, item.defFim)
+              return (
+                <div key={item.label} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-800">{item.label}</label>
+                    <label className="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={parsed.fechado}
+                        onChange={(e) => item.setter(formatIntervalo(e.target.checked, parsed.inicio, parsed.fim))}
+                        className="rounded border-slate-300 text-indigo-600"
+                      />
+                      Fechado
+                    </label>
+                  </div>
+                  {!parsed.fechado ? (
+                    <div className="flex items-center gap-1.5 text-xs text-slate-600">
+                      <span>das</span>
+                      <input
+                        type="time"
+                        value={parsed.inicio}
+                        onChange={(e) => item.setter(formatIntervalo(false, e.target.value, parsed.fim))}
+                        className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono"
+                      />
+                      <span>às</span>
+                      <input
+                        type="time"
+                        value={parsed.fim}
+                        onChange={(e) => item.setter(formatIntervalo(false, parsed.inicio, e.target.value))}
+                        className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono"
+                      />
+                    </div>
+                  ) : (
+                    <div className="text-xs font-medium text-slate-400 py-1.5">Loja fechada</div>
+                  )}
+                </div>
+              )
+            })}
           </div>
         </div>
 
