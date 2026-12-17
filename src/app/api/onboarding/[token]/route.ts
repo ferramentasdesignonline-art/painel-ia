@@ -78,7 +78,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
           alreadyConnected = found.status === "connected"
           // Garante o webhook padrão da IA Concessionária
           await configureUazapiWebhook(instanceToken, IA_CONCESSIONARIA_WEBHOOK_URL).catch(() => {})
-        } else if (notificacao_modo !== "instancia_fixa") {
+        } else {
           const result = await createWacloudInstance(
             cleanInst,
             undefined,
