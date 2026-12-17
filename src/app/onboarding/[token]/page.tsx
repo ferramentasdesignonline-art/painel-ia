@@ -452,7 +452,8 @@ export default function OnboardingPage() {
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+    e?.preventDefault?.()
+    if (step < 4) return
     setError("")
 
     if (notificacaoModo === "roleta") {
@@ -1598,15 +1599,18 @@ export default function OnboardingPage() {
 
             {step < 4 ? (
               <button
+                key="btn-avancar"
                 type="button"
-                onClick={nextStep}
+                onClick={(e) => { e.preventDefault(); nextStep() }}
                 className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
                 Avançar <ChevronRight className="w-4 h-4" />
               </button>
             ) : (
               <button
-                type="submit"
+                key="btn-finalizar"
+                type="button"
+                onClick={(e) => handleSubmit(e as any)}
                 disabled={submitting}
                 className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
               >

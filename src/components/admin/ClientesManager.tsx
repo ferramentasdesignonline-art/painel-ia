@@ -23,7 +23,10 @@ export function ClientesManager({ initialClients }: ClientesManagerProps) {
   const [authorizedIds, setAuthorizedIds] = useState<string[]>([])
 
   const pendentesAutorizacao = (initialClients || []).filter(
-    (c) => c.ia_autorizada === false && !authorizedIds.includes(String(c.id))
+    (c) =>
+      c.ia_autorizada === false &&
+      c.ia_ativacao_solicitada === true &&
+      !authorizedIds.includes(String(c.id))
   )
 
   const handleAutorizarIa = async (clientId: string | number) => {
