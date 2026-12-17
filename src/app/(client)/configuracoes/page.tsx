@@ -136,7 +136,7 @@ export default function ConfiguracoesPage() {
     estado: "",
   })
 
-  const [avisoModo, setAvisoModo] = useState<"fixo" | "roleta">("fixo")
+  const [avisoModo, setAvisoModo] = useState<"fixo" | "roleta" | "instancia_fixa">("fixo")
   const [avisoNumeros, setAvisoNumeros] = useState<string[]>([""])
   const [roletaVendedores, setRoletaVendedores] = useState<{ nome: string; whatsapp: string }[]>([
     { nome: "", whatsapp: "" },
@@ -179,7 +179,13 @@ export default function ConfiguracoesPage() {
           setEndereco((p) => ({ ...p, rua: data.endereco }))
         }
 
-        setAvisoModo(data.aviso_modo === "roleta" ? "roleta" : "fixo")
+        setAvisoModo(
+          data.aviso_modo === "roleta"
+            ? "roleta"
+            : data.aviso_modo === "instancia_fixa"
+            ? "instancia_fixa"
+            : "fixo"
+        )
         if (Array.isArray(data.aviso_numeros) && data.aviso_numeros.length > 0) {
           setAvisoNumeros(data.aviso_numeros.map((n: string) => maskPhone(String(n))))
         } else if (data.numero_aviso) {
@@ -664,7 +670,7 @@ export default function ConfiguracoesPage() {
             <span>5. Número para Avisar sobre os Leads (Visitas Agendadas e Simulações)</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <button
               type="button"
               onClick={() => setAvisoModo("fixo")}
@@ -700,9 +706,31 @@ export default function ConfiguracoesPage() {
                 Distribui os alertas em rodízio entre a equipe de vendedores cadastrada.
               </p>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setAvisoModo("instancia_fixa")}
+              className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all ${
+                avisoModo === "instancia_fixa"
+                  ? "border-indigo-600 bg-indigo-50/40 ring-1 ring-indigo-600"
+                  : "border-slate-200 hover:border-slate-300"
+              }`}
+            >
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                <Sparkles className="w-4 h-4 text-indigo-600" />
+                <span>Receber avisos no WhatsApp da IA</span>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                Os alertas chegam diretamente no mesmo número de WhatsApp conectado à IA.
+              </p>
+            </button>
           </div>
 
-          {avisoModo === "fixo" ? (
+          {avisoModo === "instancia_fixa" ? (
+            <div className="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-200 text-xs text-indigo-900">
+              <strong>Ativado:</strong> os avisos de novos agendamentos e simulações serão enviados automaticamente para o WhatsApp principal da loja conectado à IA.
+            </div>
+          ) : avisoModo === "fixo" ? (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-semibold text-slate-700">WhatsApp(s) para receber os avisos</label>
@@ -869,17 +897,22 @@ export default function ConfiguracoesPage() {
                       </button>
                     )}
                   </div>
-                  <input
-                    type="text"
-                    value={etapa.instrucao_ia}
-                    onChange={(e) => {
-                      const next = [...followupEtapas]
-                      next[idx].instrucao_ia = e.target.value
-                      setFollowupEtapas(next)
-                    }}
-                    placeholder="Diretriz para a IA gerar a mensagem..."
-                    className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white"
-                  />
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-600">
+                      Instrução para a IA gerar a mensagem (não é o texto literal enviado ao cliente):
+                    </label>
+                    <input
+                      type="text"
+                      value={etapa.instrucao_ia}
+                      onChange={(e) => {
+                        const next = [...followupEtapas]
+                        next[idx].instrucao_ia = e.target.value
+                        setFollowupEtapas(next)
+                      }}
+                      placeholder="Diretriz para a IA gerar a mensagem..."
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white"
+                    />
+                  </div>
                 </div>
               ))}
 

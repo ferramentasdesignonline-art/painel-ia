@@ -44,6 +44,7 @@ export async function GET() {
       aviso_numeros: safeJsonParse(cliente.aviso_numeros, null),
       roleta_vendedores: safeJsonParse(cliente.roleta_vendedores, []),
       followup_config: safeJsonParse(cliente.followup_config, null),
+      aviso_instancia_fixa: cliente.aviso_instancia_fixa || "davi",
     })
   } catch (err: any) {
     console.error("[GET /api/client/configuracoes] Erro:", err)
@@ -85,7 +86,12 @@ export async function PATCH(request: Request) {
           ? body.ia_dias_resposta
           : JSON.stringify(body.ia_dias_resposta)
     }
-    if (body.aviso_modo !== undefined) payload.aviso_modo = String(body.aviso_modo || "fixo")
+    if (body.aviso_modo !== undefined) {
+      payload.aviso_modo = String(body.aviso_modo || "fixo")
+      if (payload.aviso_modo === "instancia_fixa") {
+        payload.aviso_instancia_fixa = "davi"
+      }
+    }
     if (body.numero_aviso !== undefined) payload.numero_aviso = String(body.numero_aviso || "").trim()
     if (body.aviso_numeros !== undefined) {
       payload.aviso_numeros =
