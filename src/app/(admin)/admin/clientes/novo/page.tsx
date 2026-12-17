@@ -1623,7 +1623,9 @@ export default function NovoClientePage() {
                             onClick={() => {
                               const currentInst = instancias.find(i => i.nome_instancia === formData.nome_instancia)
                               if (currentInst?.owner) {
-                                setNotificacaoWhatsapp(formatWhatsApp(currentInst.owner))
+                                const raw = String(currentInst.owner).replace(/\D/g, "")
+                                const local = raw.startsWith("55") && raw.length >= 12 ? raw.slice(2) : raw
+                                setNotificacaoWhatsapp(formatWhatsApp(local))
                               }
                             }}
                             className="text-[11px] text-indigo-600 hover:text-indigo-800 font-medium cursor-pointer"
