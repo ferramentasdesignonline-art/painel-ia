@@ -39,8 +39,23 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
         if (prov) setSelectedProvider(prov)
         setNomeEmpresa(data?.nome_empresa || "")
         setCnpj(data?.cnpj || "")
-        setXmlUrl(cfg?.xml_url || cfg?.url || "")
-        setChave1(cfg?.bndv_customer_key || cfg?.chave_1 || cfg?.api_token || cfg?.token || "")
+        setXmlUrl(
+          cfg?.autoconf_url ||
+            cfg?.boom_url ||
+            cfg?.autocerto_xml_url ||
+            cfg?.revenda_mais_url ||
+            cfg?.xml_url ||
+            cfg?.url ||
+            ""
+        )
+        setChave1(
+          cfg?.bndv_customer_key ||
+            cfg?.loja_conectada_token ||
+            cfg?.chave_1 ||
+            cfg?.api_token ||
+            cfg?.token ||
+            ""
+        )
         setChave2(cfg?.bndv_external_key || cfg?.chave_2 || cfg?.bndv_cnpj || "")
         setChave3(cfg?.bndv_password || cfg?.chave_3 || "")
         // Bloqueia cadastro manual se ainda não escolheu ou se usa integração externa
@@ -66,14 +81,23 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
       const targetSis = getSistemaEstoqueConfig(providerToSave)
       const nextConfig: Record<string, any> = { provider: providerToSave }
       if (targetSis.tipoIntegracao === "xml") {
-        nextConfig.xml_url = xmlUrl.trim()
-        nextConfig.url = xmlUrl.trim()
+        const cleanUrl = xmlUrl.trim()
+        nextConfig.xml_url = cleanUrl
+        nextConfig.url = cleanUrl
+        if (providerToSave === "auto_conf") nextConfig.autoconf_url = cleanUrl
+        if (providerToSave === "boom_sistemas") nextConfig.boom_url = cleanUrl
+        if (providerToSave === "revenda_mais") nextConfig.revenda_mais_url = cleanUrl
+        if (providerToSave === "auto_certo") {
+          nextConfig.autocerto_modo = "xml"
+          nextConfig.autocerto_xml_url = cleanUrl
+        }
       }
       if (providerToSave === "bndv") {
         nextConfig.bndv_customer_key = chave1.trim()
         nextConfig.bndv_external_key = chave2.trim()
         nextConfig.bndv_password = chave3.trim()
-      } else if (targetSis.tipoIntegracao === "credenciais") {
+      } else if (providerToSave === "loja_conectada") {
+        nextConfig.loja_conectada_token = chave1.trim()
         nextConfig.api_token = chave1.trim()
         nextConfig.token = chave1.trim()
       }
@@ -115,6 +139,66 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
     } finally {
       setSaving(false)
     }
+  }
+
+  if (savedProvider && !changingSystem) {
+    return (
+      <div className="bg-white rounded-2xl border border-emerald-200 p-4 sm:p-5 space-y-3 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                Conectado
+              </span>
+              <h2 className="text-base font-bold text-slate-900">Conectado com {sis.nome}</h2>
+              <p className="text-xs text-slate-500">
+                Estoque sincronizado automaticamente (apenas visualização).
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {savedProvider !== "olx" && (
+              <button
+                type="button"
+                onClick={() => handleSave(savedProvider)}
+                disabled={saving}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${saving ? "animate-spin" : ""}`} />
+                {saving ? "Atualizando..." : "Atualizar Estoque"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setChangingSystem(true)
+                setMsg(null)
+              }}
+              className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+            >
+              Alterar sistema
+            </button>
+          </div>
+        </div>
+
+        {msg && (
+          <div
+            className={`p-3 rounded-xl text-xs flex items-center gap-2 ${
+              msg.type === "ok"
+                ? "bg-emerald-50 border border-emerald-200 text-emerald-800"
+                : "bg-red-50 border border-red-200 text-red-700"
+            }`}
+          >
+            {msg.type === "ok" ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+            <span>{msg.text}</span>
+          </div>
+        )}
+      </div>
+    )
   }
 
   return (

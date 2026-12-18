@@ -818,25 +818,27 @@ export default function EstoquePage() {
                       <span>{vehicle.ativo ? "Ativo" : "Desativado"}</span>
                     </button>
 
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => handleOpenEdit(vehicle)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-colors border border-gray-200"
-                        title="Editar veículo"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                        <span>Editar</span>
-                      </button>
-                      {isMasterAdmin && (
+                    {!isExternalStock && (
+                      <div className="flex items-center gap-1.5">
                         <button
-                          onClick={() => handleDelete(vehicle)}
-                          className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors border border-transparent hover:border-red-200"
-                          title="Excluir veículo (Exclusivo Administrador)"
+                          onClick={() => handleOpenEdit(vehicle)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-colors border border-gray-200"
+                          title="Editar veículo"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Editar</span>
                         </button>
-                      )}
-                    </div>
+                        {isMasterAdmin && (
+                          <button
+                            onClick={() => handleDelete(vehicle)}
+                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors border border-transparent hover:border-red-200"
+                            title="Excluir veículo (Exclusivo Administrador)"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -933,25 +935,27 @@ export default function EstoquePage() {
                         </button>
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => handleOpenEdit(vehicle)}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors border border-gray-200"
-                            title="Editar veículo"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                            <span>Editar</span>
-                          </button>
-                          {isMasterAdmin && (
+                        {!isExternalStock && (
+                          <div className="flex items-center justify-end gap-1.5">
                             <button
-                              onClick={() => handleDelete(vehicle)}
-                              className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors border border-transparent hover:border-red-200"
-                              title="Excluir veículo (Exclusivo Administrador)"
+                              onClick={() => handleOpenEdit(vehicle)}
+                              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors border border-gray-200"
+                              title="Editar veículo"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Edit2 className="w-3.5 h-3.5" />
+                              <span>Editar</span>
                             </button>
-                          )}
-                        </div>
+                            {isMasterAdmin && (
+                              <button
+                                onClick={() => handleDelete(vehicle)}
+                                className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors border border-transparent hover:border-red-200"
+                                title="Excluir veículo (Exclusivo Administrador)"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   )
