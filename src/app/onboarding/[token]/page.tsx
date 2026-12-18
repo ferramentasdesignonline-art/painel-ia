@@ -1912,120 +1912,16 @@ export default function OnboardingPage() {
                     )}
 
                     {sistemaEstoque === "crm_proprio" && (
-                      <div className="pt-2 border-t border-slate-200 space-y-3">
+                      <div className="pt-3 border-t border-slate-200 space-y-4">
                         <div className="text-xs font-bold text-slate-800">
-                          Cadastrar veículos agora (opcional — você também pode cadastrar depois no painel)
+                          Cadastrar Novo Veículo (opcional — você também pode cadastrar depois no painel)
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          <select
-                            value={novoVeiculo.tipo}
-                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, tipo: e.target.value }))}
-                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                          >
-                            <option value="Carro">Carro</option>
-                            <option value="Moto">Moto</option>
-                          </select>
-                          <input
-                            type="text"
-                            placeholder="Marca *"
-                            value={novoVeiculo.marca}
-                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, marca: e.target.value }))}
-                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Modelo *"
-                            value={novoVeiculo.modelo}
-                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, modelo: e.target.value }))}
-                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Ano (ex: 2024)"
-                            value={novoVeiculo.ano}
-                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, ano: e.target.value }))}
-                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Versão"
-                            value={novoVeiculo.versao}
-                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, versao: e.target.value }))}
-                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Cor"
-                            value={novoVeiculo.cor}
-                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, cor: e.target.value }))}
-                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                          />
-                          <input
-                            type="text"
-                            placeholder="KM (ex: 45.000)"
-                            value={novoVeiculo.quilometragem}
-                            onChange={(e) => {
-                              const d = e.target.value.replace(/\D/g, "")
-                              const formatted = d ? Number(d).toLocaleString("pt-BR") : ""
-                              setNovoVeiculo((p) => ({ ...p, quilometragem: formatted }))
-                            }}
-                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Valor (R$ 0,00)"
-                            value={novoVeiculo.valor_venda}
-                            onChange={(e) => {
-                              const d = e.target.value.replace(/\D/g, "").slice(0, 10)
-                              const formatted = d
-                                ? (Number(d) / 100).toLocaleString("pt-BR", {
-                                    style: "currency",
-                                    currency: "BRL",
-                                  })
-                                : ""
-                              setNovoVeiculo((p) => ({ ...p, valor_venda: formatted }))
-                            }}
-                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                          />
-                          <select
-                            value={novoVeiculo.combustivel}
-                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, combustivel: e.target.value }))}
-                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                          >
-                            <option value="">Combustível</option>
-                            <option value="Flex">Flex</option>
-                            <option value="Gasolina">Gasolina</option>
-                            <option value="Etanol">Etanol</option>
-                            <option value="Diesel">Diesel</option>
-                            <option value="Elétrico">Elétrico</option>
-                            <option value="Híbrido">Híbrido</option>
-                          </select>
-                          <select
-                            value={novoVeiculo.cambio}
-                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, cambio: e.target.value }))}
-                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                          >
-                            <option value="">Câmbio</option>
-                            <option value="Manual">Manual</option>
-                            <option value="Automático">Automático</option>
-                            <option value="CVT">CVT</option>
-                            <option value="Automatizado">Automatizado</option>
-                          </select>
-                        </div>
-                        <input
-                          type="text"
-                          placeholder="Opcionais (ex: Ar condicionado, Direção hidráulica, Vidro elétrico)"
-                          value={novoVeiculo.opcionais}
-                          onChange={(e) => setNovoVeiculo((p) => ({ ...p, opcionais: e.target.value }))}
-                          className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                        />
-                        <div className="space-y-2">
-                          <label className="block text-[11px] font-semibold text-slate-700">
-                            Fotos do Veículo (subir do computador)
-                          </label>
+
+                        {/* Dropzone de Fotos */}
+                        <label className="block border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-2xl p-5 text-center bg-white cursor-pointer transition-colors">
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/png,image/jpeg,image/webp,image/*"
                             multiple
                             disabled={uploadingFotos}
                             onChange={async (e) => {
@@ -2052,32 +1948,168 @@ export default function OnboardingPage() {
                                 e.target.value = ""
                               }
                             }}
-                            className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
+                            className="hidden"
                           />
-                          {uploadingFotos && (
-                            <div className="text-[11px] text-indigo-600 font-medium">Enviando fotos...</div>
-                          )}
-                          {novoVeiculo.fotos.length > 0 && (
-                            <div className="flex flex-wrap gap-2">
-                              {novoVeiculo.fotos.map((url, idx) => (
-                                <div key={idx} className="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-200">
-                                  <img src={url} alt="" className="w-full h-full object-cover" />
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setNovoVeiculo((p) => ({
-                                        ...p,
-                                        fotos: p.fotos.filter((_, i) => i !== idx),
-                                      }))
-                                    }
-                                    className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center cursor-pointer"
-                                  >
-                                    ×
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          )}
+                          <div className="text-xs font-semibold text-slate-700">
+                            {uploadingFotos ? "Enviando fotos..." : "Clique para enviar fotos do veículo"}
+                          </div>
+                          <div className="text-[11px] text-slate-400 mt-0.5">
+                            PNG, JPG ou WEBP (múltiplos arquivos)
+                          </div>
+                        </label>
+
+                        {novoVeiculo.fotos.length > 0 && (
+                          <div className="flex flex-wrap gap-2">
+                            {novoVeiculo.fotos.map((url, idx) => (
+                              <div key={idx} className="relative w-16 h-16 rounded-xl overflow-hidden border border-slate-200">
+                                <img src={url} alt="" className="w-full h-full object-cover" />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setNovoVeiculo((p) => ({
+                                      ...p,
+                                      fotos: p.fotos.filter((_, i) => i !== idx),
+                                    }))
+                                  }
+                                  className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center cursor-pointer"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Tipo de Veículo */}
+                        <div className="space-y-1.5">
+                          <div className="text-xs font-semibold text-slate-700">Tipo de Veículo *</div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {["Carro", "Moto", "Caminhão", "Caminhonete"].map((t) => (
+                              <button
+                                key={t}
+                                type="button"
+                                onClick={() => setNovoVeiculo((p) => ({ ...p, tipo: t }))}
+                                className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                                  novoVeiculo.tipo === t
+                                    ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                                    : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
+                                }`}
+                              >
+                                {t}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Grid 3 colunas idêntico ao painel */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-semibold text-slate-700">Marca *</label>
+                            <input
+                              type="text"
+                              placeholder="Ex: Chevrolet"
+                              value={novoVeiculo.marca}
+                              onChange={(e) => setNovoVeiculo((p) => ({ ...p, marca: e.target.value }))}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-semibold text-slate-700">Modelo *</label>
+                            <input
+                              type="text"
+                              placeholder="Ex: Onix, Veraneio, Corolla"
+                              value={novoVeiculo.modelo}
+                              onChange={(e) => setNovoVeiculo((p) => ({ ...p, modelo: e.target.value }))}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-semibold text-slate-700">Versão</label>
+                            <input
+                              type="text"
+                              placeholder="Ex: 1.0 Turbo LTZ"
+                              value={novoVeiculo.versao}
+                              onChange={(e) => setNovoVeiculo((p) => ({ ...p, versao: e.target.value }))}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-semibold text-slate-700">Ano / Modelo</label>
+                            <input
+                              type="text"
+                              placeholder="Ex: 2021 ou 2021/2022"
+                              value={novoVeiculo.ano}
+                              onChange={(e) => setNovoVeiculo((p) => ({ ...p, ano: e.target.value }))}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-semibold text-slate-700">Cor</label>
+                            <input
+                              type="text"
+                              placeholder="Ex: Preto, Prata"
+                              value={novoVeiculo.cor}
+                              onChange={(e) => setNovoVeiculo((p) => ({ ...p, cor: e.target.value }))}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-semibold text-slate-700">Quilometragem</label>
+                            <input
+                              type="text"
+                              placeholder="Ex: 45.000 km"
+                              value={novoVeiculo.quilometragem}
+                              onChange={(e) => setNovoVeiculo((p) => ({ ...p, quilometragem: e.target.value }))}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-semibold text-slate-700">Câmbio</label>
+                            <input
+                              type="text"
+                              placeholder="Ex: Automático, Manual"
+                              value={novoVeiculo.cambio}
+                              onChange={(e) => setNovoVeiculo((p) => ({ ...p, cambio: e.target.value }))}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-semibold text-slate-700">Combustível</label>
+                            <input
+                              type="text"
+                              placeholder="Ex: Flex, Gasolina, Diesel"
+                              value={novoVeiculo.combustivel}
+                              onChange={(e) => setNovoVeiculo((p) => ({ ...p, combustivel: e.target.value }))}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-semibold text-slate-700">Valor de Venda</label>
+                            <input
+                              type="text"
+                              placeholder="Ex: R$ 89.900"
+                              value={novoVeiculo.valor_venda}
+                              onChange={(e) => setNovoVeiculo((p) => ({ ...p, valor_venda: e.target.value }))}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Opcionais do Veículo */}
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <label className="text-[11px] font-semibold text-slate-700">Opcionais do Veículo</label>
+                            <span className="text-[10px] text-slate-400">Separe por vírgula</span>
+                          </div>
+                          <input
+                            type="text"
+                            placeholder="Ex: Ar-condicionado, Direção hidráulica, Vidro elétrico"
+                            value={novoVeiculo.opcionais}
+                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, opcionais: e.target.value }))}
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                          />
                         </div>
                         <button
                           type="button"
