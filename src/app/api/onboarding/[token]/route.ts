@@ -12,6 +12,7 @@ export async function GET(request: Request, { params }: { params: { token: strin
     }
 
     let estoque_ativos: any[] = []
+    let numero_whatsapp_conectado: string | null = null
     try {
       const savedObj =
         typeof onboarding.respostas_json === "string"
@@ -25,9 +26,37 @@ export async function GET(request: Request, { params }: { params: { token: strin
         const est = await listarEstoqueCliente("ia_concessionarias_estoque", inst)
         estoque_ativos = Array.isArray(est?.ativos) ? est.ativos : []
       }
+
+      numero_whatsapp_conectado =
+        String(savedObj?.whatsappNumeroConectado || onboarding.numero_whatsapp || "").replace(/\D/g, "") || null
+
+      // WhatsApp conectado sem número salvo (onboardings antigos): busca o número na Uazapi
+      if (!numero_whatsapp_conectado && onboarding.whatsapp_conectado && inst) {
+        const { fetchAllUazapiInstances } = await import("@/lib/wacloud/uazapi")
+        const all = await fetchAllUazapiInstances()
+        const found = all.find(
+          (u: any) => String(u?.name || "").trim().toLowerCase() === inst.toLowerCase()
+        )
+        let owner = found?.owner ? String(found.owner) : ""
+        if (!owner && found?.token) {
+          const st = await fetch(`${WACLOUD_CONFIG.uazapiBaseUrl}/instance/status`, {
+            headers: { Accept: "application/json", token: found.token },
+            cache: "no-store",
+          })
+            .then((r) => r.json())
+            .catch(() => null)
+          owner = String(st?.instance?.owner || st?.status?.jid?.split("@")?.[0] || "")
+        }
+        numero_whatsapp_conectado = owner.replace(/\D/g, "") || null
+        if (numero_whatsapp_conectado) {
+          await updateNocoDBOnboarding(onboarding.token || params.token, {
+            respostas_json: JSON.stringify({ ...savedObj, whatsappNumeroConectado: numero_whatsapp_conectado }),
+          }).catch(() => {})
+        }
+      }
     } catch {}
 
-    return NextResponse.json({ onboarding, estoque_ativos })
+    return NextResponse.json({ onboarding, estoque_ativos, numero_whatsapp_conectado })
   } catch (err: any) {
     console.error("Erro ao buscar onboarding por token:", err)
     return NextResponse.json({ error: "Erro interno" }, { status: 500 })
@@ -438,6 +467,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
         await updateNocoDBOnboarding(onboarding.token || params.token, {
           instancia_whatsapp: cleanInst,
           whatsapp_conectado: true,
+          respostas_json: JSON.stringify({ ...readSavedRespostas(), whatsappNumeroConectado: phoneWithDdi }),
         })
         return NextResponse.json({
           success: true,
@@ -574,8 +604,14 @@ export async function POST(request: Request, { params }: { params: { token: stri
         null
 
       if (connected) {
+        const ownerDigits = ownerPhone ? String(ownerPhone).replace(/\D/g, "") : ""
+        const currentDados = readSavedRespostas()
         await updateNocoDBOnboarding(onboarding.token || params.token, {
           whatsapp_conectado: true,
+          // Guarda o número para ele aparecer de novo quando a página for recarregada
+          ...(ownerDigits && currentDados.whatsappNumeroConectado !== ownerDigits
+            ? { respostas_json: JSON.stringify({ ...currentDados, whatsappNumeroConectado: ownerDigits }) }
+            : {}),
         })
       }
 

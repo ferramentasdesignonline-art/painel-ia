@@ -315,8 +315,10 @@ export default function OnboardingPage() {
         if (data.onboarding.whatsapp_conectado) {
           setWhatsappConectado(true)
         }
-        if (data.onboarding.numero_whatsapp) {
-          setWhatsappNumeroConectado(data.onboarding.numero_whatsapp)
+        if (data.numero_whatsapp_conectado || data.onboarding.numero_whatsapp) {
+          setWhatsappNumeroConectado(
+            maskPhone(normPhoneDigits(String(data.numero_whatsapp_conectado || data.onboarding.numero_whatsapp)))
+          )
         }
         if (data.onboarding.respostas_json) {
           try {
@@ -335,7 +337,7 @@ export default function OnboardingPage() {
               if (saved.emailAcesso) setEmailAcesso(saved.emailAcesso)
               if (saved.senhaAcesso) setSenhaAcesso(saved.senhaAcesso)
               if (saved.whatsappNumeroConectado)
-                setWhatsappNumeroConectado(saved.whatsappNumeroConectado)
+                setWhatsappNumeroConectado(maskPhone(normPhoneDigits(String(saved.whatsappNumeroConectado))))
               if (saved.endereco) setEndereco(saved.endereco)
               if (saved.nomeIa) setNomeIa(saved.nomeIa)
               if (saved.instagram) setInstagram(saved.instagram)
@@ -752,7 +754,7 @@ export default function OnboardingPage() {
         numero_whatsapp: whatsappNumeroConectado || undefined,
         dados: {
           step_atual: targetStep,
-          whatsappNumeroConectado,
+          ...(whatsappNumeroConectado ? { whatsappNumeroConectado } : {}),
           nomeEmpresa,
           razaoSocial,
           cnpj,
