@@ -1968,8 +1968,13 @@ export default function OnboardingPage() {
                         {novoVeiculo.fotos.length > 0 && (
                           <div className="flex flex-wrap gap-2">
                             {novoVeiculo.fotos.map((url, idx) => (
-                              <div key={idx} className="relative w-16 h-16 rounded-xl overflow-hidden border border-slate-200">
+                              <div key={idx} className="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200 group">
                                 <img src={url} alt="" className="w-full h-full object-cover" />
+                                {idx === 0 && (
+                                  <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[9px] font-bold">
+                                    CAPA
+                                  </span>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -1978,10 +1983,46 @@ export default function OnboardingPage() {
                                       fotos: p.fotos.filter((_, i) => i !== idx),
                                     }))
                                   }
-                                  className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center cursor-pointer"
+                                  className="absolute top-1 right-1 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center cursor-pointer"
                                 >
                                   ×
                                 </button>
+                                <div className="absolute bottom-1 inset-x-1 flex items-center justify-between gap-1">
+                                  {idx > 0 ? (
+                                    <button
+                                      type="button"
+                                      title="Mover para esquerda"
+                                      onClick={() =>
+                                        setNovoVeiculo((p) => {
+                                          const arr = [...p.fotos]
+                                          ;[arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]]
+                                          return { ...p, fotos: arr }
+                                        })
+                                      }
+                                      className="px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] cursor-pointer"
+                                    >
+                                      ←
+                                    </button>
+                                  ) : (
+                                    <span />
+                                  )}
+                                  {idx < novoVeiculo.fotos.length - 1 && (
+                                    <button
+                                      type="button"
+                                      title="Mover para direita"
+                                      onClick={() =>
+                                        setNovoVeiculo((p) => {
+                                          const arr = [...p.fotos]
+                                          ;[arr[idx + 1], arr[idx]] = [arr[idx], arr[idx + 1]]
+                                          return { ...p, fotos: arr }
+                                        })
+                                      }
+                                      className="px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] cursor-pointer"
+                                    >
+                                      →
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                             ))}
                           </div>
