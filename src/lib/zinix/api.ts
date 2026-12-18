@@ -336,8 +336,18 @@ export async function ensureBankingLegalEntity(payload: {
     } catch {}
   }
 
-  const created = await createZinixLegalEntity(payload)
-  return created?.id || null
+  try {
+    const created = await createZinixLegalEntity(payload)
+    return created?.id || null
+  } catch {
+    // Fallback mínimo caso endereço/telefone opcional cause rejeição de schema
+    const createdMin = await createZinixLegalEntity({
+      cnpj: cnpjDigits || payload.cnpj,
+      legal_name: payload.legal_name,
+      trade_name: payload.trade_name,
+    })
+    return createdMin?.id || null
+  }
 }
 
 export async function listZinixBanks(legalEntityId: string): Promise<ZinixAvailableBank[]> {

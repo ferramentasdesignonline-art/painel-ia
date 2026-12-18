@@ -290,6 +290,7 @@ export async function createNocoDBCliente(data: any): Promise<any> {
   const payload: any = {
     nome: data.nome,
     slug: data.slug,
+    cnpj: data.cnpj ? String(data.cnpj).trim() : null,
     email: data.email?.trim().toLowerCase(),
     senha: data.senha || data.password || "",
     active: data.active !== undefined ? Boolean(data.active) : true,
@@ -438,6 +439,7 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
 
   if (data.nome !== undefined) payload.nome = data.nome;
   if (data.slug !== undefined) payload.slug = data.slug;
+  if (data.cnpj !== undefined) payload.cnpj = data.cnpj ? String(data.cnpj).trim() : null;
   if (data.email !== undefined) payload.email = data.email?.trim().toLowerCase();
   if (data.senha !== undefined || data.password !== undefined) payload.senha = data.senha || data.password;
   if (data.active !== undefined) payload.active = Boolean(data.active);
