@@ -103,8 +103,20 @@ export async function POST(request: Request, { params }: { params: { token: stri
           valor_venda: v.valor_venda
             ? Number(String(v.valor_venda).replace(/[^\d.,]/g, "").replace(/\./g, "").replace(",", "."))
             : null,
-          fotos: JSON.stringify([]),
-          opcionais: JSON.stringify([]),
+          fotos: JSON.stringify(
+            Array.isArray(v.fotos)
+              ? v.fotos
+              : typeof v.fotos === "string" && v.fotos.trim()
+                ? v.fotos.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean)
+                : []
+          ),
+          opcionais: JSON.stringify(
+            Array.isArray(v.opcionais)
+              ? v.opcionais
+              : typeof v.opcionais === "string" && v.opcionais.trim()
+                ? v.opcionais.split(",").map((s: string) => s.trim()).filter(Boolean)
+                : []
+          ),
           origem: "crm_proprio",
         }),
       })
@@ -113,6 +125,18 @@ export async function POST(request: Request, { params }: { params: { token: stri
       }
       const created = await resEst.json().catch(() => ({}))
       return NextResponse.json({ success: true, veiculo: created })
+    }
+
+    // 0c. Testar e sincronizar prévia de estoque de sistema externo no onboarding
+    if (action === "sync_estoque_preview") {
+      const { fetchInventoryByConnector } = await import("@/lib/estoque/connectors")
+      const cfg = body.config || {}
+      const list = await fetchInventoryByConnector(cfg)
+      return NextResponse.json({
+        success: true,
+        total: list.length,
+        veiculos: list.slice(0, 12),
+      })
     }
 
     // 1. Ação para gerar Instância e Código de Pareamento (Pairing Code via telefone)

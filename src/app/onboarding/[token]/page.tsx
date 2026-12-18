@@ -253,9 +253,15 @@ export default function OnboardingPage() {
     ano: "",
     cor: "",
     quilometragem: "",
+    combustivel: "",
+    cambio: "",
     valor_venda: "",
+    opcionais: "",
+    fotos: "",
   })
   const [adicionandoVeiculo, setAdicionandoVeiculo] = useState(false)
+  const [sincronizandoEstoque, setSincronizandoEstoque] = useState(false)
+  const [estoquePreview, setEstoquePreview] = useState<{ total: number; veiculos: any[] } | null>(null)
 
   useEffect(() => {
     const fetchOnboarding = async () => {
@@ -1741,6 +1747,30 @@ export default function OnboardingPage() {
                       ))}
                     </ul>
 
+                    {sis.emailTexto && (
+                      <div className="rounded-xl border border-indigo-200 bg-white p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-[11px] text-slate-600">
+                            <strong>Para:</strong> {sis.emailPara} | <strong>Assunto:</strong> {sis.emailAssunto}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(sis.emailTexto!(nomeEmpresa, cnpj))
+                              setCopiedEmailTemplate(true)
+                              setTimeout(() => setCopiedEmailTemplate(false), 2000)
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold cursor-pointer shrink-0"
+                          >
+                            {copiedEmailTemplate ? "Copiado!" : "Copiar texto do e-mail"}
+                          </button>
+                        </div>
+                        <pre className="text-[11px] text-slate-700 whitespace-pre-wrap font-sans bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                          {sis.emailTexto(nomeEmpresa, cnpj)}
+                        </pre>
+                      </div>
+                    )}
+
                     {(sis.tipoIntegracao === "xml" ||
                       sis.tipoIntegracao === "url_webmotors" ||
                       sis.tipoIntegracao === "url_mobiauto") && (
@@ -1795,6 +1825,91 @@ export default function OnboardingPage() {
                       />
                     )}
 
+                    {sistemaEstoque !== "crm_proprio" && sistemaEstoque !== "olx" && (
+                      <div className="space-y-3 pt-1">
+                        <button
+                          type="button"
+                          disabled={sincronizandoEstoque}
+                          onClick={async () => {
+                            setSincronizandoEstoque(true)
+                            setError("")
+                            try {
+                              const cfg: Record<string, any> = { provider: sistemaEstoque }
+                              if (
+                                sis.tipoIntegracao === "xml" ||
+                                sis.tipoIntegracao === "url_webmotors" ||
+                                sis.tipoIntegracao === "url_mobiauto"
+                              ) {
+                                cfg.xml_url = estoqueXmlUrl.trim()
+                                cfg.url = estoqueXmlUrl.trim()
+                                if (sistemaEstoque === "auto_conf") cfg.autoconf_url = estoqueXmlUrl.trim()
+                                if (sistemaEstoque === "boom_sistemas") cfg.boom_url = estoqueXmlUrl.trim()
+                                if (sistemaEstoque === "revenda_mais") cfg.revenda_mais_url = estoqueXmlUrl.trim()
+                                if (sistemaEstoque === "auto_certo") {
+                                  cfg.autocerto_modo = "xml"
+                                  cfg.autocerto_xml_url = estoqueXmlUrl.trim()
+                                }
+                                if (sistemaEstoque === "webmotors") cfg.webmotors_url = estoqueXmlUrl.trim()
+                                if (sistemaEstoque === "mobiauto") cfg.mobiauto_url = estoqueXmlUrl.trim()
+                              } else if (sistemaEstoque === "bndv") {
+                                cfg.bndv_customer_key = estoqueChave1.trim()
+                                cfg.bndv_external_key = estoqueChave2.trim()
+                                cfg.bndv_password = estoqueChave3.trim()
+                              } else if (sistemaEstoque === "loja_conectada") {
+                                cfg.loja_conectada_token = estoqueChave1.trim()
+                                cfg.api_token = estoqueChave1.trim()
+                                cfg.token = estoqueChave1.trim()
+                              }
+                              const r = await fetch(`/api/onboarding/${token}`, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ action: "sync_estoque_preview", config: cfg }),
+                              })
+                              const d = await r.json()
+                              if (!r.ok) throw new Error(d.error || "Erro ao sincronizar estoque")
+                              setEstoquePreview({ total: d.total || 0, veiculos: d.veiculos || [] })
+                            } catch (err: any) {
+                              setError(err.message)
+                            } finally {
+                              setSincronizandoEstoque(false)
+                            }
+                          }}
+                          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${sincronizandoEstoque ? "animate-spin" : ""}`} />
+                          {sincronizandoEstoque ? "Sincronizando..." : "Sincronizar e Ver Veículos"}
+                        </button>
+
+                        {estoquePreview && (
+                          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-2">
+                            <div className="text-xs font-bold text-emerald-800">
+                              {estoquePreview.total} veículo(s) encontrado(s) no sistema!
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                              {estoquePreview.veiculos.map((v: any, idx: number) => (
+                                <div
+                                  key={idx}
+                                  className="px-2.5 py-1.5 rounded-lg bg-white border border-emerald-100 text-[11px] text-slate-700 flex items-center justify-between gap-2"
+                                >
+                                  <span className="font-semibold truncate">
+                                    {v.marca} {v.modelo} {v.ano}
+                                  </span>
+                                  {v.valor_venda ? (
+                                    <span className="text-emerald-700 font-bold shrink-0">
+                                      {Number(v.valor_venda).toLocaleString("pt-BR", {
+                                        style: "currency",
+                                        currency: "BRL",
+                                      })}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {sistemaEstoque === "crm_proprio" && (
                       <div className="pt-2 border-t border-slate-200 space-y-3">
                         <div className="text-xs font-bold text-slate-800">
@@ -1846,16 +1961,59 @@ export default function OnboardingPage() {
                           />
                           <input
                             type="text"
-                            placeholder="KM"
+                            placeholder="KM (ex: 45.000)"
                             value={novoVeiculo.quilometragem}
-                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, quilometragem: e.target.value }))}
+                            onChange={(e) => {
+                              const d = e.target.value.replace(/\D/g, "")
+                              const formatted = d ? Number(d).toLocaleString("pt-BR") : ""
+                              setNovoVeiculo((p) => ({ ...p, quilometragem: formatted }))
+                            }}
                             className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
                           />
                           <input
                             type="text"
-                            placeholder="Valor (R$)"
+                            placeholder="Valor (R$ 0,00)"
                             value={novoVeiculo.valor_venda}
-                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, valor_venda: e.target.value }))}
+                            onChange={(e) => {
+                              const d = e.target.value.replace(/\D/g, "")
+                              const formatted = d
+                                ? (Number(d) / 100).toLocaleString("pt-BR", {
+                                    style: "currency",
+                                    currency: "BRL",
+                                  })
+                                : ""
+                              setNovoVeiculo((p) => ({ ...p, valor_venda: formatted }))
+                            }}
+                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Combustível (ex: Flex)"
+                            value={novoVeiculo.combustivel}
+                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, combustivel: e.target.value }))}
+                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Câmbio (ex: Automático)"
+                            value={novoVeiculo.cambio}
+                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, cambio: e.target.value }))}
+                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            placeholder="Opcionais (separados por vírgula)"
+                            value={novoVeiculo.opcionais}
+                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, opcionais: e.target.value }))}
+                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Links das fotos (separados por vírgula)"
+                            value={novoVeiculo.fotos}
+                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, fotos: e.target.value }))}
                             className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
                           />
                         </div>
