@@ -288,6 +288,7 @@ export default function OnboardingPage() {
               if (saved.razaoSocial) setRazaoSocial(saved.razaoSocial)
               if (saved.cnpj) setCnpj(saved.cnpj)
               if (saved.emailAcesso) setEmailAcesso(saved.emailAcesso)
+              if (saved.senhaAcesso) setSenhaAcesso(saved.senhaAcesso)
               if (saved.endereco) setEndereco(saved.endereco)
               if (saved.nomeIa) setNomeIa(saved.nomeIa)
               if (saved.instagram) setInstagram(saved.instagram)
@@ -508,10 +509,12 @@ export default function OnboardingPage() {
         token_whatsapp: instanciaToken || undefined,
         numero_whatsapp: whatsappNumeroConectado || undefined,
         dados: {
+          step_atual: targetStep,
           nomeEmpresa,
           razaoSocial,
           cnpj,
           emailAcesso,
+          senhaAcesso,
           endereco,
           nomeIa,
           instagram,
