@@ -314,27 +314,37 @@ export async function ensureBankingLegalEntity(payload: {
   } | null
 }): Promise<string | null> {
   const cnpjDigits = String(payload.cnpj || "").replace(/\D/g, "")
-  if (cnpjDigits.length === 14) {
+
+  // A listagem só traz o CNPJ mascarado: filtra pelos dígitos visíveis e confirma
+  // o CNPJ completo no detalhe da loja (endpoint gratuito) antes de reaproveitar.
+  const findExistingByCnpj = async (): Promise<string | null> => {
+    if (cnpjDigits.length !== 14) return null
     try {
       const entities = await listZinixLegalEntities()
-      const prefixSuffix = cnpjDigits.slice(0, 2) + cnpjDigits.slice(-2)
-      const normName = (s: string) =>
-        String(s || "")
-          .toLowerCase()
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .replace(/\s+/g, " ")
-          .trim()
-      const targetNames = [normName(payload.legal_name), normName(payload.trade_name || "")].filter(Boolean)
-      const existing = entities.find((e) => {
-        const maskDigits = String(e.cnpj_masked || "").replace(/\D/g, "")
-        if (maskDigits !== prefixSuffix) return false
-        const eNames = [normName(e.legal_name), normName(e.trade_name || "")].filter(Boolean)
-        return targetNames.some((t) => eNames.includes(t))
+      const candidates = entities.filter((e) => {
+        const masked = String(e.cnpj_masked || "")
+        const visible = masked.replace(/\D/g, "")
+        if (!visible) return false
+        // Compara posição a posição só os dígitos que aparecem na máscara
+        const maskChars = masked.replace(/[^\d*•xX]/g, "")
+        if (maskChars.length === 14) {
+          return maskChars.split("").every((c, i) => !/\d/.test(c) || c === cnpjDigits[i])
+        }
+        return visible === cnpjDigits.slice(0, 2) + cnpjDigits.slice(-2)
       })
-      if (existing?.id) return existing.id
+      for (const c of candidates) {
+        const det = await getZinixLegalEntityDetails(c.id).catch(() => null)
+        const detCnpj = String(det?.cnpj || "").replace(/\D/g, "")
+        if (detCnpj === cnpjDigits) return c.id
+      }
+      // Detalhe não trouxe CNPJ completo: só aceita se houver um único candidato
+      if (candidates.length === 1) return candidates[0].id
     } catch {}
+    return null
   }
+
+  const existingId = await findExistingByCnpj()
+  if (existingId) return existingId
 
   try {
     const created = await createZinixLegalEntity(payload)
@@ -348,18 +358,8 @@ export async function ensureBankingLegalEntity(payload: {
       })
       return createdMin?.id || null
     } catch {
-      // Se já existir loja com o mesmo CNPJ (mesmo com outro nome fantasia), reutiliza
-      if (cnpjDigits.length === 14) {
-        try {
-          const entities = await listZinixLegalEntities()
-          const prefixSuffix = cnpjDigits.slice(0, 2) + cnpjDigits.slice(-2)
-          const byCnpj = entities.find(
-            (e) => String(e.cnpj_masked || "").replace(/\D/g, "") === prefixSuffix
-          )
-          if (byCnpj?.id) return byCnpj.id
-        } catch {}
-      }
-      return null
+      // A API responde 409 quando o CNPJ já existe com outros dados: reaproveita a loja
+      return await findExistingByCnpj()
     }
   }
 }

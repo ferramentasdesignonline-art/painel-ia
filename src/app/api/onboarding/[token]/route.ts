@@ -11,7 +11,23 @@ export async function GET(request: Request, { params }: { params: { token: strin
       return NextResponse.json({ error: "Onboarding não encontrado ou expirado" }, { status: 404 })
     }
 
-    return NextResponse.json({ onboarding })
+    let estoque_ativos: any[] = []
+    try {
+      const savedObj =
+        typeof onboarding.respostas_json === "string"
+          ? JSON.parse(onboarding.respostas_json || "{}")
+          : onboarding.respostas_json || {}
+      const inst = String(
+        onboarding.instancia_whatsapp || savedObj?.instanciaWhatsapp || ""
+      ).trim()
+      if (inst) {
+        const { listarEstoqueCliente } = await import("@/lib/estoque/service")
+        const est = await listarEstoqueCliente("ia_concessionarias_estoque", inst)
+        estoque_ativos = Array.isArray(est?.ativos) ? est.ativos : []
+      }
+    } catch {}
+
+    return NextResponse.json({ onboarding, estoque_ativos })
   } catch (err: any) {
     console.error("Erro ao buscar onboarding por token:", err)
     return NextResponse.json({ error: "Erro interno" }, { status: 500 })
@@ -27,19 +43,21 @@ export async function POST(request: Request, { params }: { params: { token: stri
 
     const body = await request.json()
     const { action } = body
+    const onboardingPk = onboarding.token || params.token
+
+    const readSavedRespostas = (): Record<string, any> => {
+      try {
+        return typeof onboarding.respostas_json === "string"
+          ? JSON.parse(onboarding.respostas_json || "{}")
+          : onboarding.respostas_json || {}
+      } catch {
+        return {}
+      }
+    }
 
     // 0. Salvar progresso parcial por etapa (para o cliente retomar de onde parou)
     if (action === "save_progress") {
-      let currentDados: Record<string, any> = {}
-      try {
-        currentDados =
-          typeof onboarding.respostas_json === "string"
-            ? JSON.parse(onboarding.respostas_json || "{}")
-            : onboarding.respostas_json || {}
-      } catch {
-        currentDados = {}
-      }
-
+      const currentDados = readSavedRespostas()
       const mergedDados = {
         ...currentDados,
         ...(body.dados && typeof body.dados === "object" ? body.dados : {}),
@@ -49,18 +67,22 @@ export async function POST(request: Request, { params }: { params: { token: stri
       const patchPayload: Record<string, any> = {
         respostas_json: JSON.stringify(mergedDados),
       }
-      if (body.instancia_whatsapp) patchPayload.instancia_whatsapp = String(body.instancia_whatsapp)
-      if (body.token_whatsapp) patchPayload.token_whatsapp = String(body.token_whatsapp)
-      if (body.numero_whatsapp) patchPayload.numero_whatsapp = String(body.numero_whatsapp)
+      if (body.instancia_whatsapp) {
+        patchPayload.instancia_whatsapp = String(body.instancia_whatsapp)
+      }
+      if (typeof body.whatsapp_conectado === "boolean") {
+        patchPayload.whatsapp_conectado = body.whatsapp_conectado
+      }
 
-      await updateNocoDBOnboarding(onboarding.id, patchPayload)
+      await updateNocoDBOnboarding(onboardingPk, patchPayload)
       return NextResponse.json({ success: true, step_atual: mergedDados.step_atual })
     }
 
-    // 0b. Adicionar veículo manual no estoque durante o onboarding
+    // 0b. Adicionar veículo manual no estoque durante o onboarding (usando o mesmo service do painel)
     if (action === "add_estoque_manual") {
+      const currentDados = readSavedRespostas()
       const instancia = String(
-        body.instancia || onboarding.instancia_whatsapp || ""
+        body.instancia || onboarding.instancia_whatsapp || currentDados.instanciaWhatsapp || ""
       ).trim()
       if (!instancia) {
         return NextResponse.json(
@@ -69,62 +91,69 @@ export async function POST(request: Request, { params }: { params: { token: stri
         )
       }
       const v = body.veiculo || {}
-      if (!v.marca || !v.modelo) {
+      if (!String(v.marca || "").trim() || !String(v.modelo || "").trim()) {
         return NextResponse.json(
           { error: "Marca e modelo são obrigatórios." },
           { status: 400 }
         )
       }
-      const TABLE_ESTOQUE = process.env.NOCODB_TABLE_ESTOQUE || "m9udtapg7mx4jrh"
-      const NOCODB_URL = (
-        process.env.NOCODB_URL || "https://evolution-nocodb.4lap5g.easypanel.host"
-      ).replace(/\/$/, "")
-      const NOCODB_TOKEN =
-        process.env.NOCODB_API_TOKEN || "9Qz7ETxba8JnXq3B0e9ybHaSiDar6hLqYBIIkg7u"
 
-      const resEst = await fetch(`${NOCODB_URL}/api/v2/tables/${TABLE_ESTOQUE}/records`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "xc-token": NOCODB_TOKEN,
-        },
-        body: JSON.stringify({
-          instancia,
-          chave_externa: `manual-${Date.now()}`,
-          tipo: v.tipo || "Carro",
-          marca: String(v.marca).trim(),
-          modelo: String(v.modelo).trim(),
-          versao: String(v.versao || "").trim(),
-          ano: String(v.ano || "").trim(),
-          cor: String(v.cor || "").trim(),
-          quilometragem: v.quilometragem ? Number(String(v.quilometragem).replace(/\D/g, "")) : null,
-          combustivel: String(v.combustivel || "").trim(),
-          cambio: String(v.cambio || "").trim(),
-          valor_venda: v.valor_venda
-            ? Number(String(v.valor_venda).replace(/[^\d.,]/g, "").replace(/\./g, "").replace(",", "."))
-            : null,
-          fotos: JSON.stringify(
-            Array.isArray(v.fotos)
-              ? v.fotos
-              : typeof v.fotos === "string" && v.fotos.trim()
-                ? v.fotos.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean)
-                : []
-          ),
-          opcionais: JSON.stringify(
-            Array.isArray(v.opcionais)
-              ? v.opcionais
-              : typeof v.opcionais === "string" && v.opcionais.trim()
-                ? v.opcionais.split(",").map((s: string) => s.trim()).filter(Boolean)
-                : []
-          ),
-          origem: "crm_proprio",
-        }),
+      const { criarVeiculo, listarEstoqueCliente } = await import("@/lib/estoque/service")
+      const fotosArr = Array.isArray(v.fotos)
+        ? v.fotos
+        : typeof v.fotos === "string" && v.fotos.trim()
+          ? v.fotos.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean)
+          : []
+      const opcionaisArr = Array.isArray(v.opcionais)
+        ? v.opcionais
+        : typeof v.opcionais === "string" && v.opcionais.trim()
+          ? v.opcionais.split(",").map((s: string) => s.trim()).filter(Boolean)
+          : []
+
+      const created = await criarVeiculo("ia_concessionarias_estoque", {
+        nome_instancia: instancia,
+        chave_externa: `manual-${Date.now()}`,
+        tipo: v.tipo || "Carro",
+        marca: String(v.marca).trim(),
+        modelo: String(v.modelo).trim(),
+        versao: String(v.versao || "").trim(),
+        ano: String(v.ano || "").trim(),
+        cor: String(v.cor || "").trim(),
+        quilometragem: v.quilometragem ? String(v.quilometragem).trim() : "",
+        combustivel: String(v.combustivel || "").trim(),
+        cambio: String(v.cambio || "").trim(),
+        valor_venda: v.valor_venda ? String(v.valor_venda).trim() : "",
+        fotos: fotosArr,
+        opcionais: opcionaisArr,
       })
-      if (!resEst.ok) {
-        return NextResponse.json({ error: "Erro ao salvar veículo no estoque." }, { status: 500 })
+
+      const est = await listarEstoqueCliente("ia_concessionarias_estoque", instancia).catch(() => ({ ativos: [] }))
+      return NextResponse.json({
+        success: true,
+        veiculo: created,
+        estoque_ativos: Array.isArray(est?.ativos) ? est.ativos : [],
+      })
+    }
+
+    // 0b2. Excluir veículo manual cadastrado durante o onboarding
+    if (action === "delete_estoque_manual") {
+      const currentDados = readSavedRespostas()
+      const instancia = String(
+        body.instancia || onboarding.instancia_whatsapp || currentDados.instanciaWhatsapp || ""
+      ).trim()
+      const id = body.id
+      if (!id) {
+        return NextResponse.json({ error: "ID do veículo não informado." }, { status: 400 })
       }
-      const created = await resEst.json().catch(() => ({}))
-      return NextResponse.json({ success: true, veiculo: created })
+      const { excluirVeiculo, listarEstoqueCliente } = await import("@/lib/estoque/service")
+      await excluirVeiculo("ia_concessionarias_estoque", id, true, body.chave_externa)
+      const est = instancia
+        ? await listarEstoqueCliente("ia_concessionarias_estoque", instancia).catch(() => ({ ativos: [] }))
+        : { ativos: [] }
+      return NextResponse.json({
+        success: true,
+        estoque_ativos: Array.isArray(est?.ativos) ? est.ativos : [],
+      })
     }
 
     // 0c. Testar e sincronizar prévia de estoque de sistema externo no onboarding
@@ -139,25 +168,203 @@ export async function POST(request: Request, { params }: { params: { token: stri
       })
     }
 
-    // 0d. Garantir/criar loja bancária na Etapa 6 do onboarding
+    // 0d. Consultar/Criar loja bancária na Zinix pelo CNPJ + Nome Fantasia e listar os bancos reais (igual Bancos 2)
     if (action === "ensure_zinix_store") {
-      const { ensureBankingLegalEntity } = await import("@/lib/zinix/api")
-      const cnpjLimpo = String(body.cnpj || "").replace(/\D/g, "")
-      const nomeLoja = String(body.nome || onboarding.nome_cliente || "").trim()
+      const { ensureBankingLegalEntity, getZinixStoreBanksComplete } = await import("@/lib/zinix/api")
+      const currentDados = readSavedRespostas()
+      const cnpjLimpo = String(body.cnpj || currentDados.cnpj || "").replace(/\D/g, "")
+      const nomeFantasia = String(body.nome || currentDados.nomeEmpresa || onboarding.nome_cliente || "").trim()
+      const razaoSocial = String(body.razao_social || currentDados.razaoSocial || nomeFantasia).trim()
+      const email = String(body.email || currentDados.emailAcesso || "").trim() || undefined
+      const end = body.endereco || currentDados.endereco
+
       if (cnpjLimpo.length !== 14) {
         return NextResponse.json(
-          { error: "Informe um CNPJ válido (14 dígitos) na Etapa 1 para conectar os bancos." },
+          { error: "Informe um CNPJ válido (14 dígitos) na Etapa 1 para consultar ou criar a loja bancária." },
           { status: 400 }
         )
       }
-      const resLoja = await ensureBankingLegalEntity({ cnpj: cnpjLimpo, nome: nomeLoja })
-      if (!resLoja?.id) {
+      if (!nomeFantasia) {
         return NextResponse.json(
-          { error: "Não foi possível criar/vincular a loja bancária. Verifique o CNPJ." },
+          { error: "Informe o Nome Fantasia da loja na Etapa 1." },
           { status: 400 }
         )
       }
-      return NextResponse.json({ success: true, id_loja_zinix: resLoja.id })
+
+      // Se este onboarding já vinculou uma loja antes, reaproveita (não cria outra)
+      let idLoja: string | null = null
+      const savedId = String(currentDados.idLojaZinix || "").trim()
+      if (savedId) {
+        const { getZinixLegalEntityDetails } = await import("@/lib/zinix/api")
+        const det = await getZinixLegalEntityDetails(savedId).catch(() => null)
+        const detCnpj = String(det?.cnpj || "").replace(/\D/g, "")
+        if (det?.id && (!detCnpj || detCnpj === cnpjLimpo)) idLoja = det.id
+      }
+
+      if (!idLoja) idLoja = await ensureBankingLegalEntity({
+        cnpj: cnpjLimpo,
+        legal_name: razaoSocial || nomeFantasia,
+        trade_name: nomeFantasia,
+        email,
+        address: end
+          ? {
+              postal_code: String(end.cep || "").replace(/\D/g, "") || undefined,
+              street: end.rua || undefined,
+              number: end.numero || undefined,
+              complement: end.complemento || undefined,
+              district: end.bairro || undefined,
+              city: end.cidade || undefined,
+              state: end.estado || undefined,
+            }
+          : null,
+      })
+
+      if (!idLoja) {
+        return NextResponse.json(
+          { error: "Não foi possível consultar ou criar a loja bancária. Verifique se o CNPJ informado na Etapa 1 é válido." },
+          { status: 400 }
+        )
+      }
+
+      // Persiste idLojaZinix no progresso do onboarding
+      await updateNocoDBOnboarding(onboardingPk, {
+        respostas_json: JSON.stringify({
+          ...currentDados,
+          idLojaZinix: idLoja,
+        }),
+      }).catch(() => {})
+
+      const storeData = await getZinixStoreBanksComplete(idLoja)
+      return NextResponse.json({
+        success: true,
+        id_loja_zinix: idLoja,
+        loja: storeData.loja,
+        bancos: storeData.bancos || [],
+        resumo: storeData.resumo,
+      })
+    }
+
+    // 0d2. Atualizar lista e status dos bancos da loja na Etapa 6 (igual GET /api/zinix/bancos)
+    if (action === "list_zinix_banks") {
+      const { getZinixStoreBanksComplete } = await import("@/lib/zinix/api")
+      const idLoja = String(body.id_loja_zinix || "").trim()
+      if (!idLoja) {
+        return NextResponse.json({ error: "ID da loja bancária não informado." }, { status: 400 })
+      }
+      const storeData = await getZinixStoreBanksComplete(idLoja)
+      return NextResponse.json({
+        success: true,
+        id_loja_zinix: idLoja,
+        loja: storeData.loja,
+        bancos: storeData.bancos || [],
+        resumo: storeData.resumo,
+      })
+    }
+
+    // 0e. Buscar campos oficiais exigidos por um banco na Zinix (igual GET /api/zinix/bancos/[code]/fields)
+    if (action === "get_zinix_bank_fields" || action === "get_zinix_bank_schema") {
+      const { getZinixBankSchema, getZinixLegalEntityDetails } = await import("@/lib/zinix/api")
+      const idLoja = String(body.id_loja_zinix || "").trim()
+      const code = String(body.bank || "").trim().toLowerCase()
+      if (!idLoja || !code) {
+        return NextResponse.json({ error: "Loja e código do banco são obrigatórios." }, { status: 400 })
+      }
+
+      const [schema, entityDetails] = await Promise.all([
+        getZinixBankSchema(code),
+        getZinixLegalEntityDetails(idLoja).catch(() => null),
+      ])
+
+      const currentBank = (entityDetails?.banks || []).find(
+        (b) => String(b.code).toLowerCase() === code
+      )
+
+      const { getRequiredBankFields } = await import("@/lib/zinix/bank-fields")
+      return NextResponse.json({
+        success: true,
+        code: schema.code,
+        name: schema.name,
+        fields: schema.fields || [],
+        required_keys: getRequiredBankFields(code, schema.fields || []).map((f) => f.key),
+        current_configuration: currentBank?.configuration || {},
+        configured_secret_fields: currentBank?.configured_secret_fields || [],
+        current_status: currentBank?.status || "not_configured",
+        enabled_for_simulation: Boolean(currentBank?.enabled_for_simulation),
+        has_secret: Boolean(currentBank?.has_secret),
+      })
+    }
+
+    // 0f. Salvar credenciais/configuração de um banco na Zinix (igual PUT /api/zinix/bancos/[code])
+    if (action === "connect_zinix_bank") {
+      const { getZinixBankSchema, saveZinixBank, getZinixStoreBanksComplete } = await import("@/lib/zinix/api")
+      const idLoja = String(body.id_loja_zinix || "").trim()
+      const code = String(body.bank || "").trim().toLowerCase()
+      if (!idLoja || !code) {
+        return NextResponse.json({ error: "Loja e código do banco são obrigatórios." }, { status: 400 })
+      }
+
+      const rawValues: Record<string, any> = body.values || body.payload || {}
+      const { getZinixLegalEntityDetails } = await import("@/lib/zinix/api")
+      const { getRequiredBankFields } = await import("@/lib/zinix/bank-fields")
+      const [schema, entityDetails] = await Promise.all([
+        getZinixBankSchema(code),
+        getZinixLegalEntityDetails(idLoja).catch(() => null),
+      ])
+
+      // Confere os obrigatórios (senha já salva antes não precisa ser digitada de novo)
+      const currentBank = (entityDetails?.banks || []).find(
+        (b) => String(b.code).toLowerCase() === code
+      )
+      const savedSecrets = new Set(currentBank?.configured_secret_fields || [])
+      const savedConfig = currentBank?.configuration || {}
+      const faltando = getRequiredBankFields(code, schema.fields || []).filter((f) => {
+        if (String(rawValues[f.key] ?? "").trim() !== "") return false
+        if (f.sensitive) return !savedSecrets.has(f.key)
+        return String(savedConfig[f.key] ?? "").trim() === ""
+      })
+      if (faltando.length > 0) {
+        return NextResponse.json(
+          { error: `Preencha: ${faltando.map((f) => f.label || f.key).join(", ")}.` },
+          { status: 400 }
+        )
+      }
+
+      const configuration: Record<string, string> = {}
+      const secrets: Record<string, string> = {}
+
+      for (const field of schema.fields || []) {
+        const val = rawValues[field.key]
+        if (val === undefined || val === null) continue
+        const strVal = String(val).trim()
+        if (strVal === "") continue
+
+        if (field.sensitive) {
+          secrets[field.key] = strVal
+        } else {
+          configuration[field.key] = strVal
+        }
+      }
+
+      const zinixPayload: any = {
+        requested: body.requested !== undefined ? Boolean(body.requested) : true,
+      }
+      if (Object.keys(configuration).length > 0) zinixPayload.configuration = configuration
+      if (Object.keys(secrets).length > 0) zinixPayload.secrets = secrets
+
+      const saved = await saveZinixBank(idLoja, code, zinixPayload)
+      const storeData = await getZinixStoreBanksComplete(idLoja)
+
+      return NextResponse.json({
+        success: true,
+        bank: saved,
+        message:
+          Object.keys(secrets).length > 0
+            ? "Credenciais enviadas com sucesso! O banco entrou em validação."
+            : "Configuração do banco salva com sucesso!",
+        loja: storeData.loja,
+        bancos: storeData.bancos || [],
+        resumo: storeData.resumo,
+      })
     }
 
     // 1. Ação para gerar Instância e Código de Pareamento (Pairing Code via telefone)
@@ -502,9 +709,30 @@ export async function POST(request: Request, { params }: { params: { token: stri
         : ["(11) 93915-1925"]
 
       // 3A. Criar loja bancária automaticamente (100% white-label) se CNPJ informado
-      let idLojaBancaria: string | null = null
+      // Se a loja bancária já foi vinculada na Etapa 6, usa ela (não cria outra)
+      let idLojaBancaria: string | null =
+        String(readSavedRespostas().idLojaZinix || body.id_loja_zinix || "").trim() || null
       const cnpjDigits = String(cnpj || "").replace(/\D/g, "")
-      if (ativar_modulo_bancario && cnpjDigits.length === 14) {
+
+      if (ativar_modulo_bancario) {
+        if (!idLojaBancaria) {
+          return NextResponse.json(
+            { error: "Conecte pelo menos 1 banco na Etapa 6 antes de finalizar." },
+            { status: 400 }
+          )
+        }
+        const { getZinixStoreBanksComplete } = await import("@/lib/zinix/api")
+        const { bankHasCredentialsSent } = await import("@/lib/zinix/bank-fields")
+        const store = await getZinixStoreBanksComplete(idLojaBancaria).catch(() => null)
+        if (!store || !store.bancos.some((b) => bankHasCredentialsSent(b))) {
+          return NextResponse.json(
+            { error: "Conecte pelo menos 1 banco na Etapa 6 antes de finalizar." },
+            { status: 400 }
+          )
+        }
+      }
+
+      if (ativar_modulo_bancario && !idLojaBancaria && cnpjDigits.length === 14) {
         try {
           const { ensureBankingLegalEntity } = await import("@/lib/zinix/api")
           idLojaBancaria = await ensureBankingLegalEntity({

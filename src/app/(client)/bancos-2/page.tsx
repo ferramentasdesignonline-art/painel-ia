@@ -34,6 +34,7 @@ type StatusFilter = "todos" | "conectados" | "com_erro" | "em_validacao" | "disp
 const SIMPLIFIED_BANK_PRIMARY_KEYS: Record<string, string[]> = {
   pan: ["usuario", "senha", "retorno_percentual"],
   bradesco: ["login", "senha", "retorno_percentual"],
+  bv: ["login", "cpf_agente", "senha"],
 }
 
 interface ZinixBanksResumo {

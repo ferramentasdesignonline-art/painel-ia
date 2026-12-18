@@ -3,6 +3,11 @@
 import { useState, useEffect, useRef } from "react"
 import { useParams } from "next/navigation"
 import {
+  getBankConnectionState,
+  bankHasCredentialsSent,
+  type BankConnectionState,
+} from "@/lib/zinix/bank-fields"
+import {
   SISTEMAS_ESTOQUE,
   getSistemaEstoqueConfig,
   type SistemaEstoqueId,
@@ -47,6 +52,22 @@ function maskPhone(value: string): string {
   if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`
   if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`
+}
+
+function maskCpf(value: string): string {
+  const d = value.replace(/\D/g, "").slice(0, 11)
+  if (d.length <= 3) return d
+  if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`
+  if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`
+}
+
+/** Descobre se um campo de banco é CPF ou CNPJ pela chave, rótulo ou exemplo. */
+function bankFieldDocType(f: { key?: string; label?: string; placeholder?: string }): "cpf" | "cnpj" | null {
+  const txt = `${f.key || ""} ${f.label || ""}`.toLowerCase()
+  if (/cnpj/.test(txt) || /^\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}$/.test(f.placeholder || "")) return "cnpj"
+  if (/\bcpf|cpf_/.test(txt) || /^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(f.placeholder || "")) return "cpf"
+  return null
 }
 
 function maskCnpj(value: string): string {
@@ -267,6 +288,12 @@ export default function OnboardingPage() {
   const [estoquePreview, setEstoquePreview] = useState<{ total: number; veiculos: any[] } | null>(null)
   const [idLojaZinix, setIdLojaZinix] = useState("")
   const [criandoLojaZinix, setCriandoLojaZinix] = useState(false)
+  const [zinixBanks, setZinixBanks] = useState<any[]>([])
+  const [selectedBank, setSelectedBank] = useState<any>(null)
+  const [bankSchemaFields, setBankSchemaFields] = useState<any[]>([])
+  const [loadingBankSchema, setLoadingBankSchema] = useState(false)
+  const [bankForm, setBankForm] = useState<Record<string, string>>({})
+  const [savingBank, setSavingBank] = useState(false)
 
   useEffect(() => {
     const fetchOnboarding = async () => {
@@ -320,12 +347,18 @@ export default function OnboardingPage() {
                 setAtivarSimulacao(saved.ativarSimulacao)
               if (saved.simulacaoRespostaCliente)
                 setSimulacaoRespostaCliente(saved.simulacaoRespostaCliente)
-              if (saved.estoqueSistema) setEstoqueSistema(saved.estoqueSistema)
+              if (saved.estoqueSistema) setSistemaEstoque(saved.estoqueSistema as SistemaEstoqueId)
+              if (saved.idLojaZinix) setIdLojaZinix(String(saved.idLojaZinix))
               if (saved.estoqueXmlUrl) setEstoqueXmlUrl(saved.estoqueXmlUrl)
               if (saved.estoqueChave1) setEstoqueChave1(saved.estoqueChave1)
               if (saved.estoqueChave2) setEstoqueChave2(saved.estoqueChave2)
               if (saved.estoqueChave3) setEstoqueChave3(saved.estoqueChave3)
-              if (Array.isArray(saved.manualVeiculos)) setManualVeiculos(saved.manualVeiculos)
+              if (Array.isArray(saved.manualVeiculos) && saved.manualVeiculos.length > 0) {
+                setManualVeiculos(saved.manualVeiculos)
+              } else if (Array.isArray(data.estoque_ativos) && data.estoque_ativos.length > 0) {
+                // Fallback: veículos que já estão gravados no estoque da loja
+                setManualVeiculos(data.estoque_ativos)
+              }
               if (saved.step_atual && Number(saved.step_atual) >= 1) {
                 setStep(Number(saved.step_atual))
               }
@@ -513,10 +546,198 @@ export default function OnboardingPage() {
       }
       return true
     }
+    if (s === 4) {
+      if (notificacaoModo === "roleta") {
+        const validVends = notificacaoVendedores.filter((v) => v.nome.trim() || v.telefone.trim())
+        if (validVends.length === 0 || validVends.some((v) => normPhoneDigits(v.telefone).length < 10)) {
+          setError("Cadastre pelo menos 1 vendedor com WhatsApp válido na roleta.")
+          return false
+        }
+        if (connectedDigits && validVends.some((v) => normPhoneDigits(v.telefone) === connectedDigits)) {
+          setError("O número conectado na IA não pode estar na roleta de avisos. Informe um número diferente.")
+          return false
+        }
+      } else if (notificacaoModo === "loja_fixo") {
+        const validFixos = notificacaoWhatsappsFixos.map((n) => n.trim()).filter(Boolean)
+        if (validFixos.length === 0 || validFixos.some((n) => normPhoneDigits(n).length < 10)) {
+          setError("Informe pelo menos 1 WhatsApp válido com DDD para receber os avisos.")
+          return false
+        }
+        if (connectedDigits && validFixos.some((n) => normPhoneDigits(n) === connectedDigits)) {
+          setError("O número conectado na IA não pode ser o mesmo número dos avisos. Informe um telefone diferente.")
+          return false
+        }
+      }
+      return true
+    }
+    if (s === 6 && ativarSimulacao) {
+      if (!idLojaZinix || !zinixBanks.some((b) => bankHasCredentialsSent(b))) {
+        setError("Conecte pelo menos 1 banco para finalizar.")
+        return false
+      }
+      return true
+    }
     return true
   }
 
   const totalSteps = ativarSimulacao ? 6 : 5
+
+  // ===== Etapa 6: bancos (Zinix) =====
+  const [loadingZinixBanks, setLoadingZinixBanks] = useState(false)
+  const [bankRequiredKeys, setBankRequiredKeys] = useState<string[]>([])
+  const [bankSavedSecrets, setBankSavedSecrets] = useState<string[]>([])
+  const [bankSuccessMsg, setBankSuccessMsg] = useState("")
+
+  const bancosComCredenciais = zinixBanks.filter((b) => bankHasCredentialsSent(b))
+
+  const refreshZinixBanks = async (idLoja: string) => {
+    if (!idLoja) return
+    setLoadingZinixBanks(true)
+    try {
+      const r = await fetch(`/api/onboarding/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "list_zinix_banks", id_loja_zinix: idLoja }),
+      })
+      const d = await r.json()
+      if (!r.ok) throw new Error(d.error || "Erro ao listar os bancos")
+      setZinixBanks(Array.isArray(d.bancos) ? d.bancos : [])
+    } catch (err: any) {
+      setError(err.message)
+    } finally {
+      setLoadingZinixBanks(false)
+    }
+  }
+
+  // Ao voltar para a Etapa 6 com a loja já vinculada, recarrega os bancos e o status
+  useEffect(() => {
+    if (step === 6 && idLojaZinix && zinixBanks.length === 0 && !loadingZinixBanks) {
+      refreshZinixBanks(idLojaZinix)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, idLojaZinix])
+
+  const handleConectarContaBancaria = async () => {
+    setCriandoLojaZinix(true)
+    setError("")
+    try {
+      const r = await fetch(`/api/onboarding/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "ensure_zinix_store",
+          cnpj,
+          nome: nomeEmpresa,
+          razao_social: razaoSocial,
+          email: emailAcesso,
+          endereco,
+        }),
+      })
+      const d = await r.json()
+      if (!r.ok) throw new Error(d.error || "Erro ao conectar conta bancária")
+      setIdLojaZinix(d.id_loja_zinix)
+      setZinixBanks(Array.isArray(d.bancos) ? d.bancos : [])
+    } catch (err: any) {
+      setError(err.message)
+    } finally {
+      setCriandoLojaZinix(false)
+    }
+  }
+
+  const handleSelecionarBanco = async (b: any) => {
+    setSelectedBank(b)
+    setBankForm({})
+    setBankSchemaFields([])
+    setBankRequiredKeys([])
+    setBankSavedSecrets([])
+    setBankSuccessMsg("")
+    setError("")
+    setLoadingBankSchema(true)
+    try {
+      const r = await fetch(`/api/onboarding/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "get_zinix_bank_schema", id_loja_zinix: idLojaZinix, bank: b.code }),
+      })
+      const d = await r.json()
+      if (!r.ok) throw new Error(d.error || "Erro ao carregar os campos do banco")
+      const fields = Array.isArray(d.fields) ? d.fields : []
+      const required: string[] = Array.isArray(d.required_keys) ? d.required_keys : fields.map((f: any) => f.key)
+      setBankSchemaFields(fields)
+      setBankRequiredKeys(required)
+      setBankSavedSecrets(Array.isArray(d.configured_secret_fields) ? d.configured_secret_fields : [])
+      // Preenche o que já foi salvo antes (campos não sigilosos)
+      const prefill: Record<string, string> = {}
+      const cfg = d.current_configuration || {}
+      for (const f of fields) {
+        if (!f.sensitive && cfg[f.key] !== undefined && cfg[f.key] !== null) prefill[f.key] = String(cfg[f.key])
+      }
+      setBankForm(prefill)
+    } catch (err: any) {
+      setError(err.message)
+    } finally {
+      setLoadingBankSchema(false)
+    }
+  }
+
+  const handleSalvarBanco = async () => {
+    if (!selectedBank) return
+    const visiveis = bankSchemaFields.filter((f: any) => bankRequiredKeys.includes(f.key))
+    const faltando = visiveis.filter(
+      (f: any) => !String(bankForm[f.key] || "").trim() && !(f.sensitive && bankSavedSecrets.includes(f.key))
+    )
+    if (faltando.length > 0) {
+      setError(`Preencha: ${faltando.map((f: any) => f.label || f.key).join(", ")}.`)
+      return
+    }
+    const docInvalido = visiveis.find((f: any) => {
+      const v = String(bankForm[f.key] || "").replace(/\D/g, "")
+      if (!v) return false
+      const t = bankFieldDocType(f)
+      return (t === "cpf" && v.length !== 11) || (t === "cnpj" && v.length !== 14)
+    })
+    if (docInvalido) {
+      setError(`${docInvalido.label || docInvalido.key}: número incompleto.`)
+      return
+    }
+    setSavingBank(true)
+    setError("")
+    try {
+      const values: Record<string, string> = {}
+      for (const [k, v] of Object.entries(bankForm)) {
+        if (String(v).trim() !== "") values[k] = String(v).trim()
+      }
+      const r = await fetch(`/api/onboarding/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "connect_zinix_bank",
+          id_loja_zinix: idLojaZinix,
+          bank: selectedBank.code,
+          values,
+        }),
+      })
+      const d = await r.json()
+      if (!r.ok) throw new Error(d.error || "Erro ao conectar banco")
+      if (Array.isArray(d.bancos)) setZinixBanks(d.bancos)
+      setBankSuccessMsg(
+        `${selectedBank.name}: ${d.message || "credenciais enviadas."} Se a loja trabalha com outros bancos, é só clicar no próximo.`
+      )
+      setSelectedBank(null)
+    } catch (err: any) {
+      setError(err.message)
+    } finally {
+      setSavingBank(false)
+    }
+  }
+
+  const BANK_STATE_UI: Record<BankConnectionState, { label: string; card: string; text: string }> = {
+    conectado: { label: "Conectado", card: "border-emerald-300 bg-emerald-50/70", text: "text-emerald-700" },
+    em_validacao: { label: "Em validação", card: "border-amber-300 bg-amber-50/70", text: "text-amber-700" },
+    erro: { label: "Erro — reenviar acesso", card: "border-red-300 bg-red-50/70", text: "text-red-700" },
+    desativado: { label: "Desativado — conectar", card: "border-slate-200 bg-white", text: "text-slate-500" },
+    disponivel: { label: "Clique para conectar", card: "border-slate-200 bg-white", text: "text-slate-400" },
+  }
 
   const saveProgress = (targetStep: number) => {
     fetch(`/api/onboarding/${token}`, {
@@ -551,6 +772,7 @@ export default function OnboardingPage() {
           estoqueChave2,
           estoqueChave3,
           manualVeiculos,
+          ...(idLojaZinix ? { idLojaZinix } : {}),
         },
       }),
     }).catch(() => {})
@@ -576,25 +798,14 @@ export default function OnboardingPage() {
     if (step < totalSteps) return
     setError("")
 
-    if (notificacaoModo === "roleta") {
-      const validVends = notificacaoVendedores.filter((v) => v.nome.trim() || v.telefone.trim())
-      if (validVends.length === 0 || validVends.some((v) => normPhoneDigits(v.telefone).length < 10)) {
-        setError("Cadastre pelo menos 1 vendedor com WhatsApp válido na roleta.")
-        return
-      }
-      if (connectedDigits && validVends.some((v) => normPhoneDigits(v.telefone) === connectedDigits)) {
-        setError("O número conectado na IA não pode estar na roleta de avisos. Informe um número diferente.")
-        return
-      }
-    } else if (notificacaoModo === "loja_fixo") {
-      const validFixos = notificacaoWhatsappsFixos.map((n) => n.trim()).filter(Boolean)
-      if (validFixos.length === 0 || validFixos.some((n) => normPhoneDigits(n).length < 10)) {
-        setError("Informe pelo menos 1 WhatsApp válido com DDD para receber os avisos.")
-        window.scrollTo({ top: 0, behavior: "smooth" })
-        return
-      }
-      if (connectedDigits && validFixos.some((n) => normPhoneDigits(n) === connectedDigits)) {
-        setError("O número conectado na IA não pode ser o mesmo número dos avisos. Informe um telefone diferente.")
+    // Rede de segurança: se algo obrigatório de uma etapa anterior ficou vazio
+    // (ex.: link reaberto com dados antigos), volta para aquela etapa com o aviso.
+    for (let s = 1; s <= totalSteps; s++) {
+      if (!validateStep(s)) {
+        if (s !== step) {
+          setStep(s)
+          saveProgress(s)
+        }
         window.scrollTo({ top: 0, behavior: "smooth" })
         return
       }
@@ -2251,6 +2462,8 @@ export default function OnboardingPage() {
                                 ano: "",
                                 cor: "",
                                 quilometragem: "",
+                                combustivel: "",
+                                cambio: "",
                                 valor_venda: "",
                                 opcionais: "",
                                 fotos: [],
@@ -2297,74 +2510,139 @@ export default function OnboardingPage() {
               <div>
                 <h2 className="text-lg font-bold text-slate-900">6. Conexão com Bancos</h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Ative sua conta bancária abaixo para liberar a conexão dos seus bancos (Pan, BV, C6, Santander, Itaú, Bradesco, Safra, Daycoval, Omni e BTG).
+                  Conecte pelo menos 1 banco com que a sua loja trabalha para a IA conseguir simular financiamentos. Você pode conectar os outros depois, no painel.
                 </p>
               </div>
 
               {!idLojaZinix ? (
                 <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3">
-                  <div className="text-xs text-indigo-900 font-semibold">
-                    Clique abaixo para criar/vincular sua loja bancária com o CNPJ <strong>{cnpj || "da Etapa 1"}</strong>:
+                  <div className="text-xs text-indigo-900">
+                    Vamos procurar a conta bancária da loja pelo CNPJ <strong>{cnpj || "da Etapa 1"}</strong>. Se ela já existir, usamos a mesma; se não, criamos agora.
                   </div>
                   <button
                     type="button"
                     disabled={criandoLojaZinix}
-                    onClick={async () => {
-                      setCriandoLojaZinix(true)
-                      setError("")
-                      try {
-                        const r = await fetch(`/api/onboarding/${token}`, {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({
-                            action: "ensure_zinix_store",
-                            cnpj,
-                            nome: nomeEmpresa,
-                          }),
-                        })
-                        const d = await r.json()
-                        if (!r.ok) throw new Error(d.error || "Erro ao conectar conta bancária")
-                        setIdLojaZinix(d.id_loja_zinix)
-                      } catch (err: any) {
-                        setError(err.message)
-                      } finally {
-                        setCriandoLojaZinix(false)
-                      }
-                    }}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                    onClick={handleConectarContaBancaria}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                   >
-                    {criandoLojaZinix ? "Conectando conta bancária..." : "Conectar Bancos Agora"}
+                    {criandoLojaZinix && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                    {criandoLojaZinix ? "Verificando o CNPJ..." : "Conectar Bancos"}
                   </button>
                 </div>
               ) : (
-                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-3">
-                  <div className="text-xs font-bold text-emerald-800">
-                    Conta bancária vinculada com sucesso!
+                <div className="space-y-4">
+                  <div
+                    className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+                      bancosComCredenciais.length > 0
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                        : "bg-indigo-50 border-indigo-200 text-indigo-900"
+                    }`}
+                  >
+                    <span className="font-bold">
+                      {bancosComCredenciais.length > 0
+                        ? `${bancosComCredenciais.length} banco(s) com acesso enviado. Conecte quantos quiser ou finalize.`
+                        : "Conta bancária vinculada. Escolha um banco abaixo e informe os acessos (pode conectar vários)."}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={loadingZinixBanks}
+                      onClick={() => refreshZinixBanks(idLojaZinix)}
+                      className="shrink-0 text-[11px] font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${loadingZinixBanks ? "animate-spin" : ""}`} /> Atualizar
+                    </button>
                   </div>
-                  <p className="text-[11px] text-emerald-700">
-                    Sua loja já está pronta para conectar os bancos abaixo assim que você clicar em <strong>Finalizar e Criar Minha IA</strong> e acessar a aba <strong>Bancos</strong> no painel:
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    {[
-                      "Banco Pan",
-                      "Banco BV",
-                      "C6 Bank",
-                      "Santander",
-                      "Itaú",
-                      "Bradesco",
-                      "Safra",
-                      "Daycoval",
-                      "Omni",
-                      "BTG Pactual",
-                    ].map((b) => (
-                      <div
-                        key={b}
-                        className="px-2.5 py-2 rounded-xl bg-white border border-emerald-200 text-[11px] font-bold text-slate-700 text-center"
-                      >
-                        {b}
+
+                  {bankSuccessMsg && (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                      {bankSuccessMsg}
+                    </div>
+                  )}
+
+                  {loadingZinixBanks && zinixBanks.length === 0 ? (
+                    <div className="text-xs text-slate-500">Carregando bancos...</div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {zinixBanks.map((b: any) => {
+                        const state = getBankConnectionState(b)
+                        const ui = BANK_STATE_UI[state]
+                        const isSelected = selectedBank?.code === b.code
+                        return (
+                          <button
+                            key={b.code}
+                            type="button"
+                            onClick={() => handleSelecionarBanco(b)}
+                            className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                              isSelected ? "border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600" : ui.card
+                            }`}
+                          >
+                            <div className="text-xs font-bold text-slate-900">{b.name || String(b.code).toUpperCase()}</div>
+                            <div className={`text-[10px] font-semibold mt-0.5 ${ui.text}`}>{ui.label}</div>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  {selectedBank && (
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs font-bold text-slate-800">Conectar {selectedBank.name || selectedBank.code}</div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBank(null)}
+                          className="text-[11px] text-slate-500 hover:text-slate-700 cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
                       </div>
-                    ))}
-                  </div>
+                      {selectedBank.message && getBankConnectionState(selectedBank) === "erro" && (
+                        <div className="text-[11px] text-red-700">{selectedBank.message}</div>
+                      )}
+                      {loadingBankSchema ? (
+                        <div className="text-xs text-slate-500">Carregando os acessos que este banco pede...</div>
+                      ) : (
+                        <>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {bankSchemaFields
+                              .filter((f: any) => bankRequiredKeys.includes(f.key))
+                              .map((f: any) => {
+                                const savedSecret = f.sensitive && bankSavedSecrets.includes(f.key)
+                                const docType = bankFieldDocType(f)
+                                return (
+                                  <div key={f.key} className="space-y-1">
+                                    <label className="block text-[11px] font-semibold text-slate-700">
+                                      {f.label || f.key} {!savedSecret && <span className="text-red-500">*</span>}
+                                    </label>
+                                    <input
+                                      type={!docType && (f.sensitive || f.type === "password") ? "password" : "text"}
+                                      inputMode={docType ? "numeric" : undefined}
+                                      autoComplete="off"
+                                      placeholder={savedSecret ? "Já salvo — deixe em branco para manter" : f.placeholder || f.label || f.key}
+                                      value={bankForm[f.key] || ""}
+                                      onChange={(e) => {
+                                        const raw = e.target.value
+                                        const val = docType === "cpf" ? maskCpf(raw) : docType === "cnpj" ? maskCnpj(raw) : raw
+                                        setBankForm((p) => ({ ...p, [f.key]: val }))
+                                      }}
+                                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                                    />
+                                  </div>
+                                )
+                              })}
+                          </div>
+                          <button
+                            type="button"
+                            disabled={savingBank || bankSchemaFields.length === 0}
+                            onClick={handleSalvarBanco}
+                            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            {savingBank ? "Enviando..." : "Salvar acesso do banco"}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -2398,8 +2676,13 @@ export default function OnboardingPage() {
                 key="btn-finalizar"
                 type="button"
                 onClick={(e) => handleSubmit(e as any)}
-                disabled={submitting}
-                className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
+                disabled={
+                  submitting ||
+                  (step === 6 &&
+                    ativarSimulacao &&
+                    (!idLojaZinix || bancosComCredenciais.length === 0))
+                }
+                className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitting ? (
                   <>
