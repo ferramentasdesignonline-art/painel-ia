@@ -2,13 +2,26 @@
 
 import { login } from './actions'
 import { useSearchParams } from 'next/navigation'
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Loader2, Car, KeyRound, Mail } from 'lucide-react'
 
 function LoginForm() {
   const searchParams = useSearchParams()
   const error = searchParams.get('error')
   const [loading, setLoading] = useState(false)
+  const emailRef = useRef<HTMLInputElement>(null)
+  const passwordRef = useRef<HTMLInputElement>(null)
+
+  // E-mail deixado pelo onboarding ao clicar em "Acessar o Painel"
+  useEffect(() => {
+    try {
+      const prefill = localStorage.getItem('login_email_prefill')
+      if (prefill && emailRef.current && !emailRef.current.value) {
+        emailRef.current.value = prefill
+        passwordRef.current?.focus()
+      }
+    } catch {}
+  }, [])
 
   return (
     <div className="flex h-screen w-full items-center justify-center bg-gradient-to-br from-gray-950 via-indigo-950 to-gray-900 p-4 relative overflow-hidden">
@@ -56,6 +69,7 @@ function LoginForm() {
               <div className="relative">
                 <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
                 <input
+                  ref={emailRef}
                   name="email"
                   id="email"
                   type="email"
@@ -77,6 +91,7 @@ function LoginForm() {
               <div className="relative">
                 <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
                 <input
+                  ref={passwordRef}
                   name="password"
                   id="password"
                   type="password"

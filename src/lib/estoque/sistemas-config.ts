@@ -151,3 +151,47 @@ export const SISTEMAS_ESTOQUE: SistemaEstoqueConfig[] = [
 export function getSistemaEstoqueConfig(id?: string | null): SistemaEstoqueConfig {
   return SISTEMAS_ESTOQUE.find((s) => s.id === id) || SISTEMAS_ESTOQUE[0]
 }
+
+/**
+ * Monta o estoque_sync_config do cliente (mesmo formato salvo pelo CRM em
+ * EstoqueIntegracaoBanner) a partir do sistema escolhido, do link e das chaves.
+ */
+export function buildEstoqueSyncConfig(
+  provider: string | null | undefined,
+  dados: { url?: string; chave1?: string; chave2?: string; chave3?: string }
+): Record<string, any> {
+  const sis = getSistemaEstoqueConfig(provider)
+  const cfg: Record<string, any> = { provider: sis.id }
+  const url = String(dados.url || "").trim()
+  const c1 = String(dados.chave1 || "").trim()
+  const c2 = String(dados.chave2 || "").trim()
+  const c3 = String(dados.chave3 || "").trim()
+
+  if (sis.tipoIntegracao === "xml") {
+    cfg.xml_url = url
+    cfg.url = url
+    if (sis.id === "auto_conf") cfg.autoconf_url = url
+    if (sis.id === "boom_sistemas") cfg.boom_url = url
+    if (sis.id === "revenda_mais") cfg.revenda_mais_url = url
+    if (sis.id === "auto_certo") {
+      cfg.autocerto_modo = "xml"
+      cfg.autocerto_xml_url = url
+    }
+  } else if (sis.tipoIntegracao === "url_webmotors") {
+    cfg.webmotors_url = url
+    cfg.url = url
+  } else if (sis.tipoIntegracao === "url_mobiauto") {
+    cfg.mobiauto_url = url
+    cfg.url = url
+  }
+  if (sis.id === "bndv") {
+    cfg.bndv_customer_key = c1
+    cfg.bndv_external_key = c2
+    cfg.bndv_password = c3
+  } else if (sis.id === "loja_conectada") {
+    cfg.loja_conectada_token = c1
+    cfg.api_token = c1
+    cfg.token = c1
+  }
+  return cfg
+}

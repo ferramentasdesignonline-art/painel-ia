@@ -3,6 +3,8 @@ import { getNocoDBOnboardingByToken, updateNocoDBOnboarding } from "@/lib/nocodb
 import { WACLOUD_CONFIG } from "@/lib/wacloud/config"
 
 export const dynamic = "force-dynamic"
+// O envio final cria o cliente e já roda a 1ª sincronização do estoque
+export const maxDuration = 60
 
 export async function GET(request: Request, { params }: { params: { token: string } }) {
   try {
@@ -649,7 +651,21 @@ export async function POST(request: Request, { params }: { params: { token: stri
         ativar_modulo_bancario = true,
         simulacao_resposta_cliente = "bancos_aprovados",
         sistema_estoque = "crm_proprio",
+        estoque_sync_config,
       } = body
+
+      // Integração de estoque escolhida na Etapa 5 (mesmo formato que o CRM grava)
+      const { buildEstoqueSyncConfig } = await import("@/lib/estoque/sistemas-config")
+      const savedEstoque = readSavedRespostas()
+      const estoqueCfg: Record<string, any> =
+        estoque_sync_config && typeof estoque_sync_config === "object" && estoque_sync_config.provider
+          ? estoque_sync_config
+          : buildEstoqueSyncConfig(sistema_estoque || savedEstoque.estoqueSistema, {
+              url: savedEstoque.estoqueXmlUrl,
+              chave1: savedEstoque.estoqueChave1,
+              chave2: savedEstoque.estoqueChave2,
+              chave3: savedEstoque.estoqueChave3,
+            })
 
       if (!nome_empresa?.trim()) {
         return NextResponse.json({ error: "Nome fantasia da concessionária é obrigatório." }, { status: 400 })
@@ -863,6 +879,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
         tabela_bloqueios: "ia_concessionarias_bloqueio_de_mensagens",
         tabela_memoria: "ia_concessionarias_memoria_mensagem",
         tabela_estoque: "ia_concessionarias_estoque",
+        estoque_sync_config: estoqueCfg,
         supabase_url: "nocodb",
         nome_instancia: cleanInstancia,
         whatsapp_instancia: cleanInstancia,
@@ -908,6 +925,34 @@ export async function POST(request: Request, { params }: { params: { token: stri
 
       if (clientIdRef) {
         await criarFunilPadraoNocoDB(clientIdRef).catch(() => {})
+
+        // 1ª sincronização do estoque externo, para os veículos já aparecerem no CRM
+        const providerEstoque = String(estoqueCfg.provider || "crm_proprio")
+        if (providerEstoque === "olx") {
+          const origin = new URL(request.url).origin
+          fetch("https://n8n-webhook.vpsdesignonline.com.br/webhook/estoque-api-olx", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              cliente_id: clientIdRef,
+              instancia: cleanInstancia,
+              callback_url: `${origin}/api/estoque/olx-callback`,
+            }),
+          }).catch((err) => console.error("[Onboarding] Erro ao disparar sync OLX:", err))
+        } else if (providerEstoque !== "crm_proprio") {
+          try {
+            const { syncClienteEstoque } = await import("@/lib/estoque/sync-engine")
+            const syncRes: any = await Promise.race([
+              syncClienteEstoque(clientIdRef),
+              new Promise((resolve) => setTimeout(() => resolve({ success: false, error: "timeout" }), 25000)),
+            ])
+            if (!syncRes?.success) {
+              console.warn("[Onboarding] Sincronização inicial do estoque não concluiu:", syncRes?.error)
+            }
+          } catch (syncErr) {
+            console.warn("[Onboarding] Erro na sincronização inicial do estoque:", syncErr)
+          }
+        }
 
         // Gerar prompt oficial inicial + prompt_followup
         try {
@@ -986,6 +1031,8 @@ export async function POST(request: Request, { params }: { params: { token: stri
         instancia_whatsapp: cleanInstancia,
         cliente_id_criado: clientIdRef || null,
         id_loja_bancaria: idLojaBancaria,
+        estoque_sistema: estoqueCfg.provider || "crm_proprio",
+        estoque_url: estoqueCfg.url || null,
       }
 
       const updated = await updateNocoDBOnboarding(onboarding.token || params.token, {

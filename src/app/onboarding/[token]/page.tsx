@@ -10,6 +10,7 @@ import {
 import {
   SISTEMAS_ESTOQUE,
   getSistemaEstoqueConfig,
+  buildEstoqueSyncConfig,
   type SistemaEstoqueId,
 } from "@/lib/estoque/sistemas-config"
 import {
@@ -334,7 +335,10 @@ export default function OnboardingPage() {
               if (saved.nomeEmpresa) setNomeEmpresa(saved.nomeEmpresa)
               if (saved.razaoSocial) setRazaoSocial(saved.razaoSocial)
               if (saved.cnpj) setCnpj(saved.cnpj)
-              if (saved.emailAcesso) setEmailAcesso(saved.emailAcesso)
+              if (saved.emailAcesso || saved.email_acesso)
+                setEmailAcesso(String(saved.emailAcesso || saved.email_acesso))
+              if (!saved.whatsappNumeroConectado && saved.whatsapp_numero_conectado)
+                setWhatsappNumeroConectado(maskPhone(normPhoneDigits(String(saved.whatsapp_numero_conectado))))
               if (saved.senhaAcesso) setSenhaAcesso(saved.senhaAcesso)
               if (saved.whatsappNumeroConectado)
                 setWhatsappNumeroConectado(maskPhone(normPhoneDigits(String(saved.whatsappNumeroConectado))))
@@ -569,6 +573,32 @@ export default function OnboardingPage() {
           setError("O número conectado na IA não pode ser o mesmo número dos avisos. Informe um telefone diferente.")
           return false
         }
+      }
+      return true
+    }
+    if (s === 5) {
+      const sis = getSistemaEstoqueConfig(sistemaEstoque)
+      const precisaUrl =
+        sis.tipoIntegracao === "xml" ||
+        sis.tipoIntegracao === "url_webmotors" ||
+        sis.tipoIntegracao === "url_mobiauto"
+      if (precisaUrl && !/^https?:\/\/\S+/i.test(estoqueXmlUrl.trim())) {
+        setError(
+          sis.tipoIntegracao === "url_webmotors"
+            ? "Cole o link da sua loja na Webmotors (começando com https://)."
+            : sis.tipoIntegracao === "url_mobiauto"
+              ? "Cole o link da sua loja no Mobiauto (começando com https://)."
+              : `Cole o link do XML do estoque do ${sis.nome} (começando com https://).`
+        )
+        return false
+      }
+      if (sistemaEstoque === "bndv" && (!estoqueChave1.trim() || !estoqueChave2.trim() || !estoqueChave3.trim())) {
+        setError("Preencha as 3 chaves de acesso do BNDV.")
+        return false
+      }
+      if (sistemaEstoque === "loja_conectada" && !estoqueChave1.trim()) {
+        setError("Informe o token de API da Loja Conectada.")
+        return false
       }
       return true
     }
@@ -848,6 +878,12 @@ export default function OnboardingPage() {
           ativar_modulo_bancario: ativarSimulacao,
           simulacao_resposta_cliente: simulacaoRespostaCliente,
           sistema_estoque: sistemaEstoque,
+          estoque_sync_config: buildEstoqueSyncConfig(sistemaEstoque, {
+            url: estoqueXmlUrl,
+            chave1: estoqueChave1,
+            chave2: estoqueChave2,
+            chave3: estoqueChave3,
+          }),
         }),
       })
       const data = await res.json()
@@ -908,6 +944,20 @@ export default function OnboardingPage() {
             <p>• WhatsApp IA: <strong>{whatsappNumeroConectado || "Conectado"}</strong></p>
             <p>• Módulo Bancário: <strong>Liberado no painel para conectar seus bancos</strong></p>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              // Leva o e-mail para a tela de login sem colocá-lo na URL
+              try {
+                if (emailAcesso) localStorage.setItem("login_email_prefill", emailAcesso.trim().toLowerCase())
+              } catch {}
+              window.location.href = "/login"
+            }}
+            className="w-full px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+          >
+            Acessar o Painel <ChevronRight className="w-4 h-4" />
+          </button>
+          <p className="text-[11px] text-slate-400">Use o e-mail e a senha que você cadastrou no passo 1.</p>
         </div>
       </div>
     )
@@ -2052,32 +2102,12 @@ export default function OnboardingPage() {
                             setSincronizandoEstoque(true)
                             setError("")
                             try {
-                              const cfg: Record<string, any> = { provider: sistemaEstoque }
-                              if (
-                                sis.tipoIntegracao === "xml" ||
-                                sis.tipoIntegracao === "url_webmotors" ||
-                                sis.tipoIntegracao === "url_mobiauto"
-                              ) {
-                                cfg.xml_url = estoqueXmlUrl.trim()
-                                cfg.url = estoqueXmlUrl.trim()
-                                if (sistemaEstoque === "auto_conf") cfg.autoconf_url = estoqueXmlUrl.trim()
-                                if (sistemaEstoque === "boom_sistemas") cfg.boom_url = estoqueXmlUrl.trim()
-                                if (sistemaEstoque === "revenda_mais") cfg.revenda_mais_url = estoqueXmlUrl.trim()
-                                if (sistemaEstoque === "auto_certo") {
-                                  cfg.autocerto_modo = "xml"
-                                  cfg.autocerto_xml_url = estoqueXmlUrl.trim()
-                                }
-                                if (sistemaEstoque === "webmotors") cfg.webmotors_url = estoqueXmlUrl.trim()
-                                if (sistemaEstoque === "mobiauto") cfg.mobiauto_url = estoqueXmlUrl.trim()
-                              } else if (sistemaEstoque === "bndv") {
-                                cfg.bndv_customer_key = estoqueChave1.trim()
-                                cfg.bndv_external_key = estoqueChave2.trim()
-                                cfg.bndv_password = estoqueChave3.trim()
-                              } else if (sistemaEstoque === "loja_conectada") {
-                                cfg.loja_conectada_token = estoqueChave1.trim()
-                                cfg.api_token = estoqueChave1.trim()
-                                cfg.token = estoqueChave1.trim()
-                              }
+                              const cfg = buildEstoqueSyncConfig(sistemaEstoque, {
+                                url: estoqueXmlUrl,
+                                chave1: estoqueChave1,
+                                chave2: estoqueChave2,
+                                chave3: estoqueChave3,
+                              })
                               const r = await fetch(`/api/onboarding/${token}`, {
                                 method: "POST",
                                 headers: { "Content-Type": "application/json" },
