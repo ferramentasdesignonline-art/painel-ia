@@ -257,8 +257,9 @@ export default function OnboardingPage() {
     cambio: "",
     valor_venda: "",
     opcionais: "",
-    fotos: "",
+    fotos: [] as string[],
   })
+  const [uploadingFotos, setUploadingFotos] = useState(false)
   const [adicionandoVeiculo, setAdicionandoVeiculo] = useState(false)
   const [sincronizandoEstoque, setSincronizandoEstoque] = useState(false)
   const [estoquePreview, setEstoquePreview] = useState<{ total: number; veiculos: any[] } | null>(null)
@@ -1975,7 +1976,7 @@ export default function OnboardingPage() {
                             placeholder="Valor (R$ 0,00)"
                             value={novoVeiculo.valor_venda}
                             onChange={(e) => {
-                              const d = e.target.value.replace(/\D/g, "")
+                              const d = e.target.value.replace(/\D/g, "").slice(0, 10)
                               const formatted = d
                                 ? (Number(d) / 100).toLocaleString("pt-BR", {
                                     style: "currency",
@@ -1986,36 +1987,97 @@ export default function OnboardingPage() {
                             }}
                             className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
                           />
-                          <input
-                            type="text"
-                            placeholder="Combustível (ex: Flex)"
+                          <select
                             value={novoVeiculo.combustivel}
                             onChange={(e) => setNovoVeiculo((p) => ({ ...p, combustivel: e.target.value }))}
                             className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Câmbio (ex: Automático)"
+                          >
+                            <option value="">Combustível</option>
+                            <option value="Flex">Flex</option>
+                            <option value="Gasolina">Gasolina</option>
+                            <option value="Etanol">Etanol</option>
+                            <option value="Diesel">Diesel</option>
+                            <option value="Elétrico">Elétrico</option>
+                            <option value="Híbrido">Híbrido</option>
+                          </select>
+                          <select
                             value={novoVeiculo.cambio}
                             onChange={(e) => setNovoVeiculo((p) => ({ ...p, cambio: e.target.value }))}
                             className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                          />
+                          >
+                            <option value="">Câmbio</option>
+                            <option value="Manual">Manual</option>
+                            <option value="Automático">Automático</option>
+                            <option value="CVT">CVT</option>
+                            <option value="Automatizado">Automatizado</option>
+                          </select>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          placeholder="Opcionais (ex: Ar condicionado, Direção hidráulica, Vidro elétrico)"
+                          value={novoVeiculo.opcionais}
+                          onChange={(e) => setNovoVeiculo((p) => ({ ...p, opcionais: e.target.value }))}
+                          className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                        />
+                        <div className="space-y-2">
+                          <label className="block text-[11px] font-semibold text-slate-700">
+                            Fotos do Veículo (subir do computador)
+                          </label>
                           <input
-                            type="text"
-                            placeholder="Opcionais (separados por vírgula)"
-                            value={novoVeiculo.opcionais}
-                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, opcionais: e.target.value }))}
-                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            disabled={uploadingFotos}
+                            onChange={async (e) => {
+                              const files = Array.from(e.target.files || [])
+                              if (!files.length) return
+                              setUploadingFotos(true)
+                              try {
+                                const urls: string[] = []
+                                for (const file of files) {
+                                  const fd = new FormData()
+                                  fd.append("file", file)
+                                  const up = await fetch(`/api/onboarding/${token}/upload`, {
+                                    method: "POST",
+                                    body: fd,
+                                  })
+                                  const ud = await up.json().catch(() => ({}))
+                                  if (up.ok && ud.url) urls.push(ud.url)
+                                }
+                                if (urls.length) {
+                                  setNovoVeiculo((p) => ({ ...p, fotos: [...p.fotos, ...urls] }))
+                                }
+                              } finally {
+                                setUploadingFotos(false)
+                                e.target.value = ""
+                              }
+                            }}
+                            className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
                           />
-                          <input
-                            type="text"
-                            placeholder="Links das fotos (separados por vírgula)"
-                            value={novoVeiculo.fotos}
-                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, fotos: e.target.value }))}
-                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                          />
+                          {uploadingFotos && (
+                            <div className="text-[11px] text-indigo-600 font-medium">Enviando fotos...</div>
+                          )}
+                          {novoVeiculo.fotos.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              {novoVeiculo.fotos.map((url, idx) => (
+                                <div key={idx} className="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-200">
+                                  <img src={url} alt="" className="w-full h-full object-cover" />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setNovoVeiculo((p) => ({
+                                        ...p,
+                                        fotos: p.fotos.filter((_, i) => i !== idx),
+                                      }))
+                                    }
+                                    className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center cursor-pointer"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                         <button
                           type="button"
@@ -2048,6 +2110,8 @@ export default function OnboardingPage() {
                                 cor: "",
                                 quilometragem: "",
                                 valor_venda: "",
+                                opcionais: "",
+                                fotos: [],
                               })
                             } catch (err: any) {
                               setError(err.message)
