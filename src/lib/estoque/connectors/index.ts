@@ -760,12 +760,59 @@ async function fetchNocoDbExterno(config: EstoqueSyncConfig): Promise<VeiculoUni
 // ============================================================================
 // 8. WebMotors (via Webhook n8n POST)
 // ============================================================================
+export function buildWebmotorsApiUrl(storeUrl: string, page = 1): string {
+  const raw = cleanStr(storeUrl)
+  if (!raw) return raw
+  if (raw.includes("/api/search/")) return raw
+
+  try {
+    const parsed = new URL(raw)
+    const parts = parsed.pathname.split("/").filter(Boolean)
+    const tipoFromPath = parts[0] === "motos" || parts[0] === "carros" ? parts[0] : ""
+    const tipo =
+      cleanStr(parsed.searchParams.get("tipoveiculo")).toLowerCase() || tipoFromPath || "carros"
+    const uf = cleanStr(parts[1]).toLowerCase() || "sp"
+
+    let idRevendedor = cleanStr(parsed.searchParams.get("idrevendedor"))
+    if (!idRevendedor) {
+      const lojaPart = parts.find((p) => p.startsWith("loja.")) || ""
+      const m = lojaPart.match(/-(\d+)$/)
+      if (m) idRevendedor = m[1]
+    }
+
+    const estadoCidade = cleanStr(parsed.searchParams.get("estadocidade"))
+    const internalParams = new URLSearchParams()
+    internalParams.set("tipoveiculo", tipo)
+    if (estadoCidade) internalParams.set("estadocidade", estadoCidade)
+    if (idRevendedor) internalParams.set("idrevendedor", idRevendedor)
+    internalParams.set("page", String(page))
+
+    const internalUrl = `https://www.webmotors.com.br/${tipo}/${uf}?${internalParams.toString()}`
+    const endpoint = tipo === "motos" ? "/api/search/bike" : "/api/search/car"
+
+    const apiParams = new URLSearchParams()
+    apiParams.set("url", internalUrl)
+    apiParams.set("displayPerPage", "47")
+    apiParams.set("showMenu", "true")
+    apiParams.set("showCount", "true")
+    apiParams.set("showBreadCrumb", "true")
+    apiParams.set("order", "1")
+    apiParams.set("mediaZeroKm", "false")
+
+    return `https://www.webmotors.com.br${endpoint}?${apiParams.toString()}`
+  } catch {
+    return raw
+  }
+}
+
 async function fetchWebMotors(
   config: EstoqueSyncConfig,
   clienteId?: string | number
 ): Promise<VeiculoUnificado[]> {
-  const webmotorsUrl = cleanStr(config.webmotors_url || config.boom_url)
-  if (!webmotorsUrl) throw new Error("WebMotors: informe a URL da loja na WebMotors.")
+  const rawWebmotorsUrl = cleanStr(config.webmotors_url || config.boom_url)
+  if (!rawWebmotorsUrl) throw new Error("WebMotors: informe a URL da loja na WebMotors.")
+
+  const webmotorsUrl = buildWebmotorsApiUrl(rawWebmotorsUrl, 1)
 
   const webhookUrl = cleanStr(config.webmotors_webhook_url) || DEFAULT_WEBMOTORS_WEBHOOK
 
