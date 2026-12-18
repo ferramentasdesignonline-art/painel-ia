@@ -277,12 +277,12 @@ export default function OnboardingPage() {
         if (data.onboarding.whatsapp_conectado) {
           setWhatsappConectado(true)
         }
-        if (data.onboarding.dados_json) {
+        if (data.onboarding.respostas_json) {
           try {
             const saved =
-              typeof data.onboarding.dados_json === "string"
-                ? JSON.parse(data.onboarding.dados_json)
-                : data.onboarding.dados_json
+              typeof data.onboarding.respostas_json === "string"
+                ? JSON.parse(data.onboarding.respostas_json)
+                : data.onboarding.respostas_json
             if (saved && typeof saved === "object") {
               if (saved.nomeEmpresa) setNomeEmpresa(saved.nomeEmpresa)
               if (saved.razaoSocial) setRazaoSocial(saved.razaoSocial)

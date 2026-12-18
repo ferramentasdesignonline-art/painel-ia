@@ -33,9 +33,9 @@ export async function POST(request: Request, { params }: { params: { token: stri
       let currentDados: Record<string, any> = {}
       try {
         currentDados =
-          typeof onboarding.dados_json === "string"
-            ? JSON.parse(onboarding.dados_json || "{}")
-            : onboarding.dados_json || {}
+          typeof onboarding.respostas_json === "string"
+            ? JSON.parse(onboarding.respostas_json || "{}")
+            : onboarding.respostas_json || {}
       } catch {
         currentDados = {}
       }
@@ -47,7 +47,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
       }
 
       const patchPayload: Record<string, any> = {
-        dados_json: JSON.stringify(mergedDados),
+        respostas_json: JSON.stringify(mergedDados),
       }
       if (body.instancia_whatsapp) patchPayload.instancia_whatsapp = String(body.instancia_whatsapp)
       if (body.token_whatsapp) patchPayload.token_whatsapp = String(body.token_whatsapp)
