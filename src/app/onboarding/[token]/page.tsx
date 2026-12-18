@@ -260,6 +260,8 @@ export default function OnboardingPage() {
     fotos: [] as string[],
   })
   const [uploadingFotos, setUploadingFotos] = useState(false)
+  const [opcionalInput, setOpcionalInput] = useState("")
+  const [opcionaisList, setOpcionaisList] = useState<string[]>([])
   const [adicionandoVeiculo, setAdicionandoVeiculo] = useState(false)
   const [sincronizandoEstoque, setSincronizandoEstoque] = useState(false)
   const [estoquePreview, setEstoquePreview] = useState<{ total: number; veiculos: any[] } | null>(null)
@@ -1938,7 +1940,12 @@ export default function OnboardingPage() {
                                     body: fd,
                                   })
                                   const ud = await up.json().catch(() => ({}))
-                                  if (up.ok && ud.url) urls.push(ud.url)
+                                  const returnedUrls = Array.isArray(ud.urls)
+                                    ? ud.urls
+                                    : ud.url
+                                      ? [ud.url]
+                                      : []
+                                  urls.push(...returnedUrls)
                                 }
                                 if (urls.length) {
                                   setNovoVeiculo((p) => ({ ...p, fotos: [...p.fotos, ...urls] }))
@@ -2060,7 +2067,11 @@ export default function OnboardingPage() {
                               type="text"
                               placeholder="Ex: 45.000 km"
                               value={novoVeiculo.quilometragem}
-                              onChange={(e) => setNovoVeiculo((p) => ({ ...p, quilometragem: e.target.value }))}
+                              onChange={(e) => {
+                                const d = e.target.value.replace(/\D/g, "").slice(0, 7)
+                                const formatted = d ? Number(d).toLocaleString("pt-BR") : ""
+                                setNovoVeiculo((p) => ({ ...p, quilometragem: formatted }))
+                              }}
                               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
                             />
                           </div>
@@ -2091,25 +2102,71 @@ export default function OnboardingPage() {
                               type="text"
                               placeholder="Ex: R$ 89.900"
                               value={novoVeiculo.valor_venda}
-                              onChange={(e) => setNovoVeiculo((p) => ({ ...p, valor_venda: e.target.value }))}
+                              onChange={(e) => {
+                                const d = e.target.value.replace(/\D/g, "").slice(0, 10)
+                                const formatted = d
+                                  ? (Number(d) / 100).toLocaleString("pt-BR", {
+                                      style: "currency",
+                                      currency: "BRL",
+                                    })
+                                  : ""
+                                setNovoVeiculo((p) => ({ ...p, valor_venda: formatted }))
+                              }}
                               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
                             />
                           </div>
                         </div>
 
                         {/* Opcionais do Veículo */}
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                           <div className="flex items-center justify-between">
                             <label className="text-[11px] font-semibold text-slate-700">Opcionais do Veículo</label>
-                            <span className="text-[10px] text-slate-400">Separe por vírgula</span>
+                            <span className="text-[10px] text-slate-400">
+                              Digite e dê <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px]">Enter</kbd> para criar o campo
+                            </span>
                           </div>
                           <input
                             type="text"
-                            placeholder="Ex: Ar-condicionado, Direção hidráulica, Vidro elétrico"
-                            value={novoVeiculo.opcionais}
-                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, opcionais: e.target.value }))}
+                            placeholder="Ex: Ar-condicionado (dê Enter para criar)"
+                            value={opcionalInput}
+                            onChange={(e) => setOpcionalInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault()
+                                const val = opcionalInput.trim()
+                                if (val && !opcionaisList.includes(val)) {
+                                  const next = [...opcionaisList, val]
+                                  setOpcionaisList(next)
+                                  setNovoVeiculo((p) => ({ ...p, opcionais: next.join(", ") }))
+                                }
+                                setOpcionalInput("")
+                              }
+                            }}
                             className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
                           />
+                          {opcionaisList.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {opcionaisList.map((op, idx) => (
+                                <span
+                                  key={idx}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-medium"
+                                >
+                                  {op}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const next = opcionaisList.filter((_, i) => i !== idx)
+                                      setOpcionaisList(next)
+                                      setNovoVeiculo((p) => ({ ...p, opcionais: next.join(", ") }))
+                                    }}
+                                    className="text-indigo-400 hover:text-indigo-700 cursor-pointer"
+                                  >
+                                    ×
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                         <button
                           type="button"
