@@ -660,7 +660,7 @@ export default function EstoquePage() {
               ? "Você ainda não tem veículos cadastrados no estoque ativo."
               : "Não há veículos desativados no momento."}
           </p>
-          {activeTab === "ativos" && !searchTerm && (
+          {!isExternalStock && activeTab === "ativos" && !searchTerm && (
             <Button
               size="sm"
               onClick={handleOpenCreate}

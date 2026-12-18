@@ -232,31 +232,41 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
 
       {sis.tipoIntegracao === "credenciais" && (
         <div className="space-y-2">
-          <div className={`grid grid-cols-1 ${activeProvider === "bndv" ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-2`}>
-            <input
-              type="text"
-              value={chave1}
-              onChange={(e) => setChave1(e.target.value)}
-              placeholder="Chave 1 / Token API"
-              className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
-            />
-            <input
-              type="text"
-              value={chave2}
-              onChange={(e) => setChave2(e.target.value)}
-              placeholder="Chave 2 / Client ID"
-              className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
-            />
-            {activeProvider === "bndv" && (
+          {activeProvider === "bndv" ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                type="text"
+                value={chave1}
+                onChange={(e) => setChave1(e.target.value)}
+                placeholder="Customer Key"
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+              />
+              <input
+                type="text"
+                value={chave2}
+                onChange={(e) => setChave2(e.target.value)}
+                placeholder="External Key"
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+              />
               <input
                 type="text"
                 value={chave3}
                 onChange={(e) => setChave3(e.target.value)}
-                placeholder="Chave 3 / Secret"
+                placeholder="Password"
                 className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
               />
-            )}
-          </div>
+            </div>
+          ) : (
+            <div>
+              <input
+                type="text"
+                value={chave1}
+                onChange={(e) => setChave1(e.target.value)}
+                placeholder="Token de Autorização"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+              />
+            </div>
+          )}
           <button
             type="button"
             onClick={() => handleSave(activeProvider)}
