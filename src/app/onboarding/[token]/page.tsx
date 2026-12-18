@@ -284,6 +284,10 @@ export default function OnboardingPage() {
                 ? JSON.parse(data.onboarding.respostas_json)
                 : data.onboarding.respostas_json
             if (saved && typeof saved === "object") {
+              const savedStep = Number(saved.step_atual)
+              if (Number.isFinite(savedStep) && savedStep >= 1) {
+                setStep(savedStep)
+              }
               if (saved.nomeEmpresa) setNomeEmpresa(saved.nomeEmpresa)
               if (saved.razaoSocial) setRazaoSocial(saved.razaoSocial)
               if (saved.cnpj) setCnpj(saved.cnpj)
