@@ -340,13 +340,27 @@ export async function ensureBankingLegalEntity(payload: {
     const created = await createZinixLegalEntity(payload)
     return created?.id || null
   } catch {
-    // Fallback mínimo caso endereço/telefone opcional cause rejeição de schema
-    const createdMin = await createZinixLegalEntity({
-      cnpj: cnpjDigits || payload.cnpj,
-      legal_name: payload.legal_name,
-      trade_name: payload.trade_name,
-    })
-    return createdMin?.id || null
+    try {
+      const createdMin = await createZinixLegalEntity({
+        cnpj: cnpjDigits || payload.cnpj,
+        legal_name: payload.legal_name,
+        trade_name: payload.trade_name,
+      })
+      return createdMin?.id || null
+    } catch {
+      // Se já existir loja com o mesmo CNPJ (mesmo com outro nome fantasia), reutiliza
+      if (cnpjDigits.length === 14) {
+        try {
+          const entities = await listZinixLegalEntities()
+          const prefixSuffix = cnpjDigits.slice(0, 2) + cnpjDigits.slice(-2)
+          const byCnpj = entities.find(
+            (e) => String(e.cnpj_masked || "").replace(/\D/g, "") === prefixSuffix
+          )
+          if (byCnpj?.id) return byCnpj.id
+        } catch {}
+      }
+      return null
+    }
   }
 }
 
