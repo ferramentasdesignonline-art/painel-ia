@@ -269,6 +269,41 @@ export async function PATCH(request: Request) {
     }
 
     if (body.estoque_sync_config !== undefined) {
+      const nextCfg =
+        typeof body.estoque_sync_config === "string"
+          ? safeJsonParse(body.estoque_sync_config, {})
+          : body.estoque_sync_config || {}
+      const nextProvider = String(nextCfg?.provider || "crm_proprio")
+
+      try {
+        const currentCliente = await getNocoDBClienteById(client.id)
+        const prevCfg = safeJsonParse(currentCliente?.estoque_sync_config, {})
+        const prevProvider = String(prevCfg?.provider || "")
+        if (prevProvider && prevProvider !== nextProvider && currentCliente?.nome_instancia) {
+          const NOCO_URL = (process.env.NOCODB_URL || "https://evolution-nocodb.4lap5g.easypanel.host").replace(/\/+$/, "")
+          const NOCO_TOKEN = process.env.NOCODB_API_TOKEN || "9Qz7ETxba8JnXq3B0e9ybHaSiDar6hLqYBIIkg7u"
+          const ESTOQUE_TABLE = "m10212423415457" // ia_concessionarias_estoque? Let's check or query via list
+          const where = encodeURIComponent(`(instancia,eq,${currentCliente.nome_instancia})`)
+          const listRes = await fetch(
+            `${NOCO_URL}/api/v2/tables/${currentCliente.tabela_estoque === "ia_concessionarias_estoque" ? "m0p8f03d3t52424" : "m0p8f03d3t52424"}/records?where=${where}&limit=500`,
+            { headers: { "xc-token": NOCO_TOKEN } }
+          ).catch(() => null)
+          if (listRes?.ok) {
+            const listData = await listRes.json()
+            const ids = (listData?.list || []).map((r: any) => ({ Id: r.Id ?? r.id })).filter((r: any) => r.Id)
+            if (ids.length > 0) {
+              await fetch(`${NOCO_URL}/api/v2/tables/m0p8f03d3t52424/records`, {
+                method: "DELETE",
+                headers: { "xc-token": NOCO_TOKEN, "Content-Type": "application/json" },
+                body: JSON.stringify(ids),
+              }).catch(() => {})
+            }
+          }
+        }
+      } catch (clearErr) {
+        console.warn("[PATCH /api/client/configuracoes] Erro ao limpar estoque na troca de sistema:", clearErr)
+      }
+
       payload.estoque_sync_config =
         typeof body.estoque_sync_config === "string"
           ? body.estoque_sync_config

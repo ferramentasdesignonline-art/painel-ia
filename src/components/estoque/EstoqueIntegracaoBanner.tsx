@@ -66,7 +66,26 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
   }, [onExternalModeChange])
 
   if (loading) return null
-  if (savedProvider === "crm_proprio" && !changingSystem) return null
+  if (savedProvider === "crm_proprio" && !changingSystem) {
+    return (
+      <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
+        <div className="text-xs">
+          <span className="font-bold text-slate-800">Estoque Manual (CRM)</span>
+          <span className="text-slate-500 ml-2">Cadastro e edição manual ativados.</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setChangingSystem(true)
+            setMsg(null)
+          }}
+          className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer shrink-0"
+        >
+          Alterar sistema
+        </button>
+      </div>
+    )
+  }
 
   const activeProvider = savedProvider && !changingSystem ? savedProvider : selectedProvider
   const sis = getSistemaEstoqueConfig(activeProvider)
