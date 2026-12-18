@@ -802,12 +802,12 @@ export default function EstoquePage() {
                   <div className="mt-5 pt-4 border-t border-gray-100 flex items-center justify-between">
                     {/* Toggle Switch */}
                     <button
-                      onClick={() => handleToggle(vehicle)}
-                      disabled={isToggling}
+                      onClick={() => !isExternalStock && handleToggle(vehicle)}
+                      disabled={isToggling || isExternalStock}
                       className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
                         vehicle.ativo
-                          ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                          : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                          ? `bg-emerald-50 text-emerald-700 ${isExternalStock ? "cursor-default" : "hover:bg-emerald-100"}`
+                          : `bg-gray-100 text-gray-700 ${isExternalStock ? "cursor-default" : "hover:bg-gray-200"}`
                       }`}
                     >
                       {isToggling ? (
@@ -916,12 +916,12 @@ export default function EstoquePage() {
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <button
-                          onClick={() => handleToggle(vehicle)}
-                          disabled={isToggling}
+                          onClick={() => !isExternalStock && handleToggle(vehicle)}
+                          disabled={isToggling || isExternalStock}
                           className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all ${
                             vehicle.ativo
-                              ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
-                              : "bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200"
+                              ? `bg-emerald-50 text-emerald-700 border border-emerald-200 ${isExternalStock ? "cursor-default" : "hover:bg-emerald-100"}`
+                              : `bg-gray-100 text-gray-700 border border-gray-200 ${isExternalStock ? "cursor-default" : "hover:bg-gray-200"}`
                           }`}
                         >
                           {isToggling ? (
