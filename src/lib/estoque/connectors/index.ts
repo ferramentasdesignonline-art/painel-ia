@@ -912,15 +912,18 @@ async function fetchMobiauto(
   const data = await res.json()
 
   const firstObj = Array.isArray(data) ? data[0] : data
-  const list = Array.isArray(firstObj?.veiculos)
+  const rawList = Array.isArray(firstObj?.veiculos)
     ? firstObj.veiculos
     : Array.isArray(data) && !firstObj?.veiculos
       ? data
       : toArray(firstObj?.data || firstObj?.items || [])
+  const list = Array.isArray(rawList) ? rawList : []
 
   return list
     .map((v: any, idx: number): VeiculoUnificado => {
       const subcategoria = cleanStr(v?.subcategoria || v?.categoria)
+      const rawFotos = Array.isArray(v?.fotos) ? v.fotos : []
+      const rawOpcionais = Array.isArray(v?.opcionais) ? v.opcionais : []
       return {
         chave_externa: cleanStr(v?.chave_externa || v?.id) || `mobiauto-${idx + 1}`,
         marca: cleanStr(v?.marca),
@@ -932,8 +935,8 @@ async function fetchMobiauto(
         combustivel: cleanStr(v?.combustivel),
         cambio: cleanStr(v?.cambio),
         valor_venda: normalizePrice(v?.valor_venda ?? v?.preco),
-        fotos: normalizeFotos(v?.fotos),
-        opcionais: normalizeOpcionais(v?.opcionais),
+        fotos: normalizeFotos(rawFotos),
+        opcionais: normalizeOpcionais(rawOpcionais),
         subcategoria,
         tipo: inferTipo(cleanStr(v?.tipo), subcategoria),
       }
