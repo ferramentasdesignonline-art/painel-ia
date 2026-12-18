@@ -501,6 +501,7 @@ export default function OnboardingPage() {
   const saveProgress = (targetStep: number) => {
     fetch(`/api/onboarding/${token}`, {
       method: "POST",
+      keepalive: true,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "save_progress",
