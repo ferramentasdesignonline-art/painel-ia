@@ -40,9 +40,9 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
         setNomeEmpresa(data?.nome_empresa || "")
         setCnpj(data?.cnpj || "")
         setXmlUrl(cfg?.xml_url || cfg?.url || "")
-        setChave1(cfg?.chave_1 || cfg?.api_token || cfg?.token || "")
-        setChave2(cfg?.chave_2 || cfg?.bndv_cnpj || "")
-        setChave3(cfg?.chave_3 || "")
+        setChave1(cfg?.bndv_customer_key || cfg?.chave_1 || cfg?.api_token || cfg?.token || "")
+        setChave2(cfg?.bndv_external_key || cfg?.chave_2 || cfg?.bndv_cnpj || "")
+        setChave3(cfg?.bndv_password || cfg?.chave_3 || "")
         // Bloqueia cadastro manual se ainda não escolheu ou se usa integração externa
         onExternalModeChange(!prov || prov !== "crm_proprio")
       })
@@ -65,11 +65,17 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
     try {
       const targetSis = getSistemaEstoqueConfig(providerToSave)
       const nextConfig: Record<string, any> = { provider: providerToSave }
-      if (targetSis.tipoIntegracao === "xml") nextConfig.xml_url = xmlUrl.trim()
-      if (targetSis.tipoIntegracao === "credenciais") {
-        nextConfig.chave_1 = chave1.trim()
-        nextConfig.chave_2 = chave2.trim()
-        if (providerToSave === "bndv") nextConfig.chave_3 = chave3.trim()
+      if (targetSis.tipoIntegracao === "xml") {
+        nextConfig.xml_url = xmlUrl.trim()
+        nextConfig.url = xmlUrl.trim()
+      }
+      if (providerToSave === "bndv") {
+        nextConfig.bndv_customer_key = chave1.trim()
+        nextConfig.bndv_external_key = chave2.trim()
+        nextConfig.bndv_password = chave3.trim()
+      } else if (targetSis.tipoIntegracao === "credenciais") {
+        nextConfig.api_token = chave1.trim()
+        nextConfig.token = chave1.trim()
       }
 
       const res = await fetch("/api/client/configuracoes", {
@@ -83,13 +89,26 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
       setSavedProvider(providerToSave)
       setChangingSystem(false)
       onExternalModeChange(providerToSave !== "crm_proprio")
-      setMsg({
-        type: "ok",
-        text:
-          providerToSave === "crm_proprio"
-            ? "Estoque manual do CRM ativado! Você já pode cadastrar veículos."
-            : "Configuração salva! Sincronização solicitada com sucesso.",
-      })
+
+      if (providerToSave !== "crm_proprio" && providerToSave !== "olx") {
+        const syncRes = await fetch("/api/client/estoque/sync", { method: "POST" })
+        const syncData = await syncRes.json().catch(() => ({}))
+        if (!syncRes.ok) {
+          throw new Error(syncData.error || "Configuração salva, mas houve erro ao sincronizar.")
+        }
+        setMsg({
+          type: "ok",
+          text: `Estoque sincronizado com sucesso! (${syncData?.result?.total_ativos ?? 0} veículos ativos)`,
+        })
+      } else {
+        setMsg({
+          type: "ok",
+          text:
+            providerToSave === "crm_proprio"
+              ? "Estoque manual do CRM ativado! Você já pode cadastrar veículos."
+              : "Integração OLX salva com sucesso!",
+        })
+      }
       onSyncComplete?.()
     } catch (err: any) {
       setMsg({ type: "err", text: err.message })
