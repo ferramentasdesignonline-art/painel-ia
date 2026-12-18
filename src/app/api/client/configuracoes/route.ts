@@ -279,7 +279,7 @@ export async function PATCH(request: Request) {
         const currentCliente = await getNocoDBClienteById(client.id)
         const prevCfg = safeJsonParse(currentCliente?.estoque_sync_config, {})
         const prevProvider = String(prevCfg?.provider || "")
-        if (prevProvider && prevProvider !== nextProvider && currentCliente?.nome_instancia) {
+        if ((prevProvider !== nextProvider || nextProvider === "crm_proprio") && currentCliente?.nome_instancia) {
           const NOCO_URL = (process.env.NOCODB_URL || "https://evolution-nocodb.4lap5g.easypanel.host").replace(/\/+$/, "")
           const NOCO_TOKEN = process.env.NOCODB_API_TOKEN || "9Qz7ETxba8JnXq3B0e9ybHaSiDar6hLqYBIIkg7u"
           const where = encodeURIComponent(`(instancia,eq,${currentCliente.nome_instancia})`)
