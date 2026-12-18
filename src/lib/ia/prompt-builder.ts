@@ -11,6 +11,7 @@ import {
   buildClientPrompt,
   replaceEstoqueDadosInPrompt,
   replaceDatasEspeciaisInPrompt,
+  ensureDatasEspeciaisSupport,
   countVehiclesInPrompt,
   formatEnderecoParaPrompt,
   formatHorariosParaPrompt,
@@ -176,8 +177,9 @@ export async function syncClientePrompt(
       baseCustomPrompt.trim() !== ""
     ) {
       // Preserva o prompt personalizado do cliente, atualizando SOMENTE o bloco <dados> do estoque
+      // Preserva o texto do cliente; completa o suporte a datas especiais se faltar
       finalPrompt = replaceDatasEspeciaisInPrompt(
-        replaceEstoqueDadosInPrompt(baseCustomPrompt, veiculosAtivos),
+        ensureDatasEspeciaisSupport(replaceEstoqueDadosInPrompt(baseCustomPrompt, veiculosAtivos)),
         cliente.datas_especiais
       )
     } else {

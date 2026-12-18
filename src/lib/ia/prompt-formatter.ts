@@ -190,6 +190,61 @@ export function replaceDatasEspeciaisInPrompt(existingPrompt: string, rawDatas: 
   return existingPrompt.replace(regex, (_m, open, close) => `${open}\n${formatDatasEspeciaisBloco(rawDatas)}\n    ${close}`)
 }
 
+/** Trecho do modelo oficial entre a abertura e o fechamento de uma tag (inclusive). */
+function trechoDoModelo(tag: string): string | null {
+  const re = new RegExp(`[ \\t]*<${tag}\\b[\\s\\S]*?<\\/${tag}>\\n*`)
+  const m = OFFICIAL_IA_PROMPT_TEMPLATE.match(re)
+  return m ? m[0] : null
+}
+
+const LINHA_VISITA_ANTIGA = "    → chame imediatamente lead_visita;"
+const LINHA_VISITA_NOVA =
+  "    → primeiro valide o dia e o horário conforme <regra_agendamento_visita>;\n" +
+  "    → se a loja estiver aberta nesse dia e horário, chame imediatamente lead_visita;"
+
+/**
+ * Completa um prompt PERSONALIZADO com o suporte a datas especiais, sem mexer no
+ * resto do texto: bloco <datas_especiais>, <regra_agendamento_visita> e a checagem
+ * antes de lead_visita. Cada parte só entra se faltar e se o ponto de encaixe
+ * existir exatamente uma vez.
+ */
+export function ensureDatasEspeciaisSupport(prompt: string): string {
+  let out = prompt
+  const umaVez = (txt: string, trecho: string) => txt.split(trecho).length === 2
+
+  // 1. Bloco de datas logo depois do horário de funcionamento
+  if (!out.includes("<datas_especiais>") && umaVez(out, "</horario_funcionamento>")) {
+    out = out.replace(
+      "</horario_funcionamento>",
+      "</horario_funcionamento>\n    <datas_especiais>\n    </datas_especiais>"
+    )
+  }
+
+  // 2. Regra de agendamento antes do fluxo de visita
+  const regra = trechoDoModelo("regra_agendamento_visita")
+  if (regra && !out.includes("<regra_agendamento_visita") && umaVez(out, "<fluxo_visita>")) {
+    const idx = out.indexOf("<fluxo_visita>")
+    const inicioLinha = out.lastIndexOf("\n", idx) + 1
+    out = out.slice(0, inicioLinha) + regra.replace(/^[ \t]*/, "  ") + out.slice(inicioLinha)
+  }
+
+  // 3. Checagem antes de chamar lead_visita
+  if (!out.includes("conforme <regra_agendamento_visita>") && umaVez(out, LINHA_VISITA_ANTIGA)) {
+    out = out.replace(LINHA_VISITA_ANTIGA, LINHA_VISITA_NOVA)
+  }
+
+  // 4. Mencionar datas especiais quando perguntarem o horário
+  const extraHorario =
+    "\n\n    Se houver período em <datas_especiais> nos próximos dias, ou se o cliente\n" +
+    "    perguntar sobre um feriado ou data específica, informe também a data\n" +
+    "    especial (loja fechada ou horário especial).\n  </regra_horario_funcionamento>"
+  if (!out.includes("perguntar sobre um feriado ou data específica") && umaVez(out, "</regra_horario_funcionamento>")) {
+    out = out.replace(/\n?[ \t]*<\/regra_horario_funcionamento>/, extraHorario)
+  }
+
+  return out
+}
+
 export function replaceEstoqueDadosInPrompt(existingPrompt: string, veiculosAtivos: any[]): string {
   const formattedJson = formatEstoqueJsonForPrompt(veiculosAtivos)
   const replacementBlock = `<dados>\n${formattedJson}\n    </dados>`
