@@ -240,6 +240,22 @@ export default function OnboardingPage() {
   >("bancos_aprovados")
   const [sistemaEstoque, setSistemaEstoque] = useState<SistemaEstoqueId>("crm_proprio")
   const [copiedEmailTemplate, setCopiedEmailTemplate] = useState(false)
+  const [estoqueXmlUrl, setEstoqueXmlUrl] = useState("")
+  const [estoqueChave1, setEstoqueChave1] = useState("")
+  const [estoqueChave2, setEstoqueChave2] = useState("")
+  const [estoqueChave3, setEstoqueChave3] = useState("")
+  const [manualVeiculos, setManualVeiculos] = useState<any[]>([])
+  const [novoVeiculo, setNovoVeiculo] = useState({
+    tipo: "Carro",
+    marca: "",
+    modelo: "",
+    versao: "",
+    ano: "",
+    cor: "",
+    quilometragem: "",
+    valor_venda: "",
+  })
+  const [adicionandoVeiculo, setAdicionandoVeiculo] = useState(false)
 
   useEffect(() => {
     const fetchOnboarding = async () => {
@@ -260,6 +276,40 @@ export default function OnboardingPage() {
         }
         if (data.onboarding.whatsapp_conectado) {
           setWhatsappConectado(true)
+        }
+        if (data.onboarding.dados_json) {
+          try {
+            const saved =
+              typeof data.onboarding.dados_json === "string"
+                ? JSON.parse(data.onboarding.dados_json)
+                : data.onboarding.dados_json
+            if (saved && typeof saved === "object") {
+              if (saved.nomeEmpresa) setNomeEmpresa(saved.nomeEmpresa)
+              if (saved.razaoSocial) setRazaoSocial(saved.razaoSocial)
+              if (saved.cnpj) setCnpj(saved.cnpj)
+              if (saved.emailAcesso) setEmailAcesso(saved.emailAcesso)
+              if (saved.endereco) setEndereco(saved.endereco)
+              if (saved.nomeIa) setNomeIa(saved.nomeIa)
+              if (saved.instagram) setInstagram(saved.instagram)
+              if (saved.site) setSite(saved.site)
+              if (typeof saved.falarAssistenteVirtual === "boolean")
+                setFalarAssistenteVirtual(saved.falarAssistenteVirtual)
+              if (saved.iaDiasResposta) setIaDiasResposta(saved.iaDiasResposta)
+              if (typeof saved.ativarSimulacao === "boolean")
+                setAtivarSimulacao(saved.ativarSimulacao)
+              if (saved.simulacaoRespostaCliente)
+                setSimulacaoRespostaCliente(saved.simulacaoRespostaCliente)
+              if (saved.estoqueSistema) setEstoqueSistema(saved.estoqueSistema)
+              if (saved.estoqueXmlUrl) setEstoqueXmlUrl(saved.estoqueXmlUrl)
+              if (saved.estoqueChave1) setEstoqueChave1(saved.estoqueChave1)
+              if (saved.estoqueChave2) setEstoqueChave2(saved.estoqueChave2)
+              if (saved.estoqueChave3) setEstoqueChave3(saved.estoqueChave3)
+              if (Array.isArray(saved.manualVeiculos)) setManualVeiculos(saved.manualVeiculos)
+              if (saved.step_atual && Number(saved.step_atual) >= 1) {
+                setStep(Number(saved.step_atual))
+              }
+            }
+          } catch {}
         }
       } catch (err: any) {
         setError(err.message)
@@ -445,9 +495,47 @@ export default function OnboardingPage() {
     return true
   }
 
+  const totalSteps = ativarSimulacao ? 6 : 5
+
+  const saveProgress = (targetStep: number) => {
+    fetch(`/api/onboarding/${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "save_progress",
+        step_atual: targetStep,
+        instancia_whatsapp: instanciaWhatsapp || undefined,
+        token_whatsapp: instanciaToken || undefined,
+        numero_whatsapp: whatsappNumeroConectado || undefined,
+        dados: {
+          nomeEmpresa,
+          razaoSocial,
+          cnpj,
+          emailAcesso,
+          endereco,
+          nomeIa,
+          instagram,
+          site,
+          falarAssistenteVirtual,
+          iaDiasResposta,
+          ativarSimulacao,
+          simulacaoRespostaCliente,
+          estoqueSistema: sistemaEstoque,
+          estoqueXmlUrl,
+          estoqueChave1,
+          estoqueChave2,
+          estoqueChave3,
+          manualVeiculos,
+        },
+      }),
+    }).catch(() => {})
+  }
+
   const nextStep = () => {
     if (validateStep(step)) {
-      setStep((s) => Math.min(4, s + 1))
+      const next = Math.min(totalSteps, step + 1)
+      setStep(next)
+      saveProgress(next)
       window.scrollTo({ top: 0, behavior: "smooth" })
     }
   }
@@ -460,7 +548,7 @@ export default function OnboardingPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e?.preventDefault?.()
-    if (step < 4) return
+    if (step < totalSteps) return
     setError("")
 
     if (notificacaoModo === "roleta") {
@@ -1591,6 +1679,252 @@ export default function OnboardingPage() {
             </div>
           )}
 
+          {/* ================= PASSO 5: ESTOQUE ================= */}
+          {step === 5 && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">5. Integração de Estoque</h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Escolha como o estoque da sua loja será sincronizado com a IA. Se precisar sair para solicitar algum acesso (como o e-mail do BNDV), seu progresso já está salvo — basta voltar neste mesmo link!
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {SISTEMAS_ESTOQUE.map((sis) => {
+                  const selected = sistemaEstoque === sis.id
+                  return (
+                    <button
+                      key={sis.id}
+                      type="button"
+                      onClick={() => setSistemaEstoque(sis.id)}
+                      className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                        selected
+                          ? "border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600"
+                          : "border-slate-200 hover:border-slate-300 bg-white"
+                      }`}
+                    >
+                      <div className="text-xs font-bold text-slate-900">{sis.nome}</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">{sis.resumo}</div>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {(() => {
+                const sis = getSistemaEstoqueConfig(sistemaEstoque)
+                return (
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div className="text-xs font-bold text-slate-800">{sis.instrucoesTitulo}</div>
+                    <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-600">
+                      {sis.instrucoesPassos.map((p, idx) => (
+                        <li key={idx}>{p}</li>
+                      ))}
+                    </ul>
+
+                    {(sis.tipoIntegracao === "xml" ||
+                      sis.tipoIntegracao === "url_webmotors" ||
+                      sis.tipoIntegracao === "url_mobiauto") && (
+                      <input
+                        type="url"
+                        value={estoqueXmlUrl}
+                        onChange={(e) => setEstoqueXmlUrl(e.target.value)}
+                        placeholder={
+                          sis.tipoIntegracao === "url_webmotors"
+                            ? "Cole aqui o link da sua loja na Webmotors (https://...)"
+                            : sis.tipoIntegracao === "url_mobiauto"
+                              ? "Cole aqui o link da sua loja no Mobiauto (https://...)"
+                              : "Cole aqui o link do XML do estoque (https://...)"
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
+                      />
+                    )}
+
+                    {sis.tipoIntegracao === "credenciais" && sistemaEstoque === "bndv" && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input
+                          type="text"
+                          value={estoqueChave1}
+                          onChange={(e) => setEstoqueChave1(e.target.value)}
+                          placeholder="Customer Key"
+                          className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={estoqueChave2}
+                          onChange={(e) => setEstoqueChave2(e.target.value)}
+                          placeholder="External Key"
+                          className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                        />
+                        <input
+                          type="password"
+                          value={estoqueChave3}
+                          onChange={(e) => setEstoqueChave3(e.target.value)}
+                          placeholder="Password"
+                          className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                        />
+                      </div>
+                    )}
+
+                    {sis.tipoIntegracao === "credenciais" && sistemaEstoque === "loja_conectada" && (
+                      <input
+                        type="text"
+                        value={estoqueChave1}
+                        onChange={(e) => setEstoqueChave1(e.target.value)}
+                        placeholder="Token de Autorização da Loja Conectada"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                      />
+                    )}
+
+                    {sistemaEstoque === "crm_proprio" && (
+                      <div className="pt-2 border-t border-slate-200 space-y-3">
+                        <div className="text-xs font-bold text-slate-800">
+                          Cadastrar veículos agora (opcional — você também pode cadastrar depois no painel)
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          <select
+                            value={novoVeiculo.tipo}
+                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, tipo: e.target.value }))}
+                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                          >
+                            <option value="Carro">Carro</option>
+                            <option value="Moto">Moto</option>
+                          </select>
+                          <input
+                            type="text"
+                            placeholder="Marca *"
+                            value={novoVeiculo.marca}
+                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, marca: e.target.value }))}
+                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Modelo *"
+                            value={novoVeiculo.modelo}
+                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, modelo: e.target.value }))}
+                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Ano (ex: 2024)"
+                            value={novoVeiculo.ano}
+                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, ano: e.target.value }))}
+                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Versão"
+                            value={novoVeiculo.versao}
+                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, versao: e.target.value }))}
+                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Cor"
+                            value={novoVeiculo.cor}
+                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, cor: e.target.value }))}
+                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            placeholder="KM"
+                            value={novoVeiculo.quilometragem}
+                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, quilometragem: e.target.value }))}
+                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Valor (R$)"
+                            value={novoVeiculo.valor_venda}
+                            onChange={(e) => setNovoVeiculo((p) => ({ ...p, valor_venda: e.target.value }))}
+                            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          disabled={adicionandoVeiculo}
+                          onClick={async () => {
+                            if (!novoVeiculo.marca.trim() || !novoVeiculo.modelo.trim()) {
+                              setError("Informe pelo menos a marca e o modelo do veículo.")
+                              return
+                            }
+                            setAdicionandoVeiculo(true)
+                            try {
+                              const r = await fetch(`/api/onboarding/${token}`, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  action: "add_estoque_manual",
+                                  instancia: instanciaWhatsapp,
+                                  veiculo: novoVeiculo,
+                                }),
+                              })
+                              const d = await r.json()
+                              if (!r.ok) throw new Error(d.error || "Erro ao adicionar veículo")
+                              setManualVeiculos((prev) => [...prev, { ...novoVeiculo }])
+                              setNovoVeiculo({
+                                tipo: "Carro",
+                                marca: "",
+                                modelo: "",
+                                versao: "",
+                                ano: "",
+                                cor: "",
+                                quilometragem: "",
+                                valor_venda: "",
+                              })
+                            } catch (err: any) {
+                              setError(err.message)
+                            } finally {
+                              setAdicionandoVeiculo(false)
+                            }
+                          }}
+                          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          {adicionandoVeiculo ? "Salvando veículo..." : "+ Adicionar Veículo ao Estoque"}
+                        </button>
+
+                        {manualVeiculos.length > 0 && (
+                          <div className="space-y-1.5 pt-2">
+                            <div className="text-[11px] font-semibold text-emerald-700">
+                              {manualVeiculos.length} veículo(s) salvo(s) no estoque:
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {manualVeiculos.map((v, i) => (
+                                <span
+                                  key={i}
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium"
+                                >
+                                  {v.marca} {v.modelo} {v.ano}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
+            </div>
+          )}
+
+          {/* ================= PASSO 6: BANCOS (CONDICIONAL) ================= */}
+          {step === 6 && ativarSimulacao && (
+            <div className="space-y-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">6. Conexão com Bancos</h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Como você ativou a simulação de financiamento, assim que finalizar o cadastro sua loja bancária será vinculada automaticamente e você poderá conectar seus bancos (Pan, BV, C6, Santander, Itaú, etc.) na aba <strong>Bancos</strong> do painel.
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 space-y-1">
+                <div className="font-bold">Tudo pronto para finalizar!</div>
+                <p>
+                  Clique em <strong>Finalizar e Criar Minha IA</strong> abaixo para concluir seu cadastro e acessar o painel.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Navegação do Formulário */}
           <div className="pt-5 border-t border-slate-100 flex items-center justify-between gap-3">
             {step > 1 ? (
@@ -1605,7 +1939,7 @@ export default function OnboardingPage() {
               <div />
             )}
 
-            {step < 4 ? (
+            {step < totalSteps ? (
               <button
                 key="btn-avancar"
                 type="button"

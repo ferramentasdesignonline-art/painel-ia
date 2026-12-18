@@ -28,6 +28,93 @@ export async function POST(request: Request, { params }: { params: { token: stri
     const body = await request.json()
     const { action } = body
 
+    // 0. Salvar progresso parcial por etapa (para o cliente retomar de onde parou)
+    if (action === "save_progress") {
+      let currentDados: Record<string, any> = {}
+      try {
+        currentDados =
+          typeof onboarding.dados_json === "string"
+            ? JSON.parse(onboarding.dados_json || "{}")
+            : onboarding.dados_json || {}
+      } catch {
+        currentDados = {}
+      }
+
+      const mergedDados = {
+        ...currentDados,
+        ...(body.dados && typeof body.dados === "object" ? body.dados : {}),
+        ...(body.step_atual !== undefined ? { step_atual: body.step_atual } : {}),
+      }
+
+      const patchPayload: Record<string, any> = {
+        dados_json: JSON.stringify(mergedDados),
+      }
+      if (body.instancia_whatsapp) patchPayload.instancia_whatsapp = String(body.instancia_whatsapp)
+      if (body.token_whatsapp) patchPayload.token_whatsapp = String(body.token_whatsapp)
+      if (body.numero_whatsapp) patchPayload.numero_whatsapp = String(body.numero_whatsapp)
+
+      await updateNocoDBOnboarding(onboarding.id, patchPayload)
+      return NextResponse.json({ success: true, step_atual: mergedDados.step_atual })
+    }
+
+    // 0b. Adicionar veículo manual no estoque durante o onboarding
+    if (action === "add_estoque_manual") {
+      const instancia = String(
+        body.instancia || onboarding.instancia_whatsapp || ""
+      ).trim()
+      if (!instancia) {
+        return NextResponse.json(
+          { error: "Conecte o WhatsApp na Etapa 2 antes de cadastrar veículos." },
+          { status: 400 }
+        )
+      }
+      const v = body.veiculo || {}
+      if (!v.marca || !v.modelo) {
+        return NextResponse.json(
+          { error: "Marca e modelo são obrigatórios." },
+          { status: 400 }
+        )
+      }
+      const TABLE_ESTOQUE = process.env.NOCODB_TABLE_ESTOQUE || "m9udtapg7mx4jrh"
+      const NOCODB_URL = (
+        process.env.NOCODB_URL || "https://evolution-nocodb.4lap5g.easypanel.host"
+      ).replace(/\/$/, "")
+      const NOCODB_TOKEN =
+        process.env.NOCODB_API_TOKEN || "9Qz7ETxba8JnXq3B0e9ybHaSiDar6hLqYBIIkg7u"
+
+      const resEst = await fetch(`${NOCODB_URL}/api/v2/tables/${TABLE_ESTOQUE}/records`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "xc-token": NOCODB_TOKEN,
+        },
+        body: JSON.stringify({
+          instancia,
+          chave_externa: `manual-${Date.now()}`,
+          tipo: v.tipo || "Carro",
+          marca: String(v.marca).trim(),
+          modelo: String(v.modelo).trim(),
+          versao: String(v.versao || "").trim(),
+          ano: String(v.ano || "").trim(),
+          cor: String(v.cor || "").trim(),
+          quilometragem: v.quilometragem ? Number(String(v.quilometragem).replace(/\D/g, "")) : null,
+          combustivel: String(v.combustivel || "").trim(),
+          cambio: String(v.cambio || "").trim(),
+          valor_venda: v.valor_venda
+            ? Number(String(v.valor_venda).replace(/[^\d.,]/g, "").replace(/\./g, "").replace(",", "."))
+            : null,
+          fotos: JSON.stringify([]),
+          opcionais: JSON.stringify([]),
+          origem: "crm_proprio",
+        }),
+      })
+      if (!resEst.ok) {
+        return NextResponse.json({ error: "Erro ao salvar veículo no estoque." }, { status: 500 })
+      }
+      const created = await resEst.json().catch(() => ({}))
+      return NextResponse.json({ success: true, veiculo: created })
+    }
+
     // 1. Ação para gerar Instância e Código de Pareamento (Pairing Code via telefone)
     if (action === "create_instance" || action === "connect_phone") {
       const { nome_instancia, phone, token: existingToken } = body
