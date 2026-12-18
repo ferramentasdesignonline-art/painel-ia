@@ -283,20 +283,36 @@ export async function PATCH(request: Request) {
           const NOCO_URL = (process.env.NOCODB_URL || "https://evolution-nocodb.4lap5g.easypanel.host").replace(/\/+$/, "")
           const NOCO_TOKEN = process.env.NOCODB_API_TOKEN || "9Qz7ETxba8JnXq3B0e9ybHaSiDar6hLqYBIIkg7u"
           const where = encodeURIComponent(`(instancia,eq,${currentCliente.nome_instancia})`)
-          const listRes = await fetch(
-            `${NOCO_URL}/api/v2/tables/${SISTEMA_TABLES.VEICULOS_ESTOQUE}/records?where=${where}&limit=1000`,
-            { headers: { "xc-token": NOCO_TOKEN } }
-          ).catch(() => null)
-          if (listRes?.ok) {
-            const listData = await listRes.json()
-            const ids = (listData?.list || []).map((r: any) => ({ Id: r.Id ?? r.id })).filter((r: any) => r.Id)
-            for (let i = 0; i < ids.length; i += 100) {
-              const chunk = ids.slice(i, i + 100)
-              await fetch(`${NOCO_URL}/api/v2/tables/${SISTEMA_TABLES.VEICULOS_ESTOQUE}/records`, {
-                method: "DELETE",
-                headers: { "xc-token": NOCO_TOKEN, "Content-Type": "application/json" },
-                body: JSON.stringify(chunk),
-              }).catch(() => {})
+          const baseTablesRes = await fetch(`${NOCO_URL}/api/v2/meta/bases/pn3o58u7406nmkp/tables`, {
+            headers: { "xc-token": NOCO_TOKEN },
+          }).catch(() => null)
+          const baseTablesJson = baseTablesRes?.ok ? await baseTablesRes.json() : null
+          const tablesToClear = (baseTablesJson?.list || [])
+            .filter((t: any) =>
+              t.table_name === "ia_concessionarias_estoque" ||
+              t.title === "ia_concessionarias_estoque" ||
+              t.table_name === "ia_concessionarias_estoque_inativo" ||
+              t.title === "ia_concessionarias_estoque_inativo"
+            )
+            .map((t: any) => t.id)
+
+          const targetIds = tablesToClear.length > 0 ? tablesToClear : ["m9udtapg7mx4jrh"]
+          for (const tblId of targetIds) {
+            const listRes = await fetch(
+              `${NOCO_URL}/api/v2/tables/${tblId}/records?where=${where}&limit=1000`,
+              { headers: { "xc-token": NOCO_TOKEN } }
+            ).catch(() => null)
+            if (listRes?.ok) {
+              const listData = await listRes.json()
+              const ids = (listData?.list || []).map((r: any) => ({ Id: r.Id ?? r.id })).filter((r: any) => r.Id)
+              for (let i = 0; i < ids.length; i += 100) {
+                const chunk = ids.slice(i, i + 100)
+                await fetch(`${NOCO_URL}/api/v2/tables/${tblId}/records`, {
+                  method: "DELETE",
+                  headers: { "xc-token": NOCO_TOKEN, "Content-Type": "application/json" },
+                  body: JSON.stringify(chunk),
+                }).catch(() => {})
+              }
             }
           }
         }
