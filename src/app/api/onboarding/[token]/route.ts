@@ -498,7 +498,6 @@ export async function POST(request: Request, { params }: { params: { token: stri
         followup_modo: "ia_contextual",
         prompt_followup: initialPromptFollowup,
         ia_numeros_teste: testNumbers,
-        estoque_sync_config: { provider: String(sistema_estoque || "crm_proprio") },
         modulo_zinix_habilitado: Boolean(ativar_modulo_bancario && idLojaBancaria),
         id_loja_zinix: ativar_modulo_bancario ? idLojaBancaria : null,
         simulacao_resposta_cliente: ativar_modulo_bancario ? String(simulacao_resposta_cliente || "bancos_aprovados") : null,

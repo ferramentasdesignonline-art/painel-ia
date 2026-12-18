@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react"
 import { RefreshCw, CheckCircle2, AlertCircle, Copy, Check, ExternalLink } from "lucide-react"
-import { getSistemaEstoqueConfig, type SistemaEstoqueId } from "@/lib/estoque/sistemas-config"
+import {
+  SISTEMAS_ESTOQUE,
+  getSistemaEstoqueConfig,
+  type SistemaEstoqueId,
+} from "@/lib/estoque/sistemas-config"
 
 interface Props {
   onExternalModeChange: (isExternal: boolean) => void
@@ -12,12 +16,16 @@ interface Props {
 export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }: Props) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [provider, setProvider] = useState<SistemaEstoqueId>("crm_proprio")
+  const [savedProvider, setSavedProvider] = useState<SistemaEstoqueId | null>(null)
+  const [selectedProvider, setSelectedProvider] = useState<SistemaEstoqueId>("bndv")
+  const [changingSystem, setChangingSystem] = useState(false)
+
   const [nomeEmpresa, setNomeEmpresa] = useState("")
   const [cnpj, setCnpj] = useState("")
   const [xmlUrl, setXmlUrl] = useState("")
-  const [apiToken, setApiToken] = useState("")
-  const [bndvCnpj, setBndvCnpj] = useState("")
+  const [chave1, setChave1] = useState("")
+  const [chave2, setChave2] = useState("")
+  const [chave3, setChave3] = useState("")
   const [copied, setCopied] = useState(false)
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null)
 
@@ -25,37 +33,43 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
     fetch("/api/client/configuracoes")
       .then((r) => r.json())
       .then((data) => {
-        const cfg = data?.estoque_sync_config || {}
-        const prov = (cfg.provider || "crm_proprio") as SistemaEstoqueId
-        setProvider(prov)
+        const cfg = data?.estoque_sync_config || null
+        const prov = cfg?.provider ? (cfg.provider as SistemaEstoqueId) : null
+        setSavedProvider(prov)
+        if (prov) setSelectedProvider(prov)
         setNomeEmpresa(data?.nome_empresa || "")
         setCnpj(data?.cnpj || "")
-        setXmlUrl(cfg.xml_url || cfg.url || "")
-        setApiToken(cfg.api_token || cfg.token || "")
-        setBndvCnpj(cfg.bndv_cnpj || data?.cnpj || "")
-        onExternalModeChange(prov !== "crm_proprio")
+        setXmlUrl(cfg?.xml_url || cfg?.url || "")
+        setChave1(cfg?.chave_1 || cfg?.api_token || cfg?.token || "")
+        setChave2(cfg?.chave_2 || cfg?.bndv_cnpj || "")
+        setChave3(cfg?.chave_3 || "")
+        // Bloqueia cadastro manual se ainda não escolheu ou se usa integração externa
+        onExternalModeChange(!prov || prov !== "crm_proprio")
       })
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [onExternalModeChange])
 
-  if (loading || provider === "crm_proprio") return null
+  if (loading) return null
+  if (savedProvider === "crm_proprio" && !changingSystem) return null
 
-  const sis = getSistemaEstoqueConfig(provider)
-  const emailBody = sis.emailTexto ? sis.emailTexto(nomeEmpresa || "[nome da loja]", cnpj || "[CNPJ da loja]") : ""
+  const activeProvider = savedProvider && !changingSystem ? savedProvider : selectedProvider
+  const sis = getSistemaEstoqueConfig(activeProvider)
+  const emailBody = sis.emailTexto
+    ? sis.emailTexto(nomeEmpresa || "[nome da loja]", cnpj || "[CNPJ da loja]")
+    : ""
 
-  const handleSaveAndSync = async () => {
+  const handleSave = async (providerToSave: SistemaEstoqueId) => {
     setSaving(true)
     setMsg(null)
     try {
-      const nextConfig: Record<string, any> = { provider }
-      if (sis.tipoIntegracao === "xml") nextConfig.xml_url = xmlUrl.trim()
-      if (provider === "bndv") {
-        nextConfig.bndv_cnpj = bndvCnpj.trim()
-        nextConfig.api_token = apiToken.trim()
-      }
-      if (provider === "loja_conectada") {
-        nextConfig.api_token = apiToken.trim()
+      const targetSis = getSistemaEstoqueConfig(providerToSave)
+      const nextConfig: Record<string, any> = { provider: providerToSave }
+      if (targetSis.tipoIntegracao === "xml") nextConfig.xml_url = xmlUrl.trim()
+      if (targetSis.tipoIntegracao === "credenciais") {
+        nextConfig.chave_1 = chave1.trim()
+        nextConfig.chave_2 = chave2.trim()
+        if (providerToSave === "bndv") nextConfig.chave_3 = chave3.trim()
       }
 
       const res = await fetch("/api/client/configuracoes", {
@@ -66,7 +80,16 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "Erro ao salvar integração")
 
-      setMsg({ type: "ok", text: "Configuração salva! Sincronização solicitada com sucesso." })
+      setSavedProvider(providerToSave)
+      setChangingSystem(false)
+      onExternalModeChange(providerToSave !== "crm_proprio")
+      setMsg({
+        type: "ok",
+        text:
+          providerToSave === "crm_proprio"
+            ? "Estoque manual do CRM ativado! Você já pode cadastrar veículos."
+            : "Configuração salva! Sincronização solicitada com sucesso.",
+      })
       onSyncComplete?.()
     } catch (err: any) {
       setMsg({ type: "err", text: err.message })
@@ -80,14 +103,52 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
-            Integração Externa Ativa
+            {savedProvider && !changingSystem ? "Integração de Estoque Configurada" : "Configure seu Estoque"}
           </span>
-          <h2 className="text-base font-bold text-slate-900">Sistema de Estoque: {sis.nome}</h2>
+          <h2 className="text-base font-bold text-slate-900">
+            {savedProvider && !changingSystem
+              ? `Sistema: ${sis.nome}`
+              : "Escolha como deseja gerenciar seu estoque"}
+          </h2>
           <p className="text-xs text-slate-500">
-            Com integração externa, o estoque é apenas visualizado aqui (não é possível adicionar ou editar veículos manualmente).
+            {savedProvider && !changingSystem
+              ? "Com integração externa, o estoque é apenas visualizado aqui (sem edição manual)."
+              : "Selecione seu sistema de estoque abaixo (ou escolha Estoque Manual do CRM para cadastrar por aqui)."}
           </p>
         </div>
+
+        {savedProvider && !changingSystem && (
+          <button
+            type="button"
+            onClick={() => setChangingSystem(true)}
+            className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer self-start sm:self-auto"
+          >
+            Alterar sistema
+          </button>
+        )}
       </div>
+
+      {(!savedProvider || changingSystem) && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {SISTEMAS_ESTOQUE.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => {
+                setSelectedProvider(opt.id)
+                setMsg(null)
+              }}
+              className={`p-2.5 rounded-xl border text-left text-xs font-bold cursor-pointer transition-all ${
+                selectedProvider === opt.id
+                  ? "border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-500"
+                  : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+              }`}
+            >
+              {opt.id === "crm_proprio" ? "Estoque Manual (CRM)" : opt.nome}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
         <p className="font-bold text-slate-800">{sis.instrucoesTitulo}</p>
@@ -135,6 +196,19 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
         )}
       </div>
 
+      {sis.tipoIntegracao === "manual" && (
+        <div>
+          <button
+            type="button"
+            onClick={() => handleSave("crm_proprio")}
+            disabled={saving}
+            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+          >
+            {saving ? "Ativando..." : "Usar Estoque Manual do CRM"}
+          </button>
+        </div>
+      )}
+
       {sis.tipoIntegracao === "xml" && (
         <div className="flex flex-col sm:flex-row gap-2">
           <input
@@ -146,7 +220,7 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
           />
           <button
             type="button"
-            onClick={handleSaveAndSync}
+            onClick={() => handleSave(activeProvider)}
             disabled={saving}
             className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
@@ -157,26 +231,35 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
       )}
 
       {sis.tipoIntegracao === "credenciais" && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {provider === "bndv" && (
+        <div className="space-y-2">
+          <div className={`grid grid-cols-1 ${activeProvider === "bndv" ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-2`}>
             <input
               type="text"
-              value={bndvCnpj}
-              onChange={(e) => setBndvCnpj(e.target.value)}
-              placeholder="CNPJ da loja"
+              value={chave1}
+              onChange={(e) => setChave1(e.target.value)}
+              placeholder="Chave 1 / Token API"
               className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
             />
-          )}
-          <input
-            type="text"
-            value={apiToken}
-            onChange={(e) => setApiToken(e.target.value)}
-            placeholder="Token / Chave da API"
-            className={`rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono ${provider === "bndv" ? "" : "sm:col-span-2"}`}
-          />
+            <input
+              type="text"
+              value={chave2}
+              onChange={(e) => setChave2(e.target.value)}
+              placeholder="Chave 2 / Client ID"
+              className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+            />
+            {activeProvider === "bndv" && (
+              <input
+                type="text"
+                value={chave3}
+                onChange={(e) => setChave3(e.target.value)}
+                placeholder="Chave 3 / Secret"
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+              />
+            )}
+          </div>
           <button
             type="button"
-            onClick={handleSaveAndSync}
+            onClick={() => handleSave(activeProvider)}
             disabled={saving}
             className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
@@ -187,7 +270,7 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
       )}
 
       {sis.tipoIntegracao === "oauth_olx" && sis.oauthUrl && (
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           <a
             href={sis.oauthUrl}
             target="_blank"
@@ -197,6 +280,16 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
             <ExternalLink className="w-4 h-4" />
             Autorizar Integração OLX
           </a>
+          {(!savedProvider || changingSystem) && (
+            <button
+              type="button"
+              onClick={() => handleSave("olx")}
+              disabled={saving}
+              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+            >
+              {saving ? "Salvando..." : "Já autorizei, salvar OLX"}
+            </button>
+          )}
         </div>
       )}
 
