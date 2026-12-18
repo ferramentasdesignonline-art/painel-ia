@@ -7,7 +7,6 @@ import {
   type TipoDataEspecial,
   formatPeriodo,
   hojeSaoPaulo,
-  proximosFeriados,
 } from "@/lib/ia/datas-especiais"
 
 interface Props {
@@ -16,11 +15,6 @@ interface Props {
 }
 
 const novoId = () => `de-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
-
-function fmtCurta(iso: string) {
-  const [, m, d] = iso.split("-")
-  return `${d}/${m}`
-}
 
 export function DatasEspeciaisEditor({ value, onChange }: Props) {
   const hoje = hojeSaoPaulo()
@@ -33,10 +27,6 @@ export function DatasEspeciaisEditor({ value, onChange }: Props) {
   const [erro, setErro] = useState("")
 
   const vigentes = useMemo(() => value.filter((d) => d.fim >= hoje), [value, hoje])
-  const sugestoes = useMemo(
-    () => proximosFeriados(hoje, 8).filter((f) => !value.some((d) => d.inicio === f.inicio && d.fim === f.fim)),
-    [hoje, value]
-  )
 
   const ordenar = (lista: DataEspecial[]) =>
     [...lista].sort((a, b) => (a.inicio === b.inicio ? a.fim.localeCompare(b.fim) : a.inicio.localeCompare(b.inicio)))
@@ -64,10 +54,6 @@ export function DatasEspeciaisEditor({ value, onChange }: Props) {
     setMotivo("")
   }
 
-  const adicionarFeriado = (f: { inicio: string; fim: string; motivo: string }) => {
-    onChange(ordenar([...vigentes, { id: novoId(), inicio: f.inicio, fim: f.fim, tipo: "fechado", motivo: f.motivo }]))
-  }
-
   const remover = (id: string) => onChange(vigentes.filter((d) => d.id !== id))
 
   return (
@@ -82,26 +68,6 @@ export function DatasEspeciaisEditor({ value, onChange }: Props) {
           </p>
         </div>
       </div>
-
-      {sugestoes.length > 0 && (
-        <div className="space-y-1.5">
-          <div className="text-[11px] font-semibold text-slate-600">Próximos feriados (clique para marcar como fechado):</div>
-          <div className="flex flex-wrap gap-1.5">
-            {sugestoes.map((f) => (
-              <button
-                key={`${f.inicio}-${f.motivo}`}
-                type="button"
-                onClick={() => adicionarFeriado(f)}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50 text-[11px] text-slate-700 cursor-pointer flex items-center gap-1"
-              >
-                <Plus className="w-3 h-3" />
-                {f.motivo} · {fmtCurta(f.inicio)}
-                {f.fim !== f.inicio ? `–${fmtCurta(f.fim)}` : ""}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
