@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { getActiveClientConfig } from "@/lib/auth/helpers"
 import { getNocoDBClienteById, updateNocoDBCliente, SISTEMA_TABLES } from "@/lib/nocodb/sistema"
 import { syncClientePrompt } from "@/lib/ia/prompt-builder"
+import { parseDatasEspeciais } from "@/lib/ia/datas-especiais"
 
 export const dynamic = "force-dynamic"
 
@@ -89,6 +90,7 @@ export async function GET() {
       instagram: cliente.ia_instagram || cliente.instagram || "",
       site: cliente.ia_site || cliente.site || "",
       ia_horarios: horariosObj,
+      datas_especiais: parseDatasEspeciais(cliente.datas_especiais),
       horario_funcionamento: horarioTexto,
       endereco: typeof cliente.ia_endereco === "string" && !enderecoEstruturado ? cliente.ia_endereco : cliente.endereco || "",
       endereco_estruturado: enderecoEstruturado,
@@ -159,6 +161,10 @@ export async function PATCH(request: Request) {
       payload.ia_horarios = body.ia_horarios
     } else if (body.horario_funcionamento !== undefined) {
       payload.ia_horarios = String(body.horario_funcionamento || "").trim()
+    }
+    if (body.datas_especiais !== undefined) {
+      // Feriados e datas especiais: valida, ordena e guarda como JSON
+      payload.datas_especiais = parseDatasEspeciais(body.datas_especiais)
     }
     if (body.endereco_estruturado !== undefined) {
       payload.ia_endereco =

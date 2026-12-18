@@ -10,6 +10,7 @@ import { listarEstoqueCliente } from "@/lib/estoque/service"
 import {
   buildClientPrompt,
   replaceEstoqueDadosInPrompt,
+  replaceDatasEspeciaisInPrompt,
   countVehiclesInPrompt,
   formatEnderecoParaPrompt,
   formatHorariosParaPrompt,
@@ -175,7 +176,10 @@ export async function syncClientePrompt(
       baseCustomPrompt.trim() !== ""
     ) {
       // Preserva o prompt personalizado do cliente, atualizando SOMENTE o bloco <dados> do estoque
-      finalPrompt = replaceEstoqueDadosInPrompt(baseCustomPrompt, veiculosAtivos)
+      finalPrompt = replaceDatasEspeciaisInPrompt(
+        replaceEstoqueDadosInPrompt(baseCustomPrompt, veiculosAtivos),
+        cliente.datas_especiais
+      )
     } else {
       // Modo padrão: reconstrói com os dados mais recentes do cadastro + estoque ativo do cliente
       finalPrompt = buildClientPrompt(cliente, veiculosAtivos)

@@ -5,6 +5,7 @@
  */
 
 import { OFFICIAL_IA_PROMPT_TEMPLATE } from "./prompt-template"
+import { formatDatasEspeciaisParaPrompt } from "./datas-especiais"
 
 export interface PromptVehicleItem {
   id: number | string | null
@@ -167,8 +168,26 @@ export function buildClientPrompt(cliente: any, veiculosAtivos: any[] = []): str
     .replaceAll("{{INSTAGRAM}}", instagram)
     .replaceAll("{{ENDERECO}}", endereco)
     .replaceAll("{{HORARIO_FUNCIONAMENTO}}", horarios)
+    .replaceAll("{{DATAS_ESPECIAIS}}", formatDatasEspeciaisBloco(cliente?.datas_especiais))
     .replaceAll("{{ESTOQUE_DADOS_JSON}}", estoqueDadosJson)
     .replaceAll("{{SAUDACAO_ONBOARDING}}", saudacaoOnboarding)
+}
+
+function formatDatasEspeciaisBloco(raw: any): string {
+  return formatDatasEspeciaisParaPrompt(raw)
+    .split("\n")
+    .map((l) => `      ${l}`)
+    .join("\n")
+}
+
+/**
+ * Atualiza só o conteúdo de <datas_especiais> (usado também no prompt personalizado).
+ * Se o prompt não tiver o bloco, devolve sem mudar.
+ */
+export function replaceDatasEspeciaisInPrompt(existingPrompt: string, rawDatas: any): string {
+  const regex = /(<datas_especiais>)[\s\S]*?(<\/datas_especiais>)/
+  if (!regex.test(existingPrompt)) return existingPrompt
+  return existingPrompt.replace(regex, (_m, open, close) => `${open}\n${formatDatasEspeciaisBloco(rawDatas)}\n    ${close}`)
 }
 
 export function replaceEstoqueDadosInPrompt(existingPrompt: string, veiculosAtivos: any[]): string {

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { DatasEspeciaisEditor } from "@/components/configuracoes/DatasEspeciaisEditor"
+import { parseDatasEspeciais, type DataEspecial } from "@/lib/ia/datas-especiais"
 import {
   Sparkles,
   MapPin,
@@ -147,6 +149,7 @@ export default function ConfiguracoesPage() {
   const [horarioSegSex, setHorarioSegSex] = useState("08:00 às 18:00")
   const [horarioSabado, setHorarioSabado] = useState("08:00 às 13:00")
   const [horarioDomingo, setHorarioDomingo] = useState("Fechado")
+  const [datasEspeciais, setDatasEspeciais] = useState<DataEspecial[]>([])
 
   const [iaDiasResposta, setIaDiasResposta] = useState<Record<DiaChave, DiaConfig>>(DEFAULT_DIAS_RESPOSTA)
 
@@ -205,6 +208,7 @@ export default function ConfiguracoesPage() {
         }
 
         setIaDiasResposta(parseDiasResposta(data.ia_dias_resposta))
+        setDatasEspeciais(parseDatasEspeciais(data.datas_especiais))
 
         if (data.endereco_estruturado) {
           setEndereco({
@@ -394,6 +398,7 @@ export default function ConfiguracoesPage() {
             sabado: horarioSabado,
             domingo: horarioDomingo,
           },
+          datas_especiais: datasEspeciais,
           horario_funcionamento: horarioTexto,
           endereco: enderecoFormatado,
           endereco_estruturado: endereco,
@@ -678,7 +683,7 @@ export default function ConfiguracoesPage() {
             {[
               { label: "Segunda a Sexta", value: horarioSegSex, setter: setHorarioSegSex, defIni: "08:00", defFim: "18:00" },
               { label: "Sábado", value: horarioSabado, setter: setHorarioSabado, defIni: "08:00", defFim: "13:00" },
-              { label: "Domingo e Feriados", value: horarioDomingo, setter: setHorarioDomingo, defIni: "09:00", defFim: "13:00" },
+              { label: "Domingo", value: horarioDomingo, setter: setHorarioDomingo, defIni: "09:00", defFim: "13:00" },
             ].map((item) => {
               const parsed = parseIntervalo(item.value, item.defIni, item.defFim)
               return (
@@ -719,6 +724,8 @@ export default function ConfiguracoesPage() {
               )
             })}
           </div>
+
+          <DatasEspeciaisEditor value={datasEspeciais} onChange={setDatasEspeciais} />
         </div>
 
         {/* 3. Dias e Horários que a IA pode Responder */}

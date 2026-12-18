@@ -335,6 +335,7 @@ export async function createNocoDBCliente(data: any): Promise<any> {
   if (data.ia_regras_prompt !== undefined) payload.ia_regras_prompt = data.ia_regras_prompt;
   if (data.ia_endereco !== undefined) payload.ia_endereco = typeof data.ia_endereco === 'object' ? JSON.stringify(data.ia_endereco) : data.ia_endereco;
   if (data.ia_horarios !== undefined) payload.ia_horarios = normalizeIaHorarios(data.ia_horarios);
+  if (data.datas_especiais !== undefined) payload.datas_especiais = data.datas_especiais === null ? null : (typeof data.datas_especiais === 'string' ? data.datas_especiais : JSON.stringify(data.datas_especiais));
   if (data.ia_dias_resposta !== undefined) payload.ia_dias_resposta = typeof data.ia_dias_resposta === 'object' ? JSON.stringify(data.ia_dias_resposta) : data.ia_dias_resposta;
   if (data.ia_instagram !== undefined) payload.ia_instagram = normalizeIaInstagram(data.ia_instagram);
   if (data.credere_token !== undefined) payload.credere_token = data.credere_token;
@@ -487,6 +488,7 @@ export async function updateNocoDBCliente(id: string | number, data: any): Promi
   if (data.ia_regras_prompt !== undefined) payload.ia_regras_prompt = data.ia_regras_prompt;
   if (data.ia_endereco !== undefined) payload.ia_endereco = typeof data.ia_endereco === 'object' ? JSON.stringify(data.ia_endereco) : data.ia_endereco;
   if (data.ia_horarios !== undefined) payload.ia_horarios = normalizeIaHorarios(data.ia_horarios);
+  if (data.datas_especiais !== undefined) payload.datas_especiais = data.datas_especiais === null ? null : (typeof data.datas_especiais === 'string' ? data.datas_especiais : JSON.stringify(data.datas_especiais));
   if (data.ia_dias_resposta !== undefined) payload.ia_dias_resposta = typeof data.ia_dias_resposta === 'object' ? JSON.stringify(data.ia_dias_resposta) : data.ia_dias_resposta;
   if (data.ia_instagram !== undefined) payload.ia_instagram = normalizeIaInstagram(data.ia_instagram);
   if (data.credere_token !== undefined) payload.credere_token = data.credere_token;
