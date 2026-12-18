@@ -1851,12 +1851,15 @@ export async function fetchInventoryByConnector(
     case "bndv":
       return fetchBndv(config)
     case "autocerto":
+    case "auto_certo":
       return fetchAutoCerto(config)
     case "revenda_mais":
       return fetchRevendaMais(config)
     case "autoconf":
+    case "auto_conf":
       return fetchAutoConf(config)
     case "boom":
+    case "boom_sistemas":
       return fetchBoom(config)
     case "loja_conectada":
       return fetchLojaConectada(config)
