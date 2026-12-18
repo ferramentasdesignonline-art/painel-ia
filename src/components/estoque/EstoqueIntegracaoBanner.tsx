@@ -110,6 +110,10 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
           nextConfig.autocerto_modo = "xml"
           nextConfig.autocerto_xml_url = cleanUrl
         }
+      } else if (targetSis.tipoIntegracao === "url_webmotors") {
+        const cleanUrl = xmlUrl.trim()
+        nextConfig.webmotors_url = cleanUrl
+        nextConfig.url = cleanUrl
       }
       if (providerToSave === "bndv") {
         nextConfig.bndv_customer_key = chave1.trim()
@@ -133,7 +137,7 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
       setChangingSystem(false)
       onExternalModeChange(providerToSave !== "crm_proprio")
 
-      if (providerToSave !== "crm_proprio" && providerToSave !== "olx") {
+      if (providerToSave !== "crm_proprio") {
         const syncRes = await fetch("/api/client/estoque/sync", { method: "POST" })
         const syncData = await syncRes.json().catch(() => ({}))
         if (!syncRes.ok) {
@@ -141,15 +145,15 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
         }
         setMsg({
           type: "ok",
-          text: `Estoque sincronizado com sucesso! (${syncData?.result?.total_ativos ?? 0} veículos ativos)`,
+          text: syncData?.async
+            ? syncData.message ||
+              "Sincronização iniciada em segundo plano! Isso leva alguns minutinhos."
+            : `Estoque sincronizado com sucesso! (${syncData?.result?.total_ativos ?? 0} veículos ativos)`,
         })
       } else {
         setMsg({
           type: "ok",
-          text:
-            providerToSave === "crm_proprio"
-              ? "Estoque manual do CRM ativado! Você já pode cadastrar veículos."
-              : "Integração OLX salva com sucesso!",
+          text: "Estoque manual do CRM ativado! Você já pode cadastrar veículos.",
         })
       }
       onSyncComplete?.()
@@ -331,13 +335,17 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
         </div>
       )}
 
-      {sis.tipoIntegracao === "xml" && (
+      {(sis.tipoIntegracao === "xml" || sis.tipoIntegracao === "url_webmotors") && (
         <div className="flex flex-col sm:flex-row gap-2">
           <input
             type="url"
             value={xmlUrl}
             onChange={(e) => setXmlUrl(e.target.value)}
-            placeholder="Cole aqui o link do XML do estoque (https://...)"
+            placeholder={
+              sis.tipoIntegracao === "url_webmotors"
+                ? "Cole aqui o link da sua loja na Webmotors (https://...)"
+                : "Cole aqui o link do XML do estoque (https://...)"
+            }
             className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
           />
           <button

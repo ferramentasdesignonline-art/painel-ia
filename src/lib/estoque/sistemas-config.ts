@@ -7,12 +7,13 @@ export type SistemaEstoqueId =
   | "auto_certo"
   | "revenda_mais"
   | "olx"
+  | "webmotors"
 
 export interface SistemaEstoqueConfig {
   id: SistemaEstoqueId
   nome: string
   resumo: string
-  tipoIntegracao: "manual" | "credenciais" | "xml" | "oauth_olx"
+  tipoIntegracao: "manual" | "credenciais" | "xml" | "oauth_olx" | "url_webmotors"
   instrucoesTitulo: string
   instrucoesPassos: string[]
   emailPara?: string
@@ -121,6 +122,17 @@ export const SISTEMAS_ESTOQUE: SistemaEstoqueConfig[] = [
       "Clique no botão abaixo para autorizar a integração da OLX.",
     ],
     oauthUrl: OLX_OAUTH_URL,
+  },
+  {
+    id: "webmotors",
+    nome: "Webmotors",
+    resumo: "Sincronização rápida através do link da sua loja na Webmotors.",
+    tipoIntegracao: "url_webmotors",
+    instrucoesTitulo: "Como conectar sua loja da Webmotors",
+    instrucoesPassos: [
+      "Copie o link da página do seu estoque/perfil na Webmotors.",
+      "Cole o link no campo abaixo e clique em Salvar e Sincronizar.",
+    ],
   },
 ]
 
