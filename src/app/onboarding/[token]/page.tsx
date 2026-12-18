@@ -277,6 +277,9 @@ export default function OnboardingPage() {
         if (data.onboarding.whatsapp_conectado) {
           setWhatsappConectado(true)
         }
+        if (data.onboarding.numero_whatsapp) {
+          setWhatsappNumeroConectado(data.onboarding.numero_whatsapp)
+        }
         if (data.onboarding.respostas_json) {
           try {
             const saved =
@@ -293,6 +296,8 @@ export default function OnboardingPage() {
               if (saved.cnpj) setCnpj(saved.cnpj)
               if (saved.emailAcesso) setEmailAcesso(saved.emailAcesso)
               if (saved.senhaAcesso) setSenhaAcesso(saved.senhaAcesso)
+              if (saved.whatsappNumeroConectado)
+                setWhatsappNumeroConectado(saved.whatsappNumeroConectado)
               if (saved.endereco) setEndereco(saved.endereco)
               if (saved.nomeIa) setNomeIa(saved.nomeIa)
               if (saved.instagram) setInstagram(saved.instagram)
@@ -515,6 +520,7 @@ export default function OnboardingPage() {
         numero_whatsapp: whatsappNumeroConectado || undefined,
         dados: {
           step_atual: targetStep,
+          whatsappNumeroConectado,
           nomeEmpresa,
           razaoSocial,
           cnpj,
@@ -688,6 +694,8 @@ export default function OnboardingPage() {
     { num: 2, label: "Conectar WhatsApp", icon: Smartphone },
     { num: 3, label: "IA & Horários", icon: Sparkles },
     { num: 4, label: "Avisos & Follow-up", icon: Bell },
+    { num: 5, label: "Estoque", icon: Building2 },
+    ...(ativarSimulacao ? [{ num: 6, label: "Bancos", icon: Sparkles }] : []),
   ]
 
   return (
@@ -699,12 +707,16 @@ export default function OnboardingPage() {
             Configuração da Sua IA de Atendimento
           </h1>
           <p className="text-sm text-slate-500">
-            Preencha os 4 passos abaixo para ativar seu painel, WhatsApp e atendimento automático.
+            Preencha os {totalSteps} passos abaixo para ativar seu painel, WhatsApp e atendimento automático.
           </p>
         </div>
 
         {/* Barra de Passos */}
-        <div className="grid grid-cols-4 gap-2 bg-white p-2.5 rounded-2xl border border-slate-200 shadow-2xs">
+        <div
+          className={`grid gap-2 bg-white p-2.5 rounded-2xl border border-slate-200 shadow-2xs ${
+            ativarSimulacao ? "grid-cols-6" : "grid-cols-5"
+          }`}
+        >
           {STEPS.map((s) => {
             const Icon = s.icon
             const active = step === s.num
