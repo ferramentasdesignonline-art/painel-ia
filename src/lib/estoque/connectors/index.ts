@@ -880,6 +880,68 @@ async function fetchWebMotors(
 }
 
 // ============================================================================
+// 8b. Mobiauto (via Webhook n8n POST)
+// ============================================================================
+const DEFAULT_MOBIAUTO_WEBHOOK =
+  "https://n8n-webhook.vpsdesignonline.com.br/webhook/estoque-api-mobiauto"
+
+async function fetchMobiauto(
+  config: EstoqueSyncConfig,
+  clienteId?: string | number
+): Promise<VeiculoUnificado[]> {
+  const mobiautoUrl = cleanStr(config.mobiauto_url || config.url)
+  if (!mobiautoUrl) throw new Error("Mobiauto: informe o link do perfil da loja no Mobiauto.")
+
+  const res = await fetchWithTimeout(
+    DEFAULT_MOBIAUTO_WEBHOOK,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        clienteId: clienteId ? String(clienteId) : "",
+        mobiautoUrl,
+        url: mobiautoUrl,
+      }),
+    },
+    30000
+  )
+  if (!res.ok) throw new Error(`Mobiauto Webhook falhou (HTTP ${res.status})`)
+  const data = await res.json()
+
+  const firstObj = Array.isArray(data) ? data[0] : data
+  const list = Array.isArray(firstObj?.veiculos)
+    ? firstObj.veiculos
+    : Array.isArray(data) && !firstObj?.veiculos
+      ? data
+      : toArray(firstObj?.data || firstObj?.items || [])
+
+  return list
+    .map((v: any, idx: number): VeiculoUnificado => {
+      const subcategoria = cleanStr(v?.subcategoria || v?.categoria)
+      return {
+        chave_externa: cleanStr(v?.chave_externa || v?.id) || `mobiauto-${idx + 1}`,
+        marca: cleanStr(v?.marca),
+        modelo: cleanStr(v?.modelo),
+        versao: cleanStr(v?.versao),
+        ano: cleanStr(v?.ano),
+        cor: cleanStr(v?.cor),
+        quilometragem: normalizeKm(v?.quilometragem ?? v?.km),
+        combustivel: cleanStr(v?.combustivel),
+        cambio: cleanStr(v?.cambio),
+        valor_venda: normalizePrice(v?.valor_venda ?? v?.preco),
+        fotos: normalizeFotos(v?.fotos),
+        opcionais: normalizeOpcionais(v?.opcionais),
+        subcategoria,
+        tipo: inferTipo(cleanStr(v?.tipo), subcategoria),
+      }
+    })
+    .filter((v) => v.chave_externa && (v.marca || v.modelo))
+}
+
+// ============================================================================
 // 9. OLX (via Webhook n8n POST)
 // ============================================================================
 function extractOlxProp(props: any[], keys: string[]): string {
@@ -1914,6 +1976,8 @@ export async function fetchInventoryByConnector(
       return fetchNocoDbExterno(config)
     case "webmotors":
       return fetchWebMotors(config, clienteId)
+    case "mobiauto":
+      return fetchMobiauto(config, clienteId)
     case "olx":
       return fetchOlx(config, clienteId)
     case "ice_sistemas":

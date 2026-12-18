@@ -114,6 +114,10 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
         const cleanUrl = xmlUrl.trim()
         nextConfig.webmotors_url = cleanUrl
         nextConfig.url = cleanUrl
+      } else if (targetSis.tipoIntegracao === "url_mobiauto") {
+        const cleanUrl = xmlUrl.trim()
+        nextConfig.mobiauto_url = cleanUrl
+        nextConfig.url = cleanUrl
       }
       if (providerToSave === "bndv") {
         nextConfig.bndv_customer_key = chave1.trim()
@@ -335,7 +339,9 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
         </div>
       )}
 
-      {(sis.tipoIntegracao === "xml" || sis.tipoIntegracao === "url_webmotors") && (
+      {(sis.tipoIntegracao === "xml" ||
+        sis.tipoIntegracao === "url_webmotors" ||
+        sis.tipoIntegracao === "url_mobiauto") && (
         <div className="flex flex-col sm:flex-row gap-2">
           <input
             type="url"
@@ -344,7 +350,9 @@ export function EstoqueIntegracaoBanner({ onExternalModeChange, onSyncComplete }
             placeholder={
               sis.tipoIntegracao === "url_webmotors"
                 ? "Cole aqui o link da sua loja na Webmotors (https://...)"
-                : "Cole aqui o link do XML do estoque (https://...)"
+                : sis.tipoIntegracao === "url_mobiauto"
+                  ? "Cole aqui o link da sua loja no Mobiauto (https://...)"
+                  : "Cole aqui o link do XML do estoque (https://...)"
             }
             className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
           />

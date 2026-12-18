@@ -8,12 +8,13 @@ export type SistemaEstoqueId =
   | "revenda_mais"
   | "olx"
   | "webmotors"
+  | "mobiauto"
 
 export interface SistemaEstoqueConfig {
   id: SistemaEstoqueId
   nome: string
   resumo: string
-  tipoIntegracao: "manual" | "credenciais" | "xml" | "oauth_olx" | "url_webmotors"
+  tipoIntegracao: "manual" | "credenciais" | "xml" | "oauth_olx" | "url_webmotors" | "url_mobiauto"
   instrucoesTitulo: string
   instrucoesPassos: string[]
   emailPara?: string
@@ -131,6 +132,17 @@ export const SISTEMAS_ESTOQUE: SistemaEstoqueConfig[] = [
     instrucoesTitulo: "Como conectar sua loja da Webmotors",
     instrucoesPassos: [
       "Copie o link da página do seu estoque/perfil na Webmotors.",
+      "Cole o link no campo abaixo e clique em Salvar e Sincronizar.",
+    ],
+  },
+  {
+    id: "mobiauto",
+    nome: "Mobiauto",
+    resumo: "Sincronização rápida através do link da sua loja no Mobiauto.",
+    tipoIntegracao: "url_mobiauto",
+    instrucoesTitulo: "Como conectar sua loja do Mobiauto",
+    instrucoesPassos: [
+      "Copie o link da página do seu estoque/perfil no Mobiauto.",
       "Cole o link no campo abaixo e clique em Salvar e Sincronizar.",
     ],
   },

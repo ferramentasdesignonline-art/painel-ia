@@ -16,6 +16,7 @@ export type EstoqueSyncProvider =
   | "loja_conectada"
   | "nocodb"
   | "webmotors"
+  | "mobiauto"
   | "olx"
   | "ice_sistemas"
   | "rota10_motos"
@@ -69,6 +70,9 @@ export interface EstoqueSyncConfig {
   // --- WebMotors (via Webhook n8n) ---
   webmotors_url?: string
   webmotors_webhook_url?: string
+
+  // --- Mobiauto (via Webhook n8n) ---
+  mobiauto_url?: string
 
   // --- OLX (via Webhook n8n) ---
   olx_auth?: string
