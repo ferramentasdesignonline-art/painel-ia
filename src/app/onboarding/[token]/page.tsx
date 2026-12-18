@@ -265,6 +265,8 @@ export default function OnboardingPage() {
   const [adicionandoVeiculo, setAdicionandoVeiculo] = useState(false)
   const [sincronizandoEstoque, setSincronizandoEstoque] = useState(false)
   const [estoquePreview, setEstoquePreview] = useState<{ total: number; veiculos: any[] } | null>(null)
+  const [idLojaZinix, setIdLojaZinix] = useState("")
+  const [criandoLojaZinix, setCriandoLojaZinix] = useState(false)
 
   useEffect(() => {
     const fetchOnboarding = async () => {
@@ -2230,7 +2232,17 @@ export default function OnboardingPage() {
                               })
                               const d = await r.json()
                               if (!r.ok) throw new Error(d.error || "Erro ao adicionar veículo")
-                              setManualVeiculos((prev) => [...prev, { ...novoVeiculo }])
+                              const nextVeiculos = [...manualVeiculos, { ...novoVeiculo }]
+                              setManualVeiculos(nextVeiculos)
+                              fetch(`/api/onboarding/${token}`, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  action: "save_progress",
+                                  step_atual: step,
+                                  dados: { manualVeiculos: nextVeiculos },
+                                }),
+                              }).catch(() => {})
                               setNovoVeiculo({
                                 tipo: "Carro",
                                 marca: "",
@@ -2285,15 +2297,76 @@ export default function OnboardingPage() {
               <div>
                 <h2 className="text-lg font-bold text-slate-900">6. Conexão com Bancos</h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Como você ativou a simulação de financiamento, assim que finalizar o cadastro sua loja bancária será vinculada automaticamente e você poderá conectar seus bancos (Pan, BV, C6, Santander, Itaú, etc.) na aba <strong>Bancos</strong> do painel.
+                  Ative sua conta bancária abaixo para liberar a conexão dos seus bancos (Pan, BV, C6, Santander, Itaú, Bradesco, Safra, Daycoval, Omni e BTG).
                 </p>
               </div>
-              <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 space-y-1">
-                <div className="font-bold">Tudo pronto para finalizar!</div>
-                <p>
-                  Clique em <strong>Finalizar e Criar Minha IA</strong> abaixo para concluir seu cadastro e acessar o painel.
-                </p>
-              </div>
+
+              {!idLojaZinix ? (
+                <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3">
+                  <div className="text-xs text-indigo-900 font-semibold">
+                    Clique abaixo para criar/vincular sua loja bancária com o CNPJ <strong>{cnpj || "da Etapa 1"}</strong>:
+                  </div>
+                  <button
+                    type="button"
+                    disabled={criandoLojaZinix}
+                    onClick={async () => {
+                      setCriandoLojaZinix(true)
+                      setError("")
+                      try {
+                        const r = await fetch(`/api/onboarding/${token}`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            action: "ensure_zinix_store",
+                            cnpj,
+                            nome: nomeEmpresa,
+                          }),
+                        })
+                        const d = await r.json()
+                        if (!r.ok) throw new Error(d.error || "Erro ao conectar conta bancária")
+                        setIdLojaZinix(d.id_loja_zinix)
+                      } catch (err: any) {
+                        setError(err.message)
+                      } finally {
+                        setCriandoLojaZinix(false)
+                      }
+                    }}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {criandoLojaZinix ? "Conectando conta bancária..." : "Conectar Bancos Agora"}
+                  </button>
+                </div>
+              ) : (
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-3">
+                  <div className="text-xs font-bold text-emerald-800">
+                    Conta bancária vinculada com sucesso!
+                  </div>
+                  <p className="text-[11px] text-emerald-700">
+                    Sua loja já está pronta para conectar os bancos abaixo assim que você clicar em <strong>Finalizar e Criar Minha IA</strong> e acessar a aba <strong>Bancos</strong> no painel:
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    {[
+                      "Banco Pan",
+                      "Banco BV",
+                      "C6 Bank",
+                      "Santander",
+                      "Itaú",
+                      "Bradesco",
+                      "Safra",
+                      "Daycoval",
+                      "Omni",
+                      "BTG Pactual",
+                    ].map((b) => (
+                      <div
+                        key={b}
+                        className="px-2.5 py-2 rounded-xl bg-white border border-emerald-200 text-[11px] font-bold text-slate-700 text-center"
+                      >
+                        {b}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

@@ -139,6 +139,27 @@ export async function POST(request: Request, { params }: { params: { token: stri
       })
     }
 
+    // 0d. Garantir/criar loja bancária na Etapa 6 do onboarding
+    if (action === "ensure_zinix_store") {
+      const { ensureBankingLegalEntity } = await import("@/lib/zinix/api")
+      const cnpjLimpo = String(body.cnpj || "").replace(/\D/g, "")
+      const nomeLoja = String(body.nome || onboarding.nome_cliente || "").trim()
+      if (cnpjLimpo.length !== 14) {
+        return NextResponse.json(
+          { error: "Informe um CNPJ válido (14 dígitos) na Etapa 1 para conectar os bancos." },
+          { status: 400 }
+        )
+      }
+      const resLoja = await ensureBankingLegalEntity({ cnpj: cnpjLimpo, nome: nomeLoja })
+      if (!resLoja?.id) {
+        return NextResponse.json(
+          { error: "Não foi possível criar/vincular a loja bancária. Verifique o CNPJ." },
+          { status: 400 }
+        )
+      }
+      return NextResponse.json({ success: true, id_loja_zinix: resLoja.id })
+    }
+
     // 1. Ação para gerar Instância e Código de Pareamento (Pairing Code via telefone)
     if (action === "create_instance" || action === "connect_phone") {
       const { nome_instancia, phone, token: existingToken } = body
