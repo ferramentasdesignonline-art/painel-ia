@@ -561,20 +561,22 @@ export default function EstoquePage() {
                 {ativos.length}
               </span>
             </button>
-            <button
-              onClick={() => setActiveTab("inativos")}
-              className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all ${
-                activeTab === "inativos"
-                  ? "bg-white text-gray-900 shadow-xs"
-                  : "text-gray-500 hover:text-gray-900"
-              }`}
-            >
-              <XCircle className="w-4 h-4 text-gray-400" />
-              <span>Desativados / Pausados</span>
-              <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-gray-200 text-gray-700 font-bold">
-                {inativos.length}
-              </span>
-            </button>
+            {!isExternalStock && (
+              <button
+                onClick={() => setActiveTab("inativos")}
+                className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all ${
+                  activeTab === "inativos"
+                    ? "bg-white text-gray-900 shadow-xs"
+                    : "text-gray-500 hover:text-gray-900"
+                }`}
+              >
+                <XCircle className="w-4 h-4 text-gray-400" />
+                <span>Desativados / Pausados</span>
+                <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-gray-200 text-gray-700 font-bold">
+                  {inativos.length}
+                </span>
+              </button>
+            )}
           </div>
 
           {/* Alternar Visualização (Cards vs Tabela) */}
