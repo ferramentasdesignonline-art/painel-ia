@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { getActiveClientConfig } from "@/lib/auth/helpers"
-import { getNocoDBClienteById, updateNocoDBCliente } from "@/lib/nocodb/sistema"
+import { getNocoDBClienteById, updateNocoDBCliente, SISTEMA_TABLES } from "@/lib/nocodb/sistema"
 import { syncClientePrompt } from "@/lib/ia/prompt-builder"
 
 export const dynamic = "force-dynamic"
@@ -282,20 +282,20 @@ export async function PATCH(request: Request) {
         if (prevProvider && prevProvider !== nextProvider && currentCliente?.nome_instancia) {
           const NOCO_URL = (process.env.NOCODB_URL || "https://evolution-nocodb.4lap5g.easypanel.host").replace(/\/+$/, "")
           const NOCO_TOKEN = process.env.NOCODB_API_TOKEN || "9Qz7ETxba8JnXq3B0e9ybHaSiDar6hLqYBIIkg7u"
-          const ESTOQUE_TABLE = "m10212423415457" // ia_concessionarias_estoque? Let's check or query via list
           const where = encodeURIComponent(`(instancia,eq,${currentCliente.nome_instancia})`)
           const listRes = await fetch(
-            `${NOCO_URL}/api/v2/tables/${currentCliente.tabela_estoque === "ia_concessionarias_estoque" ? "m0p8f03d3t52424" : "m0p8f03d3t52424"}/records?where=${where}&limit=500`,
+            `${NOCO_URL}/api/v2/tables/${SISTEMA_TABLES.VEICULOS_ESTOQUE}/records?where=${where}&limit=1000`,
             { headers: { "xc-token": NOCO_TOKEN } }
           ).catch(() => null)
           if (listRes?.ok) {
             const listData = await listRes.json()
             const ids = (listData?.list || []).map((r: any) => ({ Id: r.Id ?? r.id })).filter((r: any) => r.Id)
-            if (ids.length > 0) {
-              await fetch(`${NOCO_URL}/api/v2/tables/m0p8f03d3t52424/records`, {
+            for (let i = 0; i < ids.length; i += 100) {
+              const chunk = ids.slice(i, i + 100)
+              await fetch(`${NOCO_URL}/api/v2/tables/${SISTEMA_TABLES.VEICULOS_ESTOQUE}/records`, {
                 method: "DELETE",
                 headers: { "xc-token": NOCO_TOKEN, "Content-Type": "application/json" },
-                body: JSON.stringify(ids),
+                body: JSON.stringify(chunk),
               }).catch(() => {})
             }
           }
